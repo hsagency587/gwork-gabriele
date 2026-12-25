@@ -1,0 +1,12 @@
+app/
+app.nuova/
+app.vecchia/
+.fonte/
+foto/
+widget/
+*.apk
+__pycache__/
+aggiornamenti.log
+# roba personale e clienti: mai su GitHub
+clienti.json
+piano*.json

@@ -1,0 +1,42 @@
+{
+  "gwork": 1,
+  "checklist": {
+    "tutti": [
+      {"nome": "Routine mattutina", "da": "6:30", "a": "7:15", "tipo": "routine", "righe": ["Letto", "Acqua"]},
+      {"nome": "Colazione", "da": "7:15", "a": "7:30", "tipo": "cibo"},
+      {"nome": "Golden Hour", "da": "7:30", "a": "11:00", "tipo": "lavoro"},
+      {"nome": "Snack", "da": "11:00", "tipo": "cibo"},
+      {"nome": "Primo workout", "da": "12:00", "a": "13:00", "tipo": "workout"},
+      {"nome": "Pranzo", "da": "13:00", "a": "14:00", "tipo": "cibo"},
+      {"nome": "G-Work Session 2", "da": "14:00", "a": "18:00", "tipo": "lavoro", "righe": ["Mail"]},
+      {"nome": "Cena", "da": "20:00", "a": "20:30", "tipo": "cibo"},
+      {"nome": "Evening Routine", "da": "21:30", "a": "22:30", "tipo": "routine"}
+    ],
+    "domenica": [
+      {"nome": "Colazione", "da": "9:00", "a": "9:30", "tipo": "cibo"},
+      {"nome": "Passeggiata", "da": "10:00", "a": "12:00"},
+      {"nome": "Pranzo", "da": "13:00", "a": "14:00", "tipo": "cibo"}
+    ]
+  },
+  "workout": {
+    "schede": {
+      "Gambe": {"recupero": "2'", "righe": [
+        {"nome": "Squat", "quanto": "4x8"},
+        {"nome": "Plank", "quanto": "20\"", "gruppo": "Core"}
+      ], "tipi": {"Core": {"t": "tabata", "l": 20, "r": 10, "g": 8}}},
+      "Corsa": {"righe": [{"nome": "Corsa", "quanto": "30'", "nota": "piano"}]}
+    },
+    "giorni": {"lunedi": ["Gambe"], "mercoledi": ["Corsa"], "venerdi": ["Gambe"], "martedi": [], "giovedi": [], "sabato": [], "domenica": []}
+  },
+  "dieta": {
+    "pasti": [
+      {"nome": "Colazione", "ora": "7:15", "cosa": "Yogurt e avena"},
+      {"nome": "Snack", "ora": "11:00", "cosa": "Frutta"},
+      {"nome": "Pranzo", "cosa": "Riso e pollo"},
+      {"nome": "Cena", "cosa": "Pesce e verdure"}
+    ],
+    "giorni": {"domenica": [{"nome": "Pranzo", "cosa": "Lasagne"}]},
+    "supplementi": [["Creatina", "5 g"]],
+    "info": [["Caffè", "entro le 15:00"]]
+  }
+}
