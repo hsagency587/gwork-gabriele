@@ -16,20 +16,19 @@
 
 «Prendi» va in un verso solo, da Simone a Gabriele, e solo quando si preme. Un esercizio che Gabriele ha cambiato non viene toccato.
 
-## 1. Mettere online (IA, dopo il sì di Simone o Gabriele)
+## 1. Dove sta
 
-1. Creare il deposito pubblico `hsagency587/gwork-gabriele`. Con un altro nome o un altro account: cambiare `mio/persona.js`, e l'indirizzo anche in `Dati.java` e `Apri.java` del widget.
-2. Settings > Pages > Source: **GitHub Actions**.
-3. Creare il ramo `task`, staccato da `main`, con il solo file `tasks.json` che contiene `{"tasks": []}`. Senza, l'app non salva.
-4. Mandare questa cartella sul ramo `main` (`.gitignore` lascia fuori app, foto, widget e file personali).
+- App: `https://hsagency587.github.io/gwork-gabriele/`, online da venerdì 25 dicembre 2026.
+- Codice: `https://github.com/hsagency587/gwork-gabriele`, pubblico. I dati stanno cifrati sul ramo `task`.
+- Ogni tre ore GitHub guarda se Simone ha cambiato la sua app, la rimonta, la prova e la pubblica. La data di ogni giro si vede in Actions > «Aggiorna e pubblica».
 
-L'app sarà su `https://hsagency587.github.io/gwork-gabriele/`. Da lì in poi GitHub guarda ogni tre ore se Simone ha cambiato la sua, la rimonta, la prova e la pubblica. La data di ogni giro si vede in Actions > «Aggiorna e pubblica».
+Sul PC di Gabriele: `git clone https://github.com/hsagency587/gwork-gabriele`, poi si apre Claude in quella cartella. Per mandare online le modifiche serve l'account GitHub hsagency587.
 
 ## 2. Le chiavi (Gabriele)
 
 Si scrivono nell'app, nelle Impostazioni, su ogni apparecchio. Si tengono in Bitwarden.
 
-- **GitHub**: un token «fine-grained» solo per `gwork-gabriele`, permesso *Contents: Read and write*. Obbligatoria.
+- **GitHub**: un token «fine-grained», creato dall'account hsagency587, solo per `gwork-gabriele`, permesso *Contents: Read and write*. Obbligatoria.
 - **Crittografia**: una parola lunga scelta da lui, diversa da quella di Simone. Obbligatoria: senza, l'app non salva. Se si perde, i dati non si aprono più.
 - **Groq** e **Anthropic**: per la voce. Senza Groq scrive il browser; senza Anthropic capiscono le regole semplici.
 
