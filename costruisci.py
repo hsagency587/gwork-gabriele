@@ -9,8 +9,8 @@ for x in D.iterdir():                       # si rifa' da zero, tenendo il depos
     shutil.rmtree(x) if x.is_dir() else x.unlink()
 tarfile.open(fileobj=io.BytesIO(git("archive",V))).extractall(D,filter="data")
 for p in list(D.rglob("*.js"))+list(D.rglob("*.html"))+list(D.rglob("*.css")):      # il nome di Simone nei commenti
-    t=p.read_text(encoding="utf-8"); u=t.replace("l'app della giornata di Simone.","l'app della giornata di @@.").replace("mostra a Simone, che","mostra a @@, che")
-    u=re.sub(r"\s*\([^()\n]*\bSimone\b[^()\n]*\)","",u); u=re.sub(r"\bsimone\b","l\u2019autore",u,flags=re.I).replace("@@","Simone")
+    t=p.read_text(encoding="utf-8"); u=t.replace("Simone","Gabriele") if p.name=="voce.js" else t      # le istruzioni a Claude parlano di chi usa l'app
+    u=re.sub(r"\s*\([^()\n]*\bSimone\b[^()\n]*\)","",u); u=re.sub(r"\bsimone\b","l\u2019autore",u,flags=re.I)
     if u!=t:p.write_text(u,encoding="utf-8",newline="\n")
 L=lambda n:(D/n).read_text(encoding="utf-8")
 def W(n,s):(D/n).write_text(s,encoding="utf-8",newline="\n")
@@ -47,8 +47,8 @@ s=L("collega.js")
 for r in("allineaSeconda(window.GW_ROUTINE)) { salvaPV(); tutto(); }","mettiProgramma()) tutto();","correggiRoll()) tutto();","mettiDieta()) tutto();"): s=cambia(s,"        if ("+r+"\n","")
 W("collega.js",s)
 # --- voce
-s=L("voce.js"); s=cambia(s,"l'app della giornata di Simone.","l'app della giornata di Gabriele."); s=cambia(s,"L'app le mostra a Simone, che conferma.","L'app le mostra a Gabriele, che conferma.")
-s=cambia(s,"(per esempio il giovedì con Wing Chun)","(ognuna ha il suo nome)"); s=cambia(s,", ['outreach', 'Loom', 'follow up', 'task']",", ['follow up', 'task']"); W("voce.js",s)
+s=L("voce.js"); assert "l'app della giornata di Gabriele." in s,"istruzioni a Claude"
+s=cambia(s,"(per esempio il giovedì con Wing Chun)","(ognuna ha il suo nome)"); W("voce.js",s)
 # --- workout: i video di qui nel deposito di qui; se li' non c'e', si legge quello in comune
 s=L("workout/app.js"); s=cambia(s,"const REPO        = 'hsagency587/simorountine';","const REPO        = GW_IO.repo;")
 s=cambia(s,"    const r = await fetch(RAW_VIDEO + nome, { cache: 'no-store' });\n    if (!r.ok) return null;\n    const u =","    let r = await fetch(RAW_VIDEO + nome, { cache: 'no-store' });\n    if (!r.ok) r = await fetch('https://raw.githubusercontent.com/' + GW_IO.comune + '/video/video/' + nome);   /* la libreria in comune */\n    if (!r.ok) return null;\n    const u =")

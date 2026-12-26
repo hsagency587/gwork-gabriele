@@ -24,6 +24,7 @@ def rete(r):
         P[f]=base64.b64decode(b["content"]).decode();return r.fulfill(status=200,body=json.dumps({"content":{"sha":sha(P[f])}}))
     return r.fulfill(status=404,body="{}") if f not in P else r.fulfill(status=200,body=json.dumps({"sha":sha(P[f]),"content":base64.b64encode(P[f].encode()).decode()}))
 GIORNI=["domenica","lunedi","martedi","mercoledi","giovedi","venerdi","sabato"]
+# la task «Report per i clienti» la crea l'app da sola, un venerdi' si' e uno no: nei conti delle task di Gabriele non entra
 with sync_playwright() as p:
     b=p.chromium.launch();err=[]
     def apri(w=412,h=880,chiavi=True):
@@ -58,8 +59,8 @@ with sync_playwright() as p:
         L={x["id"]:x for x in S["lunedi"][1]};D=S["domenica"][1]
         ok(len(S["lunedi"][1])==9 and len(D)==3,"checklist: nove punti, tre la domenica");ok(L["mattina"]["note"]=="Letto\nAcqua" and L["golden"]["gws"]==0 and L["s2"]["gws"]==1 and L["wo1"]["slot"]==0,"i punti di prima tengono il loro posto")
         ok(L["wo1"]["visto"]=="Gambe" and L["colazione"]["visto"]=="Yogurt e avena" and L["pranzo"]["visto"]=="Riso e pollo","workout e pasti nella giornata: %s"%[x["visto"] for x in L.values()]);ok(D[2]["visto"]=="Lasagne" and D[1]["gws"] is None,"domenica: dieta diversa, e la passeggiata non prende task")
-        ok(J("tstore.tasks.length")==1 and J("!!dayChecks(oggiK()).golden"),"task e spunte restano");ok(J("tstore.wk.libreria.length")==76 and J("wkDaPubblicare()") is False,"libreria intera, niente in sospeso");ok(J("Object.values(tstore.wk.schede.Gambe.tipi)[0].g")==8,"tabata")
-        dopo=J(FOTO);g.locator("#undo .undob").click();g.wait_for_timeout(500);ok(J("Object.keys(tstore.wk.schede).length")==0 and J("routineFor(oggiK()).length")==10 and J("tstore.tasks.length")==1,"Annulla rimette com'era")
+        ok(J("tstore.tasks.filter(t=>!/^report-/.test(t.id)).length")==1 and J("!!dayChecks(oggiK()).golden"),"task e spunte restano");ok(J("tstore.wk.libreria.length")==76 and J("wkDaPubblicare()") is False,"libreria intera, niente in sospeso");ok(J("Object.values(tstore.wk.schede.Gambe.tipi)[0].g")==8,"tabata")
+        dopo=J(FOTO);g.locator("#undo .undob").click();g.wait_for_timeout(500);ok(J("Object.keys(tstore.wk.schede).length")==0 and J("routineFor(oggiK()).length")==10 and J("tstore.tasks.filter(t=>!/^report-/.test(t.id)).length")==1,"Annulla rimette com'era")
         carica(g,FILE.read_bytes());c=J("()=>JSON.stringify(tstore.wk)+JSON.stringify(tstore.dieta)");carica(g,FILE.read_bytes());ok(c==J("()=>JSON.stringify(tstore.wk)+JSON.stringify(tstore.dieta)") and J("tstore.routine.week.sess.length")==57,"caricato due volte: uguale")
         carica(g,json.dumps({"gwork":1,"dieta":{"supplementi":[["Omega 3","2"]]}}).encode());ok(J("tstore.dieta.pranzo")=="Riso e pollo" and J("tstore.schede.Supplements.es[0][0]")=="Omega 3" and J("tstore.routine.week.sess.length")==57,"un file con una parte sola non tocca il resto")
         g2=[c["nome"] for c in J("CLIENTI")];r=carica(g,json.dumps({"gwork":1,"clienti":[{"nome":"Cliente Prova","tag":"sito"},{"nome":"hs agency"}]}).encode());ok(J("CLIENTI.map(c=>c.nome)")==g2+["Cliente Prova"] and "1 clienti nuovi" in r and J("tstore.clienti.length")==len(g2)+1,"clienti: si aggiunge chi manca, chi c'e' non si doppia");g.locator("#undo .undob").click();g.wait_for_timeout(500);ok(J("CLIENTI.map(c=>c.nome)")==g2,"clienti: Annulla")
