@@ -1,0 +1,124 @@
+/* se la Morning activity passa prima, e quando si e' toccata la pagina l'ultima volta */
+let mattinaPrima = false, toccato = 0;
+const mattinaOra = () => { try { return !!(parent !== window && parent.mattinaOra && parent.mattinaOra()); } catch (e) { return false; } };
+const accendi = t => { t.classList.add('qui-ora'); setTimeout(() => t.classList.remove('qui-ora'), 2500); };
+/* la pagina si sta aprendo: si riparte dall'alto, con l'ordine di adesso */
+window.apertura = () => { mattinaPrima = mattinaOra(); document.body.style.paddingBottom = ''; window.scrollTo(0, 0); paintW(); };
+/* Porta a un workout preciso: se e' fra quelli di oggi va li', altrimenti apre WORKOUTS solo su quello. */
+window.vaiWorkout = function (nome, seServe) {
+  const cerca = () => [...document.querySelectorAll('#wlist .tab-i')].find(t => { const c = t.querySelector('.schcapo .tabc'); return c && c.textContent.trim().toLowerCase() === nome.trim().toLowerCase(); });
+  if (window.wkApi.edAperto()) window.wkApi.edChiudi();
+  anteprima = null; paintW();
+  let t = cerca();
+  /* aperto dal tasto in basso o col dito: se si vede gia' tutto restano in cima i workout di oggi, si accende solo il bordo */
+  if (seServe && t && t.classList.contains('tab-oggi') && window.scrollY + t.getBoundingClientRect().bottom <= window.innerHeight) {
+    document.body.style.paddingBottom = ''; window.scrollTo(0, 0); accendi(t); return true;
+  }
+  if (!t) { mostra.sch = true; mostra.solo = nome; paintW(); t = cerca(); }
+  const vecchio = document.getElementById('senza-scheda'); if (vecchio) vecchio.remove();
+  if (!t) {
+    mostra.solo = ''; paintW();
+    const p = el('p', 'vuoto', nome + ': questa scheda non ha ancora esercizi. Si scrivono da «editor».'); p.id = 'senza-scheda';
+    document.getElementById('wlist').prepend(p); window.scrollTo(0, 0); return false;
+  }
+  document.body.style.paddingBottom = '100vh';      /* cosi' anche l'ultimo workout arriva in cima */
+  accendi(t);
+  const vai = () => window.scrollTo(0, Math.max(0, window.scrollY + t.getBoundingClientRect().top - 12)); vai(); setTimeout(vai, 250);
+  return true;
+};
+
+/* il tasto MED nella testata dei workout di oggi, a destra: apre la scelta (sta in giornata.js). Il MED scelto prende il
+   posto del workout, solo oggi: la scheda dice il suo nome */
+{ const _paintOggi = paintOggi, su = (() => { try { return parent !== window && parent.apriMed ? parent : null; } catch (e) { return null; } })();
+  paintOggi = function (box, pi, k, g, titolo) {
+    if (!su || anteprima) return _paintOggi(box, pi, k, g, titolo);
+    const nomi = workoutDelGiorno(pi, g), med = nomi.map((n, i) => (n ? su.medOggi(i) : '')), l = nomi.map((n, i) => med[i] || n), sc = Object.assign({}, pi.schede);
+    for (const m of med) if (m) sc[m] = { rec: '', es: m.split(' + ').map(x => [x, '', []]) };
+    _paintOggi(box, Object.assign({}, pi, { schede: sc, workout: Object.assign({}, pi.workout, { [g]: l }) }), k, g, titolo);
+    let da = 0;
+    for (const t of box.querySelectorAll('.tab-oggi')) {
+      const c = t.querySelector('.schcapo'), nome = c.querySelector('.tabc').textContent, i = l.indexOf(nome, da); if (i < 0) continue; da = i + 1;   /* le liste di tutti i giorni no */
+      const b = el('button', 'med' + (med[i] ? ' on' : ''), 'MED'); b.type = 'button'; b.setAttribute('aria-pressed', !!med[i]); b.setAttribute('aria-label', 'MED al posto di ' + nomi[i]);
+      b.addEventListener('click', () => su.apriMed(i, nomi[i])); c.classList.add('conmed'); c.appendChild(b);
+    }
+  };
+}
+
+/* la tendina WORKOUTS: i nomi in fila, divisi per tipo e col giorno accanto; un tocco apre la scheda li' sotto, una alla volta */
+{ const TIPI = [['Calisthenics', /cali/i], ['Fascia', /fascia/i], ['Corsa e core', /corsa|core|sprint|run/i], ['Wing chun', /wing/i], ['Roll, walk e stretch', /roll|walk|stretch/i], ['Altri', /./]];
+  paintSchede = function (box, pi) {
+    const nomi = allenamentiDi(pi).filter(n => pi.schede[n] && (pi.schede[n].es.length || pi.schede[n].rec)), solo = n => { mostra.solo = n; salvaMostra(); paintW(); };
+    const apri = el('button', 'wkbar' + (mostra.sch ? ' open' : '')); apri.type = 'button'; apri.dataset.schroot = '1'; apri.setAttribute('aria-expanded', !!mostra.sch);
+    apri.appendChild(el('span', 'wkbar-nome', 'Tutti i workout')); apri.appendChild(el('span', 'wkbar-frec', '▾')); box.appendChild(apri); if (!mostra.sch) return;
+    if (!nomi.length) { box.appendChild(el('p', 'vuoto', 'Il piano è ancora vuoto.')); return; }
+    const lista = el('div', 'schlista'), giorni = n => SETTIMANA.filter(g => workoutDelGiorno(pi, g).includes(n)).map(g => GIORNI2_IT[g]).join(' · '), tipo = n => TIPI.findIndex(t => t[1].test(n)); box.appendChild(lista);
+    TIPI.forEach(([titolo], i) => {
+      const l = nomi.filter(n => tipo(n) === i).sort((a, b) => a.localeCompare(b, 'it', { numeric: true })); if (!l.length) return;
+      const z = el('div', 'schgr'); lista.appendChild(z); z.appendChild(el('p', 'schtipo', titolo));
+      for (const n of l) {
+        if (n !== mostra.solo) { const b = el('button', 'schriga'); b.type = 'button'; b.setAttribute('aria-expanded', 'false'); b.appendChild(el('span', 'schnome', n)); b.appendChild(el('span', 'schgio', giorni(n))); b.addEventListener('click', () => solo(n)); z.appendChild(b); continue; }
+        const t = tabScheda(n, pi.schede[n]), c = t.querySelector('.schcapo'), nm = c.querySelector('.tabc'), chiudi = ev => { if (!ev.target.closest('button')) solo(''); };
+        t.classList.add('schape'); nm.setAttribute('role', 'button'); nm.tabIndex = 0; nm.setAttribute('aria-expanded', 'true'); nm.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); solo(''); } }); c.addEventListener('click', chiudi);
+        z.appendChild(righeScheda(t, pi.schede[n], pi.src, n));
+      }
+    });
+  };
+}
+
+/* Una finestra aperta qui dentro prende tutto lo schermo dell'app, non solo la cornice: la Routine allarga la cornice, e la
+   pagina sotto resta ferma dov'era grazie ai margini (--fo-*). */
+{ const h = document.documentElement, dlg = [...document.querySelectorAll('dialog')], LATI = ['t', 'r', 'b', 'l'];
+  const metti = () => {
+    const su = dlg.some(d => d.open); if (su === h.classList.contains('foglio')) return;
+    if (su) { const barra = innerWidth - h.clientWidth, m = P.foglio(true); if (!m) return; m[1] += barra; LATI.forEach((l, i) => h.style.setProperty('--fo-' + l, m[i] + 'px')); h.classList.add('foglio'); }
+    else { h.classList.remove('foglio'); LATI.forEach(l => h.style.removeProperty('--fo-' + l)); P.foglio(false); }
+  };
+  /* sul PC il pannello e' gia' una card: le vasche dentro cambiano fondo */
+  const largo = parent.matchMedia('(min-width:1000px)'), card = () => h.classList.toggle('incard', largo.matches); card(); largo.addEventListener('change', card);
+  for (const d of dlg) new MutationObserver(metti).observe(d, { attributes: true, attributeFilter: ['open'] });
+  parent.addEventListener('resize', () => { if (!h.classList.contains('foglio')) return; const m = P.foglio(true); if (m) LATI.forEach((l, i) => h.style.setProperty('--fo-' + l, m[i] + 'px')); });
+  /* toccare fuori dal foglio lo chiude, come in tutta l'app; col timer aperto no */
+  for (const d of dlg) d.addEventListener('click', ev => { if (ev.target !== d || !document.getElementById('tmr').hidden) return; const r = d.getBoundingClientRect(); if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) d.querySelector('.xtondo').click(); });
+}
+
+/* il timer parte dalla riga: dove il tempo e' chiaro (pianoTimer) la quantita' ha un orologio e si tocca tutta. In un gruppo a tempo
+   (Tabata, EMOM) l'orologio sta una volta sola, sul nome del gruppo. La freccia della descrizione sta accanto al nome */
+{ const OROLOGIO = '<svg class="orol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="14" r="7.5"/><path d="M12 10.5V14l2.2 1.6M9.5 2.8h5"/></svg>';
+  const _righe = righeScheda;
+  /* tutto dentro il tocco: il telefono fa partire il suono solo cosi' */
+  const avvia = piano => {
+    $('descTit').textContent = ''; $('descQta').hidden = $('descQtaRiga').hidden = true; testoDesc($('descTesto'), '', true); mostraElemento(null);
+    dlgDesc.showModal(); tmrAvvia(piano); tSoloTimer = true;
+  };
+  const tocco = (n, nome, piano) => {
+    n.classList.add('contempo'); n.setAttribute('role', 'button'); n.tabIndex = 0; n.setAttribute('aria-label', 'Avvia il timer: ' + nome); n.insertAdjacentHTML('beforeend', OROLOGIO);
+    n.addEventListener('click', ev => { ev.stopPropagation(); avvia(piano); }); n.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); avvia(piano); } });
+  };
+  righeScheda = function (tab, sc, src, nome) {
+    _righe(tab, sc, src, nome);
+    const righe = [...tab.querySelectorAll('.tabr:not(.capo):not(.recgiu)')], fatti = new Set();
+    sc.es.filter(r => r[0]).forEach((r, i) => {
+      const riga = righe[i], f = riga.querySelector('.desfrec'), via = r[2] || []; if (f) riga.querySelector('.eti').appendChild(f);
+      const piano = pianoTimer(sc, r); if (!piano) return;
+      const tg = tipoDi(sc, r), gr = tg ? tg.via.length : via.findIndex(x => /tabata/i.test(x)) + 1; if (!gr) return tocco(riga.querySelector('.val'), r[0] + ', ' + r[1], piano);
+      let b = riga.closest('.grpbox'); const su = () => { b = b.parentElement.closest('.grpbox'); }; for (let n = via.length; n > gr; n--) su();
+      while (b && !b.querySelector(':scope > .grpeti')) su(); if (!b || fatti.has(b)) return; fatti.add(b); const e = b.querySelector(':scope > .grpeti'); tocco(e, e.textContent, piano);
+    });
+    return tab;
+  };
+}
+
+/* l'ordine della pagina: i workout di oggi, la settimana, la Morning activity, WORKOUT. Durante la Routine mattutina di quel giorno la
+   Morning activity passa prima */
+{ const _disegna = disegnaW;
+  disegnaW = function () {
+    _disegna(); const col = $('wlist').querySelector('.col-sx'), sett = col.querySelector('.tab-w'), dopo = []; for (let n = sett.nextElementSibling; n; n = n.nextElementSibling) dopo.push(n);
+    const p = dopo.findIndex(n => n.matches('p.grp')), matt = p < 0 ? dopo : dopo.slice(0, p), oggi = p < 0 ? [] : dopo.slice(p);
+    sett.before(...(mattinaPrima && !anteprima ? matt : []), ...oggi);
+  };
+  /* finita la Routine mattutina l'ordine cambia da solo, ma non sotto il dito: dopo cinque minuti senza toccare e senza timer aperto */
+  const tocca = () => { toccato = Date.now(); }; for (const e of ['pointerdown', 'scroll', 'keydown']) window.addEventListener(e, tocca, { passive: true });
+  setInterval(() => { const m = mattinaOra(); if (m !== mattinaPrima && $('ed').hidden && !document.querySelector('dialog[open]') && Date.now() - toccato > 300000) { mattinaPrima = m; paintW(); } }, 20000);
+}
+
+mattinaPrima = mattinaOra(); paintW();

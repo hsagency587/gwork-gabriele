@@ -1,0 +1,1121 @@
+/* Workout: la struttura delle schermate. I colori e le misure comuni vengono da ../tema.css; le forme
+   (stile The Real World) stanno in giornata.css, che si carica dopo e vince. */
+
+:root[data-theme="light"] .wcampo::placeholder{color:#9aa3ad}
+:root[data-theme="light"] .grpcli:active{background:rgba(0,0,0,.05)}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+[hidden]{display:none!important}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+  -webkit-text-size-adjust:100%;
+  overscroll-behavior-y:contain;
+}
+
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+
+/* ---------- testata ---------- */
+
+.top{
+  position:sticky;top:0;z-index:5;
+  background:var(--bg);
+  border-bottom:1px solid var(--line);
+  padding:var(--s2) var(--s3) var(--s1);
+  padding-top:calc(var(--s2) + env(safe-area-inset-top));
+}
+.bar{display:flex;align-items:center;gap:var(--s2);max-width:569px;margin:0 auto}
+.titolo{flex:1;min-width:0;margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.menu{
+  flex:0 0 auto;width:38px;height:38px;
+  border-radius:var(--radius);font-size:20.5px;color:var(--text-2);
+}
+.menu:active{background:var(--surface-2)}
+/* compare solo quando c'e` qualcosa da salvare; rosso quando non ci riesce */
+.salva{
+  flex:0 0 auto;min-height:35px;padding:0 var(--s3);
+  border-radius:var(--radius);
+  background:var(--accent);color:var(--bg);
+  font-size:13.5px;font-weight:700;
+}
+.salva:disabled{opacity:.6}
+.salva{max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{min-width:0}
+body{overflow-x:clip}
+.salva.err{background:var(--danger);color:#fff}
+/* Pubblica: blu finche' c'e' qualcosa da mandare al Sifu, poi solo una scritta */
+.salva.pubblica{background:var(--blu);color:#fff}
+.salva.pubblica.fatto{background:none;color:var(--muted);font-weight:600;opacity:1}
+.salva.pubblica.err{background:var(--danger)}
+.sync{
+  max-width:569px;margin:2px auto 0;min-height:1.2em;
+  font-size:11px;color:var(--muted);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.sync.err{color:var(--danger)}
+
+.pagina{
+  max-width:569px;margin:0 auto;
+  padding:var(--s3) 0 calc(var(--s5) * 2 + env(safe-area-inset-bottom));
+}
+
+/* ---------- il piano in modifica ---------- */
+
+.wgiorno{
+  margin:0;padding:var(--s3) var(--s3) var(--s1);
+  font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);
+}
+.wgiorno.oggi{color:var(--accent)}
+.wrow{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3) var(--s1)}
+.wslot{
+  flex:0 0 35px;font-size:12px;color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.wcampo{
+  flex:1;min-width:0;min-height:38px;padding:0 var(--s2);
+  background:var(--surface-2);color:var(--text);
+  border:1px solid var(--line);border-radius:var(--radius);
+  font:inherit;font-size:14px;
+}
+.wcampo:focus{outline:none;border-color:var(--accent)}
+
+/* quanti workout al giorno: l'etichetta, il meno, il numero, il piu' */
+.wconta{
+  display:flex;align-items:center;gap:var(--s2);
+  margin:0 var(--s3) var(--s2);padding:var(--s2) var(--s3);
+  background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);
+}
+.wconta-eti{flex:1;min-width:0;font-size:13.5px;color:var(--text-2)}
+.wconta-btn{margin-left:0;min-width:38px;min-height:35px;font-size:17.5px;line-height:1;color:var(--text)}
+.wconta-btn:disabled{opacity:.3}
+.wconta-num{min-width:22px;text-align:center;font-size:17.5px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.nota.wnota{margin:0 var(--s3) var(--s2)}
+.wcampo::placeholder{color:#4a5260}
+
+/* ---------- le tabelle di lettura ---------- */
+
+.tab{
+  margin:0 var(--s3) var(--s3);
+  border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;font-size:14px;
+}
+.tabr{display:grid;align-items:stretch;border-top:1px solid var(--line)}
+.tabr:first-child{border-top:0}
+.tab-w .tabr{grid-template-columns:41px repeat(var(--wcol,2),minmax(0,1fr))}
+/* con tre o quattro workout al giorno le colonne sono strette: il testo cala */
+.tab-w[style*="--wcol: 3"],.tab-w[style*="--wcol: 4"]{font-size:12.5px}
+.tab-w[style*="--wcol: 4"] .tabc{padding-left:4.5px;padding-right:4.5px}
+.tab-i .tabr{grid-template-columns:var(--colonne,3fr 1.25fr)}
+.tabc.val{color:var(--accent)}
+.tabc{
+  min-width:0;padding:8px var(--s2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--text-2);
+}
+.tabc + .tabc{border-left:1px solid var(--line)}
+.tabr.capo{background:var(--surface-2)}
+.tabr.capo .tabc,
+.tabc.eti{
+  font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--muted);
+}
+/* nelle schede il nome dell'esercizio si legge bene: niente maiuscolo grigio */
+.tab-i .tabc.eti{font-size:14px;letter-spacing:0;text-transform:none;color:var(--text)}
+/* il nome intero, anche su due righe: e' quello che distingue due esercizi simili */
+.tab-i .tabc.eti{white-space:normal;overflow-wrap:break-word;line-height:1.3}
+/* la testata di una scheda: il nome e il bottone per modificarla */
+.tab-i .tabr.schcapo{grid-template-columns:1fr auto auto}
+.tabr.schcapo .tabc + .tabc{border-left:0}
+.tabr.capo .tabc.val{color:var(--accent)}
+.tabr.schcapo{align-items:center}
+.tabr.schcapo .tabc{padding-top:4px;padding-bottom:4px;color:var(--accent);font-size:12.5px;font-weight:700}
+.tabc.tabbtn{display:flex;align-items:center;justify-content:flex-end;border-left:0}
+.tab-i .tabr.solo{grid-template-columns:1fr}
+.tab-i .tabr.recgiu{grid-template-columns:1fr}
+.tabr.recgiu .tabc{text-align:right}
+.recval.vuota{color:var(--line)}
+.receti{
+  margin-right:var(--s2);
+  font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);
+}
+.recval{color:var(--accent)}
+.tabr.oggi{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.tabr.oggi .tabc.eti{color:var(--accent)}
+.tabc.vuota{color:var(--line)}
+
+/* il bottone di una scheda, e quello di edit in testata */
+.schbtn{
+  margin-left:auto;min-height:31.5px;padding:0 var(--s3);
+  border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--surface-2);color:var(--muted);
+  font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;
+}
+.wedit{flex:0 0 auto;margin-left:0}
+.wedit.on{border-color:var(--accent);color:var(--accent)}
+.wgrp{justify-content:flex-end;flex-wrap:wrap}
+.wgrp .schbtn{margin-left:0}
+.schfrec{min-width:36.5px;text-align:center;font-size:14px;line-height:1}
+
+/* La scheda che si sta scrivendo: testata e campi in un riquadro solo, col
+   bordo verde. */
+.schapri{
+  margin:0 var(--s3) var(--s3);
+  padding-bottom:var(--s2);
+  background:var(--surface-2);
+  border:1px solid var(--accent);border-radius:var(--radius);
+  overflow:hidden;
+}
+.schapri .tab{margin:0 0 var(--s2);border:0;border-radius:0}
+.schapri .tabr.capo{background:color-mix(in srgb,var(--accent) 14%,transparent);border-bottom:1px solid var(--line)}
+.schapri .tabr.capo .tabc{color:var(--accent)}
+.schapri .schbtn{border-color:var(--accent);color:var(--accent)}
+.schapri .wcampo{background:var(--surface)}
+
+.wrec{position:relative;padding-bottom:var(--s3);margin-bottom:var(--s2)}
+.wrec::after{
+  content:'';position:absolute;bottom:0;
+  left:var(--s3);right:var(--s3);height:1px;background:var(--line);
+}
+
+/* ---------- i gruppi dentro una scheda ---------- */
+
+.grpbox{
+  position:relative;
+  background:color-mix(in srgb,var(--accent) 4%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--accent) 30%,transparent), inset 0 -1px 0 color-mix(in srgb,var(--accent) 30%,transparent);
+}
+.grpbox + .grpbox{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--accent) 30%,transparent)}
+.grpcorpo{min-width:0}
+.grpbox .tabr:first-of-type{border-top:0}
+.grpbox::before{
+  content:'';position:absolute;top:2px;bottom:2px;left:2px;width:2.5px;
+  border-radius:2px;background:color-mix(in srgb,var(--accent) 60%,transparent);pointer-events:none;
+}
+.grpbox .grpbox::before{left:5.5px}
+.grpbox .grpbox .grpbox::before{left:9.5px}
+.grpbox .grpbox .grpbox .grpbox::before{left:13.5px}
+
+.grpeti{
+  position:absolute;z-index:1;top:-7px;right:9.5px;
+  height:14px;padding:0 5.5px;
+  display:inline-flex;align-items:center;
+  background:var(--surface);
+  border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:7px;
+  font:inherit;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--accent);
+  white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis;
+}
+.grpbox .grpbox .grpeti{right:14px}
+.grpbox .grpbox .grpbox .grpeti{right:19px}
+/* nelle schede l'etichetta sta fra i nomi, a un quinto della riga: non
+   copre la colonna delle quantita' */
+.tab-i .grpeti,.tab-i .grpbox .grpeti,.tab-i .grpbox .grpbox .grpeti{right:auto;left:22%;max-width:70%}
+.schapri .grpeti{background:var(--surface-2);cursor:pointer;height:17.5px;top:-8.5px}
+.schapri .grpeti:active{background:var(--accent);color:var(--bg)}
+
+/* nella scheda aperta lo spazio e' dei due campi: il resto si stringe */
+.schapri .wrow{
+  gap:var(--s1);
+  padding-left:var(--s2);
+  padding-right:calc(var(--s2) + var(--gres, 0px));
+}
+.schapri .wcampo{padding:0 6.5px}
+.schapri .wcampo + .wcampo{flex:0 1 76px}
+.schapri .schsel{margin:0 2px 0 0}
+.schapri .schx{width:27px}
+
+.schsel{flex:0 0 auto;width:19px;height:19px;margin:0;accent-color:var(--accent)}
+
+/* il pannello dei gruppi */
+.gchips{margin-bottom:var(--s3)}
+.gchips .chip{min-height:33px;padding:0 var(--s3);font-size:12.5px}
+.gchips .chipnuovo{border-style:dashed;color:var(--muted)}
+.gtesta{display:flex;gap:var(--s2);margin-bottom:var(--s2)}
+.gtesta .campo{min-height:38px}
+.gsel{flex:0 1 50%;-webkit-appearance:none;appearance:none;font-size:12.5px;color:var(--muted)}
+.gnuovo{padding:var(--s2) 0 var(--s3)}
+.grialtro{flex:0 0 auto;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.glista{max-height:34vh;overflow:auto;margin-bottom:var(--s2)}
+.grigar{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 0;min-height:35px}
+.grinome{
+  flex:1;min-width:0;font-size:14px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.grival{flex:0 0 auto;font-size:12.5px;color:var(--accent)}
+
+/* la croce che toglie un esercizio */
+.schx{
+  flex:0 0 auto;width:31.5px;height:38px;
+  border-radius:var(--radius);color:var(--muted);font-size:20.5px;line-height:1;
+}
+.schx:active{background:var(--surface)}
+
+/* il bottone per aggiungere una riga */
+.lpiu{
+  display:block;width:calc(100% - 2 * var(--s3));margin:var(--s2) var(--s3);
+  min-height:38px;border-radius:var(--radius);
+  background:var(--surface-2);border:1px dashed var(--line);
+  font-size:13.5px;font-weight:600;color:var(--muted);
+}
+
+.grp{margin:0;padding:var(--s4) var(--s4) var(--s2);font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+.grpcli{display:flex;align-items:center;gap:var(--s2);width:100%;
+  background:none;border:0;text-align:left;
+  padding:var(--s4) var(--s4) var(--s3);cursor:pointer;font-family:inherit}
+.grpcli:active{background:rgba(255,255,255,.05)}
+.grpfrec{width:1em;flex:none;color:var(--muted)}
+.grpnome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grproot{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+.vuoto{margin:0;padding:var(--s4);font-size:13.5px;color:var(--muted);font-style:italic}
+
+/* ---------- campi e pastiglie ---------- */
+
+.campo{
+  display:block;width:100%;min-height:38px;padding:0 var(--s2);
+  background:var(--surface-2);color:var(--text);
+  border:1px solid var(--line);border-radius:var(--radius);
+  font:inherit;font-size:14px;
+}
+.chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.chip{
+  min-height:33px;padding:0 var(--s3);
+  border:1px solid var(--line);border-radius:16.5px;
+  background:var(--surface-2);color:var(--text-2);
+  font-size:12.5px;font-weight:600;
+}
+.chip.sel{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+/* le pastiglie che scelgono quali schede si vedono: una riga sola che scorre */
+.chiprow{display:flex;align-items:center;gap:var(--s1);padding:0 var(--s2) var(--s3)}
+.chipsch{
+  flex:1;min-width:0;padding:0;gap:var(--s1);
+  flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+.chipsch::-webkit-scrollbar{display:none}
+.chipfrec{
+  flex:0 0 auto;width:22px;height:30px;
+  color:var(--muted);font-size:20.5px;line-height:1;
+}
+.chipfrec.spenta{opacity:.25}
+.chips.chipsch .chip{
+  flex:0 0 auto;
+  min-height:30px;padding:0 var(--s3);border-radius:15px;
+  font-size:12.5px;
+  background:var(--surface-2);border-color:var(--line);color:var(--muted);
+}
+.chips.chipsch .chip.sel{border-color:var(--accent);color:var(--accent)}
+.btn.btn-del{flex:0 0 auto;color:var(--danger);border-color:rgba(255,69,58,.45)}
+.btn-largo{width:100%;margin-bottom:var(--s3)}
+.nota{margin:var(--s2) 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
+.nota.err{color:var(--danger)}
+
+/* ---------- finestre ---------- */
+
+.chiusura{
+  width:min(379px,calc(100vw - 2 * var(--s3)));
+  padding:0;
+  background:var(--surface);color:var(--text);
+  border:1px solid var(--line);border-radius:11px;
+}
+.chiusura::backdrop{background:rgba(0,0,0,.66)}
+.chiusura-box{padding:var(--s4)}
+.chiusura-tit{margin:0 0 var(--s3);font-size:17.5px;letter-spacing:-.01em}
+.commento-lab{
+  display:block;margin:var(--s3) 0 var(--s2);
+  font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);
+}
+.chiusura-btn{display:flex;gap:var(--s2);margin-top:var(--s4)}
+.btn{
+  flex:1;min-height:41px;border-radius:var(--radius);
+  background:var(--surface-2);border:1px solid var(--line);
+  font-size:14px;font-weight:600;color:var(--text-2);
+}
+.btn-ok{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.btn:active{opacity:.8}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition-duration:.001ms !important;animation-duration:.001ms !important}
+}
+
+/* ---------- la descrizione di un esercizio ---------- */
+
+/* A tutto schermo, testo grande: si legge da lontano, con le mani occupate. */
+.descbox{
+  width:100vw;max-width:100vw;height:100vh;height:100dvh;max-height:100dvh;
+  margin:0;padding:0;border:0;border-radius:0;
+  background:var(--bg);color:var(--text);
+}
+.descbox::backdrop{background:var(--bg)}
+/* la finestra prende il fuoco appena si apre: il bordo verde li' non serve */
+.descbox:focus,.chiusura:focus{outline:none}
+.descbox-in{
+  display:flex;flex-direction:column;height:100%;
+  max-width:569px;margin:0 auto;
+  padding:calc(var(--s4) + env(safe-area-inset-top)) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));
+}
+.descbox .desctit{
+  display:block;margin:0 0 var(--s3);padding-bottom:var(--s2);
+  font-size:17.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--accent);text-align:center;
+  border-bottom:1px solid var(--line);
+}
+.descbox .desctit{margin-bottom:var(--s2)}
+.descqta{margin:0;font-size:16px;font-weight:700;color:var(--text);text-align:center;line-height:1.35}
+.descqta-riga{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--s2) var(--s3);margin:0 0 var(--s3)}
+/* il tasto del timer: verde pieno, accanto ai tempi */
+.tavvia{
+  display:inline-flex;align-items:center;gap:6.5px;min-height:35px;padding:0 var(--s4);
+  border-radius:789px;background:var(--accent);color:var(--bg);font-size:14px;font-weight:700;
+}
+.tavvia:active{opacity:.8}
+
+/* ---------- il timer ---------- */
+.tmr{
+  position:fixed;inset:0;z-index:60;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);
+  padding:calc(var(--s4) + env(safe-area-inset-top)) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));
+  background:var(--bg);color:var(--text);text-align:center;
+}
+.tmr p{margin:0}
+.tmr-fase{font-size:17.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.tmr-nome{font-size:20.5px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.tmr-tempo{font-size:min(34vw,142px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--accent)}
+.tmr-info{font-size:16px;color:var(--muted)}
+.tmr.pausa .tmr-fase,.tmr.pausa .tmr-tempo{color:var(--text-2)}
+.tmr.fermo .tmr-tempo{opacity:.45;animation:tmrLampeggia 1s steps(2,start) infinite}
+.tmr.fermo .tmr-fase{color:var(--danger)}
+@keyframes tmrLampeggia{to{visibility:hidden}}
+.tmr-btn .btn.sicuro{background:var(--danger);border-color:var(--danger);color:#fff}
+.tmr-btn{width:100%;max-width:379px}
+.tmr-btn .btn{flex:1}
+
+.desctesto{
+  flex:1;margin:0;overflow-y:auto;
+  font-size:19px;line-height:1.5;
+}
+.desriga{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.desriga.vuota{height:.55em}
+.desriga.conpunto{display:flex;gap:4.5px;align-items:flex-start}
+.despunto{
+  flex:0 0 auto;min-width:17.5px;
+  font-size:12px;font-weight:700;color:var(--accent);
+  line-height:28.5px;
+}
+.destesto{min-width:0}
+.desccampo{
+  flex:1;width:100%;resize:none;
+  padding:var(--s3);
+  background:var(--surface);color:var(--text);
+  border:1px solid var(--line);border-radius:var(--radius);
+  font:inherit;font-size:16px;line-height:1.45;
+}
+.descvideo{padding:var(--s2) 0 0}
+
+/* Un video nella descrizione: largo quanto il testo, in proporzione. I video
+   verticali (Shorts) restano alti e stretti, centrati. */
+.desvideo{margin:var(--s2) 0 var(--s3);border-radius:var(--radius);overflow:hidden;background:#000}
+.desvideo video{display:block;width:100%;max-height:70vh}
+.desvideo.frame{position:relative;aspect-ratio:16/9}
+.desvideo.frame.verticale{aspect-ratio:9/16;max-height:70vh;margin-left:auto;margin-right:auto;width:auto;height:70vh;max-width:100%}
+.desvideo iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.deslink{
+  display:flex;align-items:center;justify-content:center;
+  min-height:44px;margin:var(--s2) 0 var(--s3);
+  border:1px solid var(--accent);border-radius:var(--radius);
+  color:var(--accent);font-size:15px;font-weight:700;text-decoration:none;
+}
+.deslink:active{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+
+/* La freccia che dice "qui sotto c'e' scritto qualcosa": in fondo alla riga */
+.desfrec{margin-left:6.5px;font-size:12.5px;font-weight:700;line-height:1;color:var(--accent)}
+.tabr.condesc .tabc:last-child{display:flex;align-items:center}
+.tabr.condesc .desfrec{margin-left:auto;padding-left:6.5px}
+.tabr.condesc{cursor:pointer}
+.tabr.condesc:active{background:var(--surface-2)}
+.schdesc,
+.schapri .schdesc{
+  min-width:25.5px;min-height:38px;padding:0;margin-left:0;
+  border:0;background:none;color:var(--muted);font-size:12.5px;
+}
+.schdesc.piena,
+.schapri .schdesc.piena{border:0;background:none;color:var(--accent)}
+
+/* ---------- dal PC ---------- */
+
+/* Col mouse, quello che si tocca si accende passandoci sopra. */
+@media (hover: hover){
+  .schbtn:hover,.chip:hover,.lpiu:hover,.btn:hover,.menu:hover{border-color:var(--accent);color:var(--accent)}
+  .chip.sel:hover,.btn-ok:hover{color:var(--bg)}
+  .tabr.condesc:hover{background:var(--surface-2)}
+  .grpcli:hover{color:var(--text-2)}
+  .schx:hover{color:var(--danger)}
+}
+
+/* Schermo largo: la pagina si divide in due. A sinistra il piano, la mattina
+   e quello di oggi, fermi mentre si scorre; a destra le schede. */
+@media (min-width: 1000px){
+  .bar,.sync{max-width:calc(1043px - 2 * var(--s5))}
+  .top{padding-left:var(--s5);padding-right:var(--s5)}
+  .pagina{
+    max-width:1043px;
+    display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+    gap:var(--s5);align-items:start;
+    padding:var(--s4) var(--s5) var(--s5);
+  }
+  .col-sx{
+    position:sticky;top:72.5px;
+    max-height:calc(100vh - 87px);overflow-y:auto;
+    scrollbar-width:thin;
+  }
+  .col .tab,.col .schapri,.col .wconta,.col .lpiu{margin-left:0;margin-right:0}
+  .col .lpiu{width:100%}
+  .col .grp,.col .grpcli{padding-left:0;padding-right:0}
+  .col .chiprow{padding-left:0;padding-right:0}
+  .col .nota.wnota{margin-left:0;margin-right:0}
+
+  /* il piano in modifica: un giorno per riga, i campi affiancati */
+  .wday{
+    display:grid;grid-template-columns:102.5px repeat(var(--wcol,2),minmax(0,1fr));
+    align-items:center;gap:var(--s2);
+    padding:var(--s1) 0;border-bottom:1px solid var(--line);
+  }
+  .wday .wgiorno{padding:0}
+  .wday .wrow{padding:0}
+  .wday .wslot{flex-basis:28.5px}
+
+  /* la descrizione non prende tutto lo schermo: un pannello grande al centro */
+  .descbox{
+    width:min(774px,94vw);height:92vh;max-height:92vh;
+    margin:auto;border:1px solid var(--line);border-radius:11px;
+  }
+  .descbox::backdrop{background:rgba(0,0,0,.75)}
+  .desvideo video,.desvideo.frame.verticale{max-height:62vh}
+  .desvideo.frame.verticale{height:62vh}
+}
+
+/* Schermo molto largo: le schede in due colonne. */
+@media (min-width: 1500px){
+  .pagina{max-width:1232.5px}
+  .bar,.sync{max-width:calc(1232.5px - 2 * var(--s5))}
+  .pagina{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}
+  .schlista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s4);align-items:start}
+}
+
+/* ---------- lo slot del video ---------- */
+
+/* Sempre orizzontale, largo quanto la finestra, in cima alla descrizione. Un
+   video verticale ci sta dentro intero, con le bande nere ai lati. */
+.vslot{
+  position:relative;flex:0 0 auto;
+  width:100%;aspect-ratio:16/9;margin:0 0 var(--s3);
+  background:#000;border-radius:var(--radius);overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+}
+.vslot video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.vstato{margin:0;padding:var(--s4);text-align:center;font-size:13.5px;color:var(--muted)}
+/* piu' video: le frecce sotto lo slot, e l'avviso leggero sopra il primo */
+.vnav{display:flex;align-items:center;justify-content:center;gap:var(--s3);margin:calc(-1 * var(--s2)) 0 var(--s3)}
+.vnav-btn{width:38px;height:31.5px;border-radius:var(--radius);border:1px solid var(--line);background:transparent;color:var(--text);font-size:20.5px;line-height:1;cursor:pointer}
+.vnav-btn:disabled{opacity:.3}
+.vnav-conta{font-size:12.5px;font-weight:700;color:var(--muted);min-width:4em;text-align:center}
+.vframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.vlink{display:flex;flex-direction:column;align-items:center;gap:4.5px;padding:var(--s3) var(--s4);
+  border-radius:var(--radius);background:var(--accent);color:var(--su-pieno);font-size:14px;font-weight:700;text-decoration:none}
+.vlink-host{font-size:10.5px;font-weight:600;opacity:.75}
+.vavviso{
+  position:absolute;left:var(--s2);top:var(--s2);z-index:3;max-width:calc(100% - 12.5px);
+  margin:0;padding:4.5px 11px;border-radius:789px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:700;cursor:pointer;
+}
+.vedit{display:flex;gap:var(--s2);justify-content:flex-end;margin:0 0 var(--s3)}
+.vedit .schbtn{margin-left:0}
+
+/* a schermo intero, vero o finto: tutto nero, il video al centro */
+.vslot:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;margin:0}
+.vslot:-webkit-full-screen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;margin:0}
+body.vland .vslot{
+  position:fixed;inset:0;z-index:50;
+  width:100vw;height:100vh;height:100dvh;aspect-ratio:auto;
+  margin:0;border-radius:0;
+}
+.schbtn.btn-del{color:var(--danger);border-color:rgba(255,69,58,.45)}
+.wmattina{cursor:pointer}
+
+/* la tendina Sviluppatore nelle impostazioni: chiusa, con la freccia */
+.sviluppo{margin-top:var(--s4);border-top:1px solid var(--line);padding-top:var(--s2)}
+.sviluppo-tit{
+  display:flex;align-items:center;gap:var(--s2);min-height:35px;cursor:pointer;
+  font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  list-style:none;
+}
+.sviluppo-tit::-webkit-details-marker{display:none}
+.sviluppo-tit::before{content:'\25b8';color:var(--muted)}
+.sviluppo[open] .sviluppo-tit::before{content:'\25be'}
+.sviluppo-corpo .commento-lab:first-child{margin-top:var(--s1)}
+
+/* ---------- la pagina: preparazione, settimana, tendina ---------- */
+
+/* la preparazione in corso: una banda in cima, con le date e quanto manca */
+.prepbanda{
+  margin:0 var(--s3) var(--s3);padding:var(--s2) var(--s3);
+  border:1px solid var(--accent);border-left-width:4px;border-radius:var(--radius);
+  background:color-mix(in srgb,var(--accent) 8%,transparent);
+}
+.prepbanda-eti{margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--accent)}
+.prepbanda-date{margin:2px 0 0;font-size:13.5px;color:var(--text)}
+/* l'avviso di una preparazione che sta per iniziare, con il bottone Anteprima */
+.prossima{
+  display:flex;align-items:center;gap:var(--s2);
+  margin:0 var(--s3) var(--s2);padding:4.5px 4.5px 4.5px var(--s3);
+  border:1px dashed var(--accent);border-radius:789px;
+}
+.prossima-testo{flex:1;min-width:0;margin:0;font-size:12px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prossima-testo b{color:var(--accent);font-weight:700}
+.prossima-btn{
+  flex:none;padding:4px 9.5px;border:0;border-radius:789px;cursor:pointer;
+  background:var(--accent);color:var(--su-pieno);font:inherit;font-size:11px;font-weight:700;
+}
+@media (min-width:1000px){ .col .prossima{margin-left:0;margin-right:0} }
+/* la barra dell'anteprima */
+.antbar{display:flex;align-items:center;gap:var(--s2);margin:0 var(--s3) var(--s3)}
+.antbar .schbtn{margin-left:0}
+.antbar-eti{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+@media (min-width:1000px){ .col .antbar{margin-left:0;margin-right:0} }
+/* i giorni della settimana che vengono dalla preparazione: una striscia a sinistra */
+.tabr.inprep .tabc.eti{box-shadow:inset 3px 0 0 var(--accent)}
+/* le caselle in piu' di un giorno con meno workout: vuote, senza trattino */
+.tabc.fuori{background:var(--surface)}
+.tab-w .tabc.eti{font-variant-numeric:tabular-nums}
+.tab-w .tabc.tuttariga{grid-column:1 / -1}
+.tab-w .tabr{grid-template-columns:69.5px repeat(var(--wcol,2),minmax(0,1fr))}
+.tab-w .tabc.eti{overflow:visible}
+
+/* La tendina WORKOUTS: una barra vera, con bordo, il numero e la freccia che
+   gira. Si riconosce come una cosa che si apre. */
+.wkbar{
+  display:flex;align-items:center;gap:var(--s2);
+  width:calc(100% - 2 * var(--s3));margin:var(--s3) var(--s3) var(--s3);
+  min-height:44px;padding:0 var(--s3) 0 var(--s4);
+  background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);
+  text-align:left;cursor:pointer;
+}
+.wkbar-nome{flex:1;font-size:12.5px;font-weight:700;letter-spacing:.08em;color:var(--text)}
+.wkbar-num{
+  min-width:23.5px;height:23.5px;padding:0 6.5px;border-radius:12px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--bg);border:1px solid var(--line);
+  font-size:12px;font-weight:700;color:var(--accent);
+}
+.wkbar-frec{
+  width:27px;height:27px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:17.5px;color:var(--text-2);transform:rotate(-90deg);transition:transform 160ms ease;
+}
+.wkbar.open .wkbar-frec{transform:none}
+.wkbar.open{border-color:var(--accent)}
+@media (hover:hover){ .wkbar:hover{border-color:var(--accent)} }
+@media (min-width:1000px){ .col .wkbar{width:100%;margin-left:0;margin-right:0} .pagina > .prepbanda{grid-column:1/-1;margin:0} }
+
+/* ---------- l'editor ---------- */
+
+body.ed-aperto{overflow:hidden}
+.ed{
+  position:fixed;inset:0;z-index:30;
+  display:flex;flex-direction:column;
+  background:var(--bg);color:var(--text);
+}
+.ed-top{
+  display:flex;align-items:center;gap:var(--s2);
+  padding:var(--s2) var(--s3);padding-top:calc(var(--s2) + env(safe-area-inset-top));
+  border-bottom:1px solid var(--line);background:var(--bg);
+}
+.ed-indietro{width:35px;height:35px;border-radius:var(--radius);font-size:25.5px;line-height:1;color:var(--text-2);display:none}
+.ed-tit{margin:0;font-size:17.5px;font-weight:700}
+.ed-stato{flex:1;min-width:0;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-stato.err{color:var(--danger)}
+.ed-corpo{flex:1;min-height:0;display:grid;grid-template-columns:237px minmax(0,1fr)}
+.ed-nav{overflow-y:auto;border-right:1px solid var(--line);padding:var(--s2) var(--s2) var(--s5);background:var(--surface)}
+.ed-pane{overflow-y:auto;padding:var(--s4) var(--s5) calc(var(--s5) * 3)}
+.ed-pane > *{max-width:600.5px}
+
+/* l'elenco */
+.ed-sez{margin:var(--s4) var(--s2) var(--s1);font-size:12.5px;font-weight:800;letter-spacing:.1em;color:var(--accent)}
+.ed-sez:first-child{margin-top:var(--s2)}
+.ed-voce{
+  display:block;width:100%;text-align:left;
+  min-height:35px;padding:var(--s2) var(--s3);margin:1px 0;
+  border-radius:var(--radius);font-size:13.5px;color:var(--text-2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.ed-voce:hover{background:var(--surface-2)}
+.ed-voce.on{background:var(--surface-2);color:var(--accent);font-weight:700;box-shadow:inset 2.5px 0 0 var(--accent)}
+.ed-voce.wk{padding-left:var(--s5)}
+.ed-voce.piu{color:var(--muted);font-weight:600}
+.ed-voce.spenta{color:var(--muted);text-decoration:line-through}
+.ed-figli{margin-left:var(--s3);border-left:1px solid var(--line);padding-left:var(--s1)}
+.ed-prep{white-space:normal}
+.ed-prep-nome{display:block;font-weight:700;color:var(--text)}
+.ed-prep-date{display:block;font-size:11px;color:var(--muted)}
+.ed-prep.incorso .ed-prep-date{color:var(--accent)}
+.ed-prep.fatta{opacity:.6}
+
+/* la pagina */
+.ed-dove{margin:0 0 var(--s1);font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+.ed-dove.prep{color:var(--accent)}
+.ed-h{margin:0;font-size:20.5px;font-weight:700;overflow-wrap:anywhere}
+.ed-sotto{margin:var(--s1) 0 var(--s4);font-size:12.5px;color:var(--muted);line-height:1.45}
+.ed-sez-pag{margin:var(--s5) 0 var(--s2);font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--muted)}
+.ed-campo{display:block;margin:0 0 var(--s3)}
+.ed-eti{display:block;margin-bottom:var(--s1);font-size:11px;font-weight:600;color:var(--text-2)}
+.ed-spunta{display:flex;align-items:center;gap:var(--s2);min-height:35px;margin:0 0 var(--s2);font-size:13.5px;cursor:pointer}
+.ed-azioni{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s4) 0}
+.ed-azioni .schbtn{margin-left:0}
+.ed-ok{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.ed .schbtn.btn-del{color:var(--danger);border-color:rgba(255,69,58,.45)}
+.ed input[type=date]{min-height:38px}
+
+/* la settimana: un giorno per riga, il contatore e i campi */
+.ed-giorno{display:grid;grid-template-columns:189.5px minmax(0,1fr);gap:var(--s3);align-items:start;padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+.ed-giorno-testa{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:38px}
+.ed-giorno-nome{font-size:13.5px;font-weight:700}
+.ed-giorno.riposo .ed-giorno-nome{color:var(--muted)}
+.ed-conta{display:flex;align-items:center;gap:3px}
+.ed-piumeno{margin-left:0;min-width:31.5px;min-height:31.5px;padding:0;font-size:16px;color:var(--text)}
+.ed-piumeno:disabled{opacity:.3}
+.ed-conta-num{min-width:17.5px;text-align:center;font-size:14px;font-weight:700;color:var(--accent)}
+.ed-giorno-campi{display:grid;gap:var(--s2)}
+.ed-riposo{display:flex;align-items:center;min-height:38px;font-size:12.5px;color:var(--muted);font-style:italic}
+
+/* gli esercizi */
+.ed-es{border:1px solid var(--line);border-radius:var(--radius);margin-bottom:var(--s2);background:var(--surface)}
+.ed-es.aperto{border-color:var(--accent)}
+.ed-es-riga{display:flex;align-items:center;gap:var(--s1);padding:var(--s1)}
+.ed-es-nome{flex:1 1 auto;min-width:0}
+.ed-es-qta{flex:0 1 110.5px;min-width:55.5px}
+/* la tendina sotto un campo: le voci che esistono, da toccare */
+.ed-tend-w{position:relative;min-width:0}
+.ed-tend-w > .campo{width:100%}
+.ed-tend-w.nome{flex:1 1 auto}
+.ed-lib-nuovo .ed-tend-w{flex:1}
+.ed-tend{
+  position:absolute;left:0;right:0;top:calc(100% + 3px);z-index:30;
+  max-height:min(50vh,253px);overflow-y:auto;
+  background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius);
+  box-shadow:0 6.5px 19px rgba(0,0,0,.35);
+}
+.ed-tend-voce{display:block;width:100%;text-align:left;padding:9.5px 11px;font-size:12.5px;color:var(--text);border-bottom:1px solid var(--line)}
+.ed-tend-voce:last-child{border-bottom:0}
+.ed-tend-voce:active,.ed-tend-voce.uguale{background:var(--surface-2)}
+.ed-tend-voce.uguale{font-weight:700;color:var(--accent)}
+.ed-tend-vuota{margin:0;padding:8px 11px;font-size:11px;color:var(--muted)}
+.ed-tend-padre{flex:1 1 158px;max-width:253px}
+.ed-in-gruppo{margin:3px 0 var(--s2);min-height:31.5px;font-size:12px}
+/* la riga appena tolta: si puo' rimettere */
+/* la barra per rimettere: sempre in basso sullo schermo, dove si vede */
+.ed-tolto{position:fixed;left:9.5px;right:9.5px;bottom:calc(11px + env(safe-area-inset-bottom));z-index:60;
+  display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);
+  border:1px solid var(--accent);border-radius:var(--radius);background:var(--surface-2);
+  box-shadow:0 6.5px 22px rgba(0,0,0,.45)}
+.ed-tolto-t{flex:1;min-width:0;font-size:12px;color:var(--text)}
+.ed-es-tasti{display:flex;gap:2px;flex:0 0 auto}
+.ed-tasto{margin-left:0;min-width:31.5px;min-height:35px;padding:0 4.5px;font-size:14px;color:var(--text-2)}
+.ed-tasto:disabled{opacity:.25}
+.ed-desc.piena{color:var(--accent);border-color:var(--accent)}
+.ed-x{color:var(--danger);border-color:rgba(255,69,58,.45)}
+.ed-x.sicuro{background:var(--danger);border-color:var(--danger);color:#fff;font-size:11px;font-weight:700;padding:0 8px}
+.ed-es-grp{margin:0 var(--s3) var(--s2);font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+.ed-desc-box{padding:0 var(--s2) var(--s2)}
+.ed-video{margin-bottom:var(--s2)}
+.ed-video video{display:block;width:100%;max-height:50vh;background:#000;border-radius:var(--radius);margin-bottom:var(--s2)}
+.ed-video-stato{margin:0 0 var(--s2);font-size:12px;color:var(--muted)}
+.ed-video-uno{padding:0 0 var(--s2);margin:0 0 var(--s2);border-bottom:1px solid var(--line)}
+.ed-video-num{margin:0 0 3px;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.ed-video-tasti{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.ed-video-tasti .schbtn{margin-left:0}
+.ed-desc-testo{font-size:13.5px}
+.ed-aggiungi{display:block;width:100%;margin:var(--s2) 0 0;min-height:38px;border-style:dashed;font-size:13.5px}
+.ed-lista-sett .ed-voce{min-height:48px;margin:0 0 9px;padding:0 20px;border-radius:var(--r-riga);background:var(--fondo-riga);box-shadow:var(--rilievo);font-size:var(--t-b);font-weight:700}
+
+/* Telefono: prima l'elenco, poi la pagina, con la freccia per tornare. */
+@media (max-width: 899px){
+  .ed-corpo{grid-template-columns:1fr}
+  .ed-nav{border-right:0;background:var(--bg);padding:var(--s2) var(--s3) var(--s5)}
+  .ed-pane{display:none;padding:var(--s3) var(--s3) calc(var(--s5) * 3)}
+  .ed.in-pagina .ed-nav{display:none}
+  .ed.in-pagina .ed-pane{display:block}
+  .ed.in-pagina .ed-indietro{display:inline-flex;align-items:center;justify-content:center}
+  .ed-giorno{grid-template-columns:1fr;gap:var(--s2)}
+  .ed-es-riga{flex-wrap:wrap}
+  .ed-es-nome,.ed-tend-w.nome{flex:1 1 100%}
+  .ed-es-qta{flex:1 1 71px}
+  .ed-tit{font-size:16px}
+}
+
+.ed-sub{margin:var(--s2) var(--s3) 2px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.ed-tendina{
+  display:flex;align-items:center;gap:var(--s2);width:calc(100% - 2*var(--s3));
+  padding:4.5px 0;background:none;border:0;border-bottom:1px solid var(--line);
+  font-family:inherit;cursor:pointer;text-align:left;
+}
+.ed-tendina-nome{flex:1}
+.ed-tendina-frec{font-size:11px;transform:rotate(-90deg);transition:transform .15s}
+.ed-tendina.open .ed-tendina-frec{transform:none}
+@media (hover:hover){ .ed-tendina:hover{color:var(--text)} }
+.tab-w .tabc.every{color:var(--muted);font-style:italic}
+.campo.every{color:var(--accent)}
+.ed-desc-testo{
+  display:block;width:100%;padding:var(--s2) var(--s3);
+  background:var(--bg);color:var(--text);
+  border:1px solid var(--line);border-radius:var(--radius);
+  font:inherit;font-size:13.5px;line-height:1.45;resize:vertical;
+}
+.ed-desc-testo:focus{outline:none;border-color:var(--accent)}
+.ed-desc-testo::placeholder{color:var(--muted)}
+
+/* nella settimana di una preparazione: i giorni fuori dal periodo, spenti */
+.ed-giorno.fuori{opacity:.55}
+.ed-giorno.fuori .ed-giorno-nome{color:var(--muted)}
+.ed-giorno-data{font-weight:400;color:var(--muted);font-size:12px;white-space:nowrap}
+/* nelle schede da leggere la quantita' e' corta: sta a destra, meno larga */
+.tab-i .tabc.val{white-space:normal;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+.ed-cat{margin:0 0 var(--s1)}
+
+.ed-pane{padding-bottom:69.5px}
+
+/* ---------- Every day: quando si vede ---------- */
+.ed-giorni-sett{margin-top:var(--s2)}
+.ed-ogni{display:flex;flex-wrap:wrap;gap:var(--s3);margin-top:var(--s2)}
+.ed-ogni .ed-campo{flex:1 1 126.5px}
+.ed-prossimi{display:flex;flex-wrap:wrap;gap:4.5px;margin:3px 0 var(--s3)}
+.ed-pross{padding:3px 6.5px;border-radius:4.5px;border:1px solid var(--line);font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ed-pross.si{background:var(--accent);border-color:var(--accent);color:var(--su-pieno);font-weight:700}
+
+/* ---------- editor: anteprima delle voci con la freccetta ---------- */
+.ed-riga{display:flex;align-items:stretch}
+.ed-riga .ed-voce{flex:1;min-width:0}
+.ed-freccia{
+  flex:0 0 31.5px;border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer;
+  border-radius:var(--radius);transform:rotate(-90deg);transition:transform .15s,color .15s;
+}
+.ed-freccia.open{transform:none;color:var(--accent)}
+@media (hover:hover){ .ed-freccia:hover{color:var(--text);background:var(--surface-2)} }
+.ed-anteprima{margin:0 var(--s2) var(--s2) var(--s4);padding:4.5px 8px;border-left:2px solid var(--line);font-size:11px;color:var(--muted)}
+.ed-ant-riga{display:flex;gap:var(--s2);padding:2.5px 0;line-height:1.3}
+.ed-ant-nome{flex:1;min-width:0;color:var(--text)}
+.ed-ant-grp{color:var(--muted);font-size:9.5px}
+.ed-ant-qta{flex:0 0 auto;color:var(--accent);font-variant-numeric:tabular-nums}
+.ed-ant-giorno{flex:0 0 3.2em;font-weight:700;color:var(--muted)}
+.ed-ant-rec{color:var(--muted);font-style:italic}
+.ed-ant-vuota{margin:0;font-style:italic}
+.ed-prep-hint{font-style:italic}
+
+/* ---------- editor: libreria degli esercizi ---------- */
+/* la libreria: blu, con il suo libro */
+.ed-voce.ed-lib-link{display:flex;align-items:center;gap:6.5px;margin:var(--s2) 0;border:1px solid var(--blu);font-weight:800;color:var(--blu)}
+.ed-lib-cerca{margin:0 0 var(--s2)}
+.ed-lib-voce{border-bottom:1px solid var(--line)}
+.ed-lib-testa{display:flex;align-items:center;gap:var(--s2);width:100%;padding:8px 3px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.ed-lib-nome{flex:1;min-width:0;font-weight:600}
+.ed-lib-segni{color:var(--accent);font-size:11px}
+.ed-lib-testa .ed-freccia{flex:0 0 auto;display:inline-block;background:none}
+.ed-lib-corpo{padding:0 3px var(--s3)}
+.ed-lib-usi{margin:0 0 var(--s2);font-size:10.5px;color:var(--muted)}
+.ed-lib-corpo video{display:block;width:100%;max-height:253px;background:#000;border-radius:var(--radius);margin-bottom:var(--s2)}
+.ed-lib-desc{font-size:12px;line-height:1.45;color:var(--text)}
+.ed-lib-desc .desriga{margin:0 0 3px}
+.ed-lib-nuovo{display:flex;gap:var(--s2);margin:0 0 var(--s2)}
+.ed-lib-nuovo .campo{flex:1;min-width:0}
+.ed-lib-filtro{margin:0 0 var(--s2);padding:4.5px 11px;border:1px solid var(--line);border-radius:789px;background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
+.ed-lib-filtro.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+.ed-lib-nomecampo{width:100%;margin:0 0 4.5px;font-weight:600}
+.ed-lib-nota{margin:0 0 var(--s2);font-size:10.5px;color:var(--muted);font-style:italic}
+.ed-lib-msg{color:var(--accent)}
+/* varianti: sotto il padre, meno in evidenza */
+/* le varianti: rientrate sotto il loro esercizio, un pelo piu' piccole ma
+   ben leggibili, con la freccia verde che le lega al padre */
+.ed-lib-var .ed-lib-testa{padding-left:17.5px;padding-top:7px;padding-bottom:7px}
+.ed-lib-var .ed-lib-nome{font-weight:500;font-size:13.5px;color:var(--text-2)}
+.ed-lib-freccia{color:var(--accent);font-weight:700}
+.ed-lib-var .ed-lib-corpo{padding-left:17.5px}
+.ed-lib-spunta{flex:0 0 auto;font-size:14px;color:var(--accent)}
+.ed-lib-sel{margin:0 0 var(--s2);padding:var(--s2);border:1px solid var(--line);border-radius:var(--radius)}
+.ed-lib-sel .ed-azioni{margin:var(--s2) 0 0}
+.ed-lib-meta{display:flex;flex-wrap:wrap;gap:4.5px var(--s3);margin:0 0 var(--s2)}
+.ed-lib-postilla{display:flex;align-items:center;gap:4.5px;font-size:10.5px;color:var(--muted)}
+/* la domanda sotto un esercizio appena scritto */
+.ed-domanda{margin:0 var(--s3) var(--s2);padding:var(--s2);border:1px dashed var(--accent);border-radius:var(--radius)}
+.ed-domanda-t{margin:0 0 4.5px;font-size:11px}
+.ed-domanda-tasti{display:flex;flex-wrap:wrap;gap:4.5px}
+.ed-domanda-tasti .schbtn{margin-left:0}
+.ed-domanda-sel{max-width:100%;font-size:11px}
+.ed-lib-corpo .ed-domanda{margin:0 0 var(--s2)}
+
+/* ---------- editor compatto: meno aria fra i pezzi, stessi tocchi ---------- */
+.ed .campo{min-height:31.5px;font-size:12.5px}
+.ed .schbtn{min-height:28.5px;padding:0 8px;font-size:12px}
+.ed input[type=date]{min-height:31.5px}
+.ed-h{font-size:17.5px}
+.ed-sotto{margin:2px 0 var(--s2);font-size:11px;line-height:1.35}
+.ed-sez{margin:var(--s3) var(--s2) 2px}
+.ed-sez-pag{margin:var(--s3) 0 4.5px;font-size:10.5px}
+.ed-campo{margin:0 0 var(--s2)}
+.ed-eti{margin-bottom:2px;font-size:10.5px}
+.ed-azioni{margin:var(--s2) 0}
+.ed-voce{min-height:30px;padding:5.5px var(--s2);font-size:12.5px}
+.ed-voce.wk{padding-left:var(--s4)}
+.ed-giorno{padding:var(--s1) 0;gap:var(--s2)}
+.ed-giorno-testa{min-height:30px}
+.ed-giorno-campi{gap:4.5px}
+.ed-piumeno{min-width:28.5px;min-height:28.5px}
+.ed-riposo{min-height:30px}
+.ed-spunta{min-height:28.5px;margin:0 0 var(--s1);font-size:12.5px}
+.ed-es{margin-bottom:4.5px}
+.ed-es-riga{gap:3px;padding:3px}
+.ed-tasto{min-width:28.5px;min-height:30px;padding:0 3px;font-size:13.5px}
+.ed-es-grp{margin:0 var(--s2) 3px;font-size:9.5px}
+.ed-desc-box{padding:0 3px 3px}
+.ed-video{margin-bottom:4.5px}
+.ed-desc-testo{padding:var(--s1) var(--s2);font-size:12.5px}
+.ed-aggiungi{min-height:31.5px;margin-top:4.5px;font-size:12.5px}
+.ed-lib-testa{padding:5.5px 3px}
+.ed-lib-var .ed-lib-testa{padding-top:6.5px;padding-bottom:6.5px}
+.ed-lib-corpo{padding:0 3px var(--s2)}
+.ed-lib-usi,.ed-lib-nota{margin-bottom:4.5px}
+.ed-lib-nomecampo{margin-bottom:3px}
+.ed-lib-filtro{padding:3px 9.5px;margin-bottom:4.5px}
+.ed-domanda{margin:0 3px 3px;padding:4.5px var(--s2)}
+.ed-prossimi{margin:2px 0 var(--s2)}
+@media (max-width: 899px){
+  .ed-nav{padding:var(--s1) var(--s2) var(--s5)}
+  .ed-pane{padding:var(--s2) var(--s2) calc(var(--s5) * 3)}
+  .ed-giorno{gap:3px}
+}
+
+/* ---------- Every day: calendario a settimane e ritmo ---------- */
+.ed-prossimi .ed-pross{font:inherit;font-size:10.5px;cursor:pointer}
+.ed-cal{margin:var(--s2) 0;max-width:332px}
+.ed-cal-testa{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:3px}
+.ed-cal-mese{font-weight:700;font-size:12.5px}
+.ed-cal-griglia{display:grid;grid-template-columns:repeat(7,1fr);gap:2.5px}
+.ed-cal-gs{text-align:center;font-size:9.5px;font-weight:700;color:var(--muted);padding:2px 0}
+.ed-cal-g{min-height:30px;border:1px solid var(--line);border-radius:4.5px;background:var(--surface-2);color:var(--text);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer}
+.ed-cal-g.fuori{opacity:.4}
+.ed-cal-g.oggi{border-color:var(--accent)}
+.ed-cal-g.si{background:var(--accent);border-color:var(--accent);color:var(--su-pieno);font-weight:700;opacity:1}
+.ed-ciclo{display:grid;gap:4.5px;margin-top:var(--s2)}
+.ed-ciclo-passo{display:flex;align-items:center;gap:4.5px}
+.ed-ciclo-n{flex:0 0 50.5px;text-align:center}
+.ed-ciclo-eti{flex:0 0 39.5px;font-size:11px;color:var(--muted)}
+.ed-ciclo-passo .chip{min-height:28.5px;padding:0 var(--s2);font-size:12px}
+
+/* ---------- scegliere fra i video gia' caricati ---------- */
+.ed-vpick{margin:var(--s2) 0;padding:var(--s2);border:1px solid var(--line);border-radius:var(--radius)}
+.ed-vpick-uno{padding:4.5px 0;border-bottom:1px solid var(--line)}
+.ed-vpick-eti{display:flex;align-items:center;gap:var(--s2);font-size:12px;cursor:pointer}
+.ed-vpick-eti input{width:16px;height:16px;accent-color:var(--accent)}
+.ed-vpick-ant{margin:3px 0 0 22px}
+.ed-vpick-ant video{display:block;width:100%;max-height:142px;background:#000;border-radius:var(--radius)}
+.ed-vpick > .ed-video-tasti{position:sticky;top:0;z-index:1;padding:3px 0;background:var(--surface)}
+
+/* il pennino delle preparazioni: porta alla modifica */
+.ed-pennino{flex:0 0 35px;border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer;border-radius:var(--radius)}
+@media (hover:hover){ .ed-pennino:hover{color:var(--accent);background:var(--surface-2)} }
+
+/* la tendina della programmazione, sopra gli allenamenti */
+.calbar .wkbar-nome{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calbar.open{margin-bottom:var(--s2)}
+
+/* la riga di un workout aperta: la libreria da leggere, poi la nota sua */
+.ed-nota-lib{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4.5px;margin:0 0 4.5px}
+.ed-nota-cosa{font-size:10.5px;color:var(--muted)}
+.ed-nota-vai{margin-left:0}
+.ed-nota-anteprima{margin:0 0 var(--s2);padding:4.5px var(--s2);border-left:2px solid var(--line);font-size:11px;line-height:1.4;color:var(--text-2);white-space:pre-wrap;max-height:9em;overflow:hidden}
+
+/* ---------- righe degli esercizi: sul telefono una riga sola e la maniglia,
+   sul PC le frecce ---------- */
+.solo-tel{display:none}
+.ed-maniglia{flex:0 0 20.5px;align-self:stretch;align-items:center;justify-content:center;font-size:16px;color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.ed-es.trascina{position:relative;z-index:3;box-shadow:0 6.5px 17.5px rgba(0,0,0,.35);border-color:var(--accent)}
+.ed-es-lista .ed-es{transition:transform .12s}
+.ed-es-lista .ed-es.trascina{transition:none}
+/* selezionati: il gruppo (o l'esercizio) che si sposta */
+.ed-es.sel{border-color:var(--blu);box-shadow:inset 2.5px 0 0 var(--blu)}
+.ed-sel-barra{display:flex;align-items:center;gap:var(--s2);padding:4.5px var(--s3) 0;font-size:11px;color:var(--blu);font-weight:700}
+.ed-sel-t{flex:1;min-width:0}
+.ed-sel-via{min-height:28.5px;padding:0 var(--s3);border-radius:var(--radius);border:1px solid var(--blu);color:var(--blu);font-size:11px;font-weight:700;background:none}
+.ed-domanda-gr{border-color:var(--blu)}
+.trascina-gruppo .ed-in-gruppo{visibility:hidden}
+.ed-nota-az{padding:0 3px 4.5px}
+@media (max-width: 899px){
+  .solo-pc{display:none}
+  .solo-tel{display:block}
+  .ed-maniglia.solo-tel{display:flex}
+  .ed-es-riga{flex-wrap:nowrap}
+  .ed-es-nome,.ed-tend-w.nome{flex:1 1 auto;min-width:0}
+  .ed-es-qta{flex:0 0 61.5px;min-width:0}
+  .ed-nota-az.solo-tel{display:flex}
+}
+
+/* il tipo di un gruppo: Tabata o EMOM, coi numeri del timer */
+.gtipo-campi{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s2) 0}
+.gnum{display:flex;align-items:center;gap:var(--s2);font-size:12.5px;color:var(--text-2)}
+.gnum > span:first-child{flex:0 0 66.5px;font-weight:700;color:var(--text)}
+.gnum .campo{flex:0 0 66.5px;width:66.5px;text-align:center;font-size:14px}
+.gnum > span:last-child{font-size:11px;color:var(--muted)}
+.gnum > span.galt-es{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.gconsiglio{color:var(--accent);font-weight:700}
+.gtimer{margin-top:0;color:var(--text-2)}
+#gTipo .chip.consigliato{border-color:var(--accent);border-style:dashed}
+.tabr.recgiu.contimer .tabc{display:flex;align-items:center;gap:var(--s2)}
+.tabr.recgiu.contimer .recval{margin-left:auto}
+.tavvia-rec{min-height:30px;padding:0 var(--s3);font-size:12.5px;gap:4.5px}
+
+/* il giorno dell'evento di una preparazione: il suo nome, in evidenza */
+.prepbanda.evento{border-left-width:4px;background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.prepbanda-evento{margin:2px 0 0;font-size:19px;font-weight:800;color:var(--text);line-height:1.2}
+.tab-w .tabc.evento{grid-column:2 / -1;color:var(--accent);font-weight:800;white-space:normal}
+
+/* sotto un esercizio di un Tabata o di un EMOM: il gruppo e i lati */
+.ed-es-grp-riga{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding-right:var(--s2)}
+.ed-es-grp-riga .ed-es-grp{margin-bottom:var(--s1)}
+.ed-lati{min-height:25.5px;padding:0 9.5px;border-radius:789px;border:1px solid var(--line);font-size:11px;font-weight:700;color:var(--text-2);margin:0 0 var(--s1)}
+.ed-lati.on{border-color:var(--accent);color:var(--accent)}
+
+/* nell'elenco dell'editor la voce aperta non si evidenzia: si vede la pagina */
+#edNav .ed-voce.on{background:none;box-shadow:none;font-weight:inherit;color:inherit}
+#edNav .ed-voce.ed-lib-link.on{color:var(--blu);font-weight:800}
+
+/* copia e incolla di un gruppo */
+.chip.gcopia{background:var(--blu);border-color:var(--blu);color:#fff;font-weight:800}
+.ed-incolla{border-color:var(--blu);color:var(--blu)}
+
+/* la tendina delle preparazioni finite */
+.ed-voce.ed-finite{color:var(--muted);font-size:12px;font-weight:700}
+.ed-finite-box{padding-left:var(--s2)}
+
+/* scrivendo nella riga di un esercizio, il campo prende tutta la larghezza:
+   il resto della riga sparisce finche' non si esce dal campo */
+.ed-es-riga:has(.ed-es-qta:focus) > :not(.ed-es-qta),
+.ed-es-riga:has(.ed-tend-w.nome :focus) > :not(.ed-tend-w.nome){display:none}
+.ed-es-riga > .ed-es-qta:focus,
+.ed-es-riga > .ed-tend-w.nome:focus-within{flex:1 1 100%;max-width:none}
+
+/* sotto il nome di una lista Ogni giorno: quando si vede */
+.ed-voce-sotto{display:block;font-size:10.5px;color:var(--muted);font-weight:400}
+/* la settimana nella pagina di una lista */
+.ed-sett-lista{display:flex;flex-direction:column;gap:3px;margin-bottom:var(--s3)}
+.ed-sl-riga{display:flex;gap:var(--s2);align-items:baseline;padding:4.5px var(--s2);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.ed-sl-riga.qui{border-left-color:var(--accent)}
+.ed-sl-riga.oggi .ed-sl-giorno{color:var(--accent)}
+.ed-sl-riga.fuori{opacity:.5}
+.ed-sl-giorno{flex:0 0 41px;white-space:nowrap;font-weight:700;font-size:11px}
+.ed-sl-corpo{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:3px 6.5px;align-items:baseline}
+.ed-sl-wk{font-size:12px}
+.ed-sl-lista{font-size:10.5px;padding:1px 6.5px;border-radius:789px;border:1px solid var(--line);color:var(--muted)}
+.ed-sl-lista.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+
+/* Pubblica grande quanto Chiudi */
+.ed .salva.pubblica{min-height:28.5px;padding:0 8px;font-size:12px;font-weight:600;border:1px solid transparent;border-radius:var(--radius)}
+
+/* la frequenza di una lista: meno aria fra le scelte */
+.ed-modi{gap:4.5px}
+.ed-modi .chip{min-height:28.5px;padding:0 9.5px;font-size:12px}
+.ed-giorni-sett{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:4.5px;max-width:332px}
+.ed-giorni-sett .chip{min-height:30px;padding:0;font-size:12px}
+.ed-ogni{gap:var(--s2);margin-top:4.5px}
+.ed-ciclo{margin-top:4.5px}
+
+/* Nell'elenco dell'editor, con piu' workout al giorno: il titolo di ogni
+   sessione, sopra i suoi workout. Piu' piccolo della sezione Workout, e
+   grigio: e' un sottotitolo. */
+.ed-sess{margin:var(--s2) var(--s3) 0 var(--s4);font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- dentro la Routine ---------- */
+
+/* La pagina sta nella tendina Workout della Routine: una colonna sola, anche
+   quando la tendina e' larga. La settimana in cima, sempre aperta; sotto la
+   mattina e gli allenamenti di oggi; in fondo la tendina ALLENAMENTI. Qui si
+   rimette, sugli schermi larghi, quello che vale sul telefono. */
+@media (min-width: 1000px){
+  body.in-routine .pagina{
+    display:block;max-width:569px;
+    padding:var(--s3) 0 calc(var(--s5) * 2 + env(safe-area-inset-bottom));
+  }
+  body.in-routine .col-sx{position:static;max-height:none;overflow:visible}
+  body.in-routine .col .tab,body.in-routine .col .schapri,body.in-routine .col .wconta,
+  body.in-routine .col .lpiu,body.in-routine .col .nota.wnota,body.in-routine .col .prossima,
+  body.in-routine .col .antbar,body.in-routine .col .wkbar,body.in-routine .col .prepbanda{margin-left:var(--s3);margin-right:var(--s3)}
+  body.in-routine .col .lpiu,body.in-routine .col .wkbar{width:calc(100% - 2 * var(--s3))}
+  body.in-routine .col .grp,body.in-routine .col .grpcli{padding-left:var(--s4);padding-right:var(--s4)}
+  body.in-routine .col .chiprow{padding-left:var(--s2);padding-right:var(--s2)}
+  body.in-routine .schlista{display:block}
+}
+
+/* Le finestre a tutto schermo si attaccano ai bordi. */
+.descbox{position:fixed;inset:0;width:auto;max-width:none;height:auto;max-height:none}
+body.vland .vslot{width:auto;height:auto}
+
+/* L'editor di un workout ha l'aspetto della sua scheda: una tabella col nome
+   nella riga grigia in alto, una riga per esercizio (nome | quanto) e il
+   recupero in fondo a destra. Le caselle sono le celle stesse: si tocca la
+   scritta e si cambia. Maniglia, ▾ e × restano in fondo alla riga, piccoli. */
+.ed-tab{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--bg);margin:var(--s2) 0 var(--s2)}
+.ed-tab .ed-campo{display:block;margin:0}
+.ed-tab .ed-campo > .ed-eti{display:none}
+.ed-tab-capo{background:var(--surface-2);border-bottom:1px solid var(--line)}
+.ed-tab-capo .campo{width:100%;background:transparent;border:0;border-radius:0;min-height:0;height:auto;padding:4.5px 6.5px;
+  font-size:12.5px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+.ed-tab .ed-es-lista{margin:0}
+.ed-tab .ed-es-lista .ed-es{border:0;border-top:1px solid var(--line);border-radius:0;margin:0;background:transparent;box-shadow:none}
+.ed-tab .ed-es-lista .ed-es:first-child{border-top:0}
+.ed-tab .ed-es-lista .ed-es.aperto{background:var(--surface)}
+.ed-tab .ed-es-lista .ed-es.sel{box-shadow:inset 2.5px 0 0 var(--blu)}
+.ed-tab .ed-es-lista .ed-es.trascina{background:var(--surface);box-shadow:0 6.5px 17.5px rgba(0,0,0,.35)}
+.ed-tab .ed-es-riga{flex-wrap:nowrap;gap:0;padding:0;align-items:stretch}
+.ed-tab .ed-es-riga .campo{background:transparent;border:0;border-radius:0;min-height:30px;height:auto;padding:4.5px 6.5px;font-size:13.5px}
+.ed-tab .ed-es-riga .campo:focus{background:var(--surface);outline:2px solid var(--accent);outline-offset:-2px}
+.ed-tab .ed-es-nome,.ed-tab .ed-tend-w.nome{flex:1 1 auto;min-width:0}
+.ed-tab .ed-es-nome{color:var(--text)}
+.ed-tab .ed-es-qta{flex:0 0 32%;min-width:0;max-width:none;border-left:1px solid var(--line) !important;color:var(--accent)}
+.ed-tab .ed-maniglia{align-self:center;padding:0 2px 0 3px;color:var(--muted)}
+.ed-tab .ed-es-tasti{align-items:center;gap:0;padding:0 2px;border-left:1px solid var(--line)}
+.ed-tab .ed-tasto{min-width:22px;min-height:22px;padding:0 2.5px;border:0;background:none;font-size:11px}
+.ed-tab .ed-tasto.ed-x{color:var(--muted)}
+.ed-tab .ed-tasto.ed-x.sicuro{color:#fff;background:var(--danger);border-radius:4.5px;padding:0 6.5px}
+.ed-tab .ed-es-grp-riga{padding:0 4.5px 2.5px 20.5px}
+.ed-tab .ed-es-grp{margin:0;font-size:8.5px}
+.ed-tab .ed-lati{min-height:17.5px;padding:0 6.5px;font-size:8.5px;margin:0}
+.ed-tab .ed-es > :not(.ed-es-riga):not(.ed-es-grp-riga){margin-left:var(--s2);margin-right:var(--s2)}
+.ed-tab .ed-in-gruppo{margin:0;border:0;border-top:1px dashed var(--line);border-radius:0;width:100%;min-height:23.5px;font-size:11px;color:var(--muted);background:none}
+.ed-tab-rec{border-top:1px solid var(--line);display:flex;justify-content:flex-end;align-items:center}
+.ed-tab-rec::before{content:'RECOVERY';font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--muted);padding-right:var(--s2)}
+.ed-tab-rec .ed-campo{flex:0 0 32%}
+.ed-tab-rec .campo{width:100%;background:transparent;border:0;border-left:1px solid var(--line);border-radius:0;min-height:28.5px;height:auto;padding:4.5px 6.5px;font-size:13.5px;color:var(--accent)}
+
+/* la Settimana nell'editor: la tabella SCHEDULING. Giorno e +/- a sinistra,
+   i workout del giorno uno accanto all'altro, ognuno nella sua cella */
+.ed-tab-titolo{background:var(--surface-2);border-bottom:1px solid var(--line);padding:4.5px 6.5px;font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.ed-tab-sett .ed-giorno{display:grid;grid-template-columns:101px minmax(0,1fr);gap:0;padding:0;align-items:stretch;border-bottom:0;border-top:1px solid var(--line)}
+.ed-tab-sett .ed-giorno:nth-child(2){border-top:0}
+.ed-tab-sett .ed-giorno-testa{min-height:30px;gap:2px;padding:0 0 0 6.5px;border-right:1px solid var(--line);overflow:hidden}
+.ed-tab-sett .ed-giorno-nome{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ed-tab-sett .ed-giorno-data{display:block;font-size:8.5px;letter-spacing:0;text-transform:none}
+.ed-tab-sett .ed-conta{gap:0}
+.ed-tab-sett .ed-piumeno{min-width:22px;min-height:23.5px;font-size:13.5px;border:0;background:none}
+.ed-tab-sett .ed-conta-num{min-width:11px;font-size:12px}
+.ed-tab-sett .ed-giorno-campi{display:flex;gap:0;min-width:0}
+.ed-tab-sett .ed-giorno-campi > *{flex:1 1 0;min-width:0}
+.ed-tab-sett .ed-giorno-campi > * + *{border-left:1px solid var(--line)}
+.ed-tab-sett .ed-giorno-campi .campo{background:transparent;border:0;border-radius:0;min-height:30px;height:auto;padding:4.5px 6.5px;font-size:12.5px;color:var(--text)}
+.ed-tab-sett .ed-giorno-campi .campo.every{color:var(--accent)}
+.ed-tab-sett .ed-giorno-campi .campo:focus{background:var(--surface);outline:2px solid var(--accent);outline-offset:-2px}
+.ed-tab-sett .ed-riposo{min-height:30px;padding:0 6.5px;font-size:11px}

@@ -1,0 +1,493 @@
+/* ============================================================================================
+   LE FORME, stile The Real World. Si carica dopo styles.css e giornata.css, e vince su di loro.
+   Usa solo le variabili di tema.css. In ordine:
+   1 pezzi comuni (tasti, tondi, pastiglie, selettore, spunta, campi, riga)   2 testata e card
+   3 barra e menu   4 campo «Scrivi a G Work» e «+»   5 finestre e fogli   6 Task
+   7 pagine a tutto schermo   8 avvisi   9 telefono stretto e PC
+   Le parti della giornata, dell'editor della settimana, di Workout e Dieta stanno nei loro file.
+   ============================================================================================ */
+
+/* ---------- 1. pezzi comuni ---------- */
+body{font-family:var(--font);color:var(--text-primary);background:var(--bg-app)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-icona)}
+button{-webkit-tap-highlight-color:transparent}
+.picklist:focus,.tendmenu:focus,.pagc:focus{outline:none}
+svg.ic{stroke-width:2}
+
+/* tasto a pillola: .btn nelle finestre, .pb nelle pagine. In rilievo, e premuto scende */
+.btn,.pb,.schbtn,#sessione .btn,#pesca .btn{
+  min-height:var(--tocco);padding:0 18px;border:0;border-radius:var(--r-pill);
+  background:var(--fondo-tasto);box-shadow:var(--rilievo);color:var(--text-primary);
+  font-size:var(--t-m);font-weight:700;justify-content:center;transition:transform .08s,filter .12s;
+}
+.pb{min-height:40px;padding:0 16px;font-size:.875rem;gap:7px}
+.btn:active,.pb:active,.chip:active,.cmpiu:active,.menu:active,.nav:active,.ind:active,.plus:active,.chiudi:active{transform:translateY(2px);opacity:1}
+/* conferma: oro pieno */
+.btn-ok,#sessione .btn-ok,#pesca .btn-ok,.pb.pieno,.salva,#pescaNuova{background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);border:0;font-weight:800}
+.pb.si{box-shadow:var(--rilievo),inset 0 0 0 2px var(--pieno)}
+/* elimina: si legge rosso; quello che non si puo' riprendere e' rosso pieno */
+.btn-del,#editor #tElimina{background:none;box-shadow:none;color:var(--rosso-testo)}
+.btn.btn-via{background:var(--rosso);box-shadow:var(--rilievo-rosso);color:#fff}
+.btn:disabled,.pb:disabled{opacity:.4}
+
+/* tondo in rilievo: testata, indietro, chiudi */
+.nav,.menu,.ind,.chiudi,.daybar>#prev,.daybar>#next,.daybar>.menu{
+  width:var(--tocco);height:var(--tocco);flex:0 0 var(--tocco);padding:0;display:grid;place-items:center;border-radius:50%;
+  background:var(--tondo);box-shadow:var(--rilievo-tondo);color:var(--text-primary);font-size:22px;line-height:1;transition:transform .08s,filter .12s;
+}
+.nav svg,.menu svg,.ind svg{width:21px;height:21px}
+.menu svg{stroke-width:3.4}
+.ind:disabled{opacity:.3}
+/* tondo oro col segno dentro */
+.plus,.cmpiu,.cli.nuovo .tk{display:grid;place-items:center;border-radius:50%;background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno)}
+
+/* il + e' disegnato, non scritto: una lettera non cade mai al centro */
+.blk .bpiu,#drawer .drawer-top .plus{font-size:0}
+.blk .bpiu::before,#drawer .drawer-top .plus::before{content:"";display:block;flex:none;width:14px;height:14px;margin:auto;background:linear-gradient(currentColor,currentColor) center/14px 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 14px no-repeat}
+
+/* la × delle finestre, allo stesso modo */
+.chiudi{position:relative;font-size:0}
+.chiudi::before{content:"";position:absolute;inset:0;margin:auto;width:16px;height:16px;transform:rotate(45deg);background:linear-gradient(currentColor,currentColor) center/16px 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 16px no-repeat}
+
+/* pastiglia: una scelta fra tante. Scelta = oro pieno */
+.chip,.esb,.chk,#tRank .chip{
+  min-height:40px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);
+  color:var(--text-secondary);font-size:.875rem;font-weight:700;
+}
+.chip.sel,#tRank .chip.sel,.chip.on,.altg .on,.esb.on{background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
+.esb.no.on{background:var(--rosso);box-shadow:var(--rilievo-rosso);color:#fff}
+
+/* selettore: una vasca a pillola, e dentro la voce accesa in rilievo */
+.seg,.viste,.drawer>.switches{display:flex}
+.seg,.viste,.vpc,.drawer>.switches{gap:2px;padding:4px;border:0;border-radius:var(--r-pill);background:var(--seg);overflow:hidden}
+.seg button,.viste button,.vpc button{flex:1 1 auto;min-height:36px;padding:0 13px;border:0;border-radius:var(--r-pill);font-size:.875rem;font-weight:700;color:var(--text-secondary);box-shadow:none}
+.vpc button+button{border-left:0}
+.seg .on,.viste .on,.vpc button[aria-pressed=true]{background:var(--seg-on);box-shadow:inset 0 0 0 1px var(--seg-on-bordo),0 2px 0 var(--labbro);color:var(--text-primary);font-weight:800}
+
+/* la spunta: tonda e tratteggiata; fatta, oro col segno scuro */
+.trow .tcheck,.rv i,.chk i,.scas{border:2px dashed var(--text-muted);border-radius:50%;background:none;color:transparent}
+.trow .tcheck{width:30px;height:30px}
+.trow .tcheck:checked,.rvoci .si .rv i,.chk.si i,.scas.si{border:0;background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno)}
+.trow .tcheck:checked::after{content:"";width:13px;height:7px;margin-top:-4px;border:solid var(--su-pieno);border-width:0 0 3px 3px;transform:rotate(-45deg)}
+.rv i{flex-basis:30px;width:30px;height:30px}.chk i{flex-basis:22px;width:22px;height:22px}
+.chk.ros.si{color:var(--rosso-testo)}.chk.ros.si i{background:var(--rosso);box-shadow:var(--rilievo-rosso);color:#fff}
+
+/* dove si scrive */
+.campo,.commento,.parx,input.rcob,textarea.rap,textarea.estx,.rie-c input,.rie-c select,.srd select,.srd input,#tOrari .oraz .campo{
+  border:1.5px solid var(--border-subtle);border-radius:var(--r-campo);background:var(--campo);color:var(--text-primary);
+}
+.campo{min-height:46px;padding:0 14px;font-size:var(--t-b)}
+.commento{padding:12px 14px;font-size:var(--t-b)}
+.campo:focus,.commento:focus,.parx:focus,input.rcob:focus,textarea.rap:focus,textarea.estx:focus,.rie-c input:focus{outline:none;border-color:var(--accent)}
+.campo::placeholder,.commento::placeholder,.parx::placeholder{color:var(--text-muted);opacity:1}
+.commento-lab{font-size:var(--t-s);font-weight:700;color:var(--text-secondary)}
+
+/* riga a pillola, in rilievo */
+.trow,.storia,.imp,.cli,.se,.gio,.manc{border:0;border-radius:var(--r-riga);background:var(--fondo-riga);box-shadow:var(--rilievo)}
+
+/* la lettera dell'importanza */
+.rank{width:26px;height:26px;border-radius:50%;font-size:12px;font-weight:800}
+.rA{background:var(--rosso-velo);color:color-mix(in srgb,var(--rosso-testo) 78%,#fff)}
+:root[data-theme="light"] .rA{color:var(--rosso-testo)}
+.rB{background:color-mix(in srgb,#f5a524 20%,transparent);color:var(--stale)}
+
+/* i tastini senza fondo */
+.tk{width:38px;height:42px;border-radius:50%}.tk:active{background:var(--bg-hover)}
+
+/* la rotella di scorrimento, sottile dappertutto */
+.pagc,.drawer-list,.rie-l,.vaz,.pesca-list,.picklist{scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+
+/* ---------- 2. testata e card dell'avanzamento ---------- */
+.top{z-index:12;border-bottom:0;padding:10px 16px 8px;padding-top:calc(10px + env(safe-area-inset-top));background:linear-gradient(180deg,var(--bg-app) 82%,transparent)}
+.daybar,.daybar:has(.vgb),body.settimana .daybar{display:flex;align-items:center;gap:8px}
+.daybar>.date{flex:1 1 auto;min-width:0;height:auto;min-height:var(--tocco);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;border-radius:var(--r-pill);background:radial-gradient(50% 60% at 50% 50%,var(--filo),transparent);line-height:1.15}
+:root[data-theme="light"] .daybar>.date{background:none}
+#dateMain{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-l);font-weight:800}
+#dateMain::first-letter{text-transform:uppercase}
+.daybar .rel,.daybar:has(.vgb) .rel{display:block;font-size:var(--t-xs);font-weight:700;color:var(--text-muted)}
+.daybar .rel:empty,body.settimana #dateBtn>*{display:none}
+body.settimana #dateBtn::before{font-size:var(--t-l);font-weight:800}
+body.contovia:not(.fissa) .rel::after{content:" · " attr(data-n)}
+.daybar>#prev,.daybar>#next,.daybar>.menu{padding:0}
+#vgio:empty{display:none}
+.vgb{height:36px;max-width:112px;padding:0 13px;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:var(--t-s);font-weight:700;color:var(--text-primary)}
+.vgb.on{background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno)}
+/* sul telefono la versione del giorno sta sotto la data: accanto la tagliava */
+@media(max-width:479px){.daybar:has(.vgb){flex-wrap:wrap;row-gap:8px}.daybar:has(.vgb) #vgio{order:1;flex:1 0 100%;justify-content:center;padding-bottom:3px}.vgb,.fissa .vgb{max-width:260px}}
+
+.conto{display:flex;align-items:center;gap:16px;margin:6px 16px 18px;padding:16px;border-radius:24px;background:var(--arancio);box-shadow:inset 0 0 0 1.5px var(--arancio-bordo),inset 0 0 22px rgba(255,226,206,.22),0 5px 0 var(--arancio-labbro);color:#fff}
+.fissa .conto{display:none}
+.contos{flex:1;min-width:0}
+.contot{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 8px;font-size:var(--t-b);font-weight:800;text-shadow:0 1px 2px rgba(60,20,0,.35)}
+.contot b{font-size:var(--t-m);font-weight:700;opacity:.92;font-variant-numeric:tabular-nums}
+.conto .prog{display:block;height:16px;margin:0;padding:3px;border-radius:var(--r-pill);background:rgba(255,255,255,.26)}
+.conto .prog-fill{height:100%;border-radius:var(--r-pill);background:#fff;transition:width 350ms cubic-bezier(.2,.7,.3,1)}
+.conto .pconta{flex:0 0 auto;min-width:78px;padding:11px 12px;border-radius:16px;background:rgba(255,255,255,.20);font-size:var(--t-l);font-weight:800;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(60,20,0,.35)}
+.gwko{margin:0 16px 10px;width:calc(100% - 32px);padding:11px 18px;border:0;border-radius:var(--r-pill);background:var(--rosso-velo);color:var(--rosso-testo);font-size:.875rem;font-weight:700}
+
+/* ---------- 3. barra e menu ---------- */
+body{--tab:78px;--cmp:58px;--cmh:58px}
+.pnav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));height:62px;padding:4px;display:flex;gap:2px;border:1.5px solid var(--barra-bordo);border-radius:var(--r-pill);background:var(--barra);box-shadow:var(--ombra-barra)}
+.pnav button{flex:1 1 0;min-width:0;gap:3px;border-radius:var(--r-pill);font-size:.6875rem;font-weight:700;color:var(--text-primary);white-space:nowrap}
+.pnav svg{width:23px;height:23px}
+.pnav button.on{background:var(--barra-attiva);box-shadow:none;font-weight:800}
+.pnav .on svg{fill:currentColor;fill-opacity:.3}
+.pnav [data-v=oggi].on svg{fill-opacity:1}
+.pnav hr,.pnav .solopc{display:none}
+/* sotto la barra e il campo la pagina sfuma, cosi' niente resta tagliato a meta' */
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:14;height:calc(var(--tab) + var(--cmh) + 16px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(0deg,var(--bg-app) 80%,transparent)}
+
+/* il menu: un foglio staccato dai bordi che sale sopra la barra, col resto oscurato e la barra accesa */
+.pmenu{position:fixed;inset:0;z-index:29;min-width:0;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--velo);animation:appare 150ms ease-out}
+.pmenu .foglio{position:absolute;left:10px;right:10px;bottom:calc(var(--tab) + 4px + env(safe-area-inset-bottom));max-height:calc(100dvh - var(--tab) - 60px);overflow-y:auto;padding:8px 10px 14px;border-radius:var(--r-foglio);background:var(--bg-surface);box-shadow:var(--rilievo),var(--ombra-foglio);animation:sale 180ms cubic-bezier(.2,.7,.3,1)}
+.pmenu .foglio::before,#editor .chiusura-box::before{content:"";display:block;width:40px;height:4px;margin:0 auto 8px;border-radius:2px;background:var(--border-strong)}
+.pmenu button,.pmenu .vsub{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 10px;border:0;border-radius:16px;font-size:var(--t-b);font-weight:700;color:var(--text-primary);text-align:left}
+.pmenu svg{flex:0 0 36px;width:36px;height:36px;padding:8px;border-radius:var(--r-icona);background:var(--bg-hover)}
+.pmenu button[aria-pressed=true]{background:var(--bg-hover)}
+.pmenu button[aria-pressed=true] svg{background:var(--bg-surface);color:var(--accent)}
+.pmenu em{float:none;margin-left:auto;padding-right:4px;color:var(--accent);font-weight:800}
+.pmenu .vsub{padding-left:34px;min-height:46px}
+.pmenu .ultimo{margin-bottom:17px;padding-bottom:0;border:0;position:relative}
+.pmenu .ultimo::after{content:"";position:absolute;left:8px;right:8px;bottom:-9px;height:1px;background:var(--border-strong)}
+body:has(#pmenu) .cmp{visibility:hidden}
+@keyframes appare{from{opacity:0}}
+@keyframes sale{from{transform:translateY(26px);opacity:.4}}
+
+/* ---------- 4. il campo «Scrivi a G Work» e il «+» ---------- */
+.cmp{bottom:calc(var(--tab) + env(safe-area-inset-bottom));padding:4px 12px 8px;border:0;background:none}
+.cmr{position:relative;min-height:46px;border:1.5px solid var(--barra-bordo);border-radius:23px;background:var(--barra);box-shadow:0 3px 0 var(--labbro)}
+.cmr textarea{min-height:43px;padding:12px 4px 11px 18px}
+.cmi{flex:0 0 46px;height:43px}
+.cmi::before{width:34px!important;height:34px!important;border-radius:50%!important}
+.cmi svg{width:18px;height:18px;stroke-width:3}
+.cmpiu{position:absolute;right:12px;bottom:7px;width:54px;height:54px}
+.cmpiu svg{width:26px;height:26px;stroke-width:2.6}
+.cmpiu~*{margin:0}
+.cmp>.cmr{margin-right:66px}
+.cmp:has(>.cmr.pieno) .cmpiu,.cmp:has(>.cmt:not(:empty)) .cmpiu,.cmp:has(>.cmc:not(:empty)) .cmpiu,body.tasti .cmpiu,body:has(#pag) .cmpiu,body:has(#wdrawer.open) .cmpiu,body:has(#stbv) .cmpiu{display:none}
+.cmp:has(>.cmr.pieno)>.cmr,.cmp:has(>.cmt:not(:empty))>.cmr,.cmp:has(>.cmc:not(:empty))>.cmr,body.tasti .cmp>.cmr,body:has(#pag) .cmp>.cmr,body:has(#wdrawer.open) .cmp>.cmr,body:has(#stbv) .cmp>.cmr{margin-right:0}
+body.tasti .cmp{padding-bottom:6px;background:var(--bg-app)}
+/* quello che sta sopra il campo: un riquadro suo, se no si confonde con la pagina */
+.cmp>.cmt:not(:empty),.cms:not(:empty){margin:0 0 7px;padding:4px 8px 4px 16px;border-radius:var(--r-pannello);background:var(--bg-surface);box-shadow:var(--rilievo),var(--ombra-foglio);font-size:.875rem;font-weight:600}
+.cms:not(:empty){padding:4px 12px 8px}
+.cms>button{min-height:48px;border-color:var(--border-subtle);font-weight:600}
+.cmt button,.cmsh button{min-height:40px;font-weight:800;color:var(--accent)}
+.cmc:not(:empty){margin:0 0 7px}
+.cmc button{min-height:40px;padding:0 16px;border-radius:var(--r-pill);background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
+
+/* ---------- 5. finestre e fogli ---------- */
+.chiusura,#pesca,#sessione,.voce{width:min(460px,calc(100vw - 24px));padding:0;border:0;border-radius:var(--r-foglio);background:var(--bg-surface);color:var(--text-primary);box-shadow:inset 0 1px 0 var(--filo),var(--ombra-foglio);overflow-x:hidden}
+.chiusura:focus,.chiusura:focus-visible{outline:none}
+.chiusura::backdrop{background:var(--velo);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.chiusura[open]{animation:appare 150ms ease-out}
+.chiusura-box,#pesca .chiusura-box,#sessione .chiusura-box{padding:20px 18px 18px}
+.chiusura-tit,#pescaTit,#editorTit,#sessione .chiusura-tit,.rie-t h2,.rtit h2{margin:0;font-size:var(--t-l);font-weight:800;letter-spacing:0;text-transform:none;color:var(--text-primary)}
+.chiusura-day,#pescaDay,#pesca .chiusura-day{margin:3px 0 14px;font-size:var(--t-s);font-weight:600;color:var(--text-muted)}
+.chiusura-btn,#pesca .chiusura-btn,.rie .chiusura-btn{gap:10px;margin-top:18px;padding-bottom:3px}
+/* nuova task e modifica: sul telefono un foglio dal basso */
+#editor{width:min(520px,100vw);border-radius:30px 30px 0 0}
+#editor[open]{animation:sale 180ms cubic-bezier(.2,.7,.3,1)}
+#editor .chiusura-box{padding:10px 18px calc(18px + env(safe-area-inset-bottom));grid-template-columns:96px minmax(0,1fr)}
+#tCampiTask,#tCampiGiorno{grid-template-columns:96px minmax(0,1fr)}
+#editorTit{margin:2px 0 6px}
+#tNome,#tDesc{border:0;border-bottom:1px solid var(--border-subtle);border-radius:0;background:none;padding:0}
+#tNome{min-height:52px;font-size:var(--t-l);font-weight:700}#tDesc{padding:12px 0;font-size:var(--t-m)}
+#editor p.commento-lab{min-height:58px;font-size:var(--t-m);font-weight:600;color:var(--text-secondary);border-color:var(--border-subtle)}
+#editor .chiusura-box>#tCliente,#tRank,#tGiorno,#tGws{min-height:58px;border-color:var(--border-subtle)}
+#tCliente,#tGiorno,#tGws{border-radius:0;background:none;font-size:var(--t-b);font-weight:700;padding:0 22px 0 0}
+#tRank{gap:9px;padding:0 1px 4px;overflow:visible}
+#tRank .chip{min-width:46px;min-height:40px;padding:0;border-radius:var(--r-pill)}
+#tOrari .commento-lab{min-height:0;border:0!important}
+#editor .chiusura-btn{margin-top:18px}#editor #tElimina{padding:0 10px}
+/* aggiungi alla sessione */
+#pescaNuova{width:100%;min-height:46px;margin:0 0 14px;font-size:var(--t-m)}
+.pesca-list,#pesca .pesca-list{margin:0 -8px;padding:0 8px 6px}
+#pescaAnnulla{background:var(--fondo-tasto);box-shadow:var(--rilievo);color:var(--text-primary);font-weight:700;min-height:44px}
+/* scelta da un elenco */
+.picklist{max-height:min(62vh,460px);border:0;border-radius:0}
+.pickrow{min-height:54px;padding:0 12px;border:0;border-radius:16px;font-size:var(--t-b);font-weight:600}
+.pickrow+.pickrow{margin-top:2px}
+.pickrow::before{width:24px;height:24px;border:2px dashed var(--text-muted)}
+.pickrow.sel{background:var(--bg-hover);color:var(--text-primary);font-weight:800}
+.pickrow.sel::before{border:0;background:radial-gradient(circle,var(--su-pieno) 0 4.5px,var(--pieno) 5px);box-shadow:var(--rilievo-pieno)}
+.pickhead{padding:16px 12px 6px;border:0;background:none;font-size:var(--t-s);font-weight:700;letter-spacing:0;color:var(--text-muted)}
+.pickrow.pickback{font-weight:700;color:var(--text-secondary)}
+/* i tre puntini di una task: un foglio dal basso, col nome in cima e una voce per riga */
+.tendmenu{margin:auto auto 0;width:min(520px,100vw);max-width:100vw;max-height:88dvh;padding:10px 12px calc(16px + env(safe-area-inset-bottom));border-radius:30px 30px 0 0;overflow-y:auto}
+.tendmenu[open]{animation:sale 180ms cubic-bezier(.2,.7,.3,1)}
+.tendmenu::before{content:"";display:block;width:40px;height:4px;margin:0 auto 6px;border-radius:2px;background:var(--border-strong)}
+.tendtesta{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:4px 6px 12px 10px;border-bottom:1px solid var(--border-subtle)}
+.tendtesta h2{flex:1;min-width:0;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tendlist{list-style:none;margin:0;padding:0}
+.tendrow{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:0 10px;border-radius:16px;font-size:var(--t-b);font-weight:700;text-align:left;color:var(--text-primary)}
+.tendrow svg{flex:0 0 36px;width:36px;height:36px;padding:8px;border-radius:var(--r-icona);background:var(--bg-hover)}
+.tendrow:active{background:var(--bg-hover)}
+.tendrow.rosso{color:var(--rosso-testo)}.tendrow.rosso svg{background:var(--rosso-velo)}
+/* riepilogo, resoconto, clienti attivi */
+.rie-l h3{border-color:var(--border-subtle);font-size:var(--t-s);font-weight:700;color:var(--text-muted)}
+.rie-t span,.rtit small{font-weight:600}
+.vaz li,.vaz.rvoci li,.rie-c,.piani li{border-color:var(--border-subtle)}
+.rv:focus-visible,.pickrow:focus-visible{outline-offset:-3px;border-radius:16px}
+.rv{min-height:54px;font-size:var(--t-b);font-weight:600}
+.rvoci .si .rv{font-weight:700}
+.rie .chip{min-height:40px}
+
+/* ---------- 6. Task ---------- */
+.drawer{top:0;background:var(--bg-app)}
+.drawer-top{min-height:0;padding:calc(10px) 16px 6px;border:0;gap:10px}
+.drawer-tit{font-size:var(--t-xl);font-weight:800}
+.drawer .chiudi{display:grid}
+#drawer .drawer-top .plus{display:none}
+/* i due filtri, sotto il titolo */
+.drawer>.switches{position:static;width:calc(100% - 32px);margin:4px auto 10px;border-radius:var(--r-pill);background:var(--seg)}
+.drawer>.switches .switch{flex:1;height:auto;min-height:38px;border-radius:var(--r-pill);font-size:.875rem;font-weight:700;color:var(--text-secondary)}
+.drawer>.switches .switch+.switch{border-left:0}
+.drawer>.switches .switch:has(input:checked){background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno)}
+.drawer .drawer-list{padding:0 16px 18px}
+/* le due tendine: Le mie attivita' e Clienti */
+.radici{gap:8px;margin-bottom:14px}
+.grpcli,.grproot,.grproot.open,.grproot.oro,.grproot.oro.open{min-height:42px;padding:0 14px;gap:6px;border:0;border-radius:var(--r-pill);font-size:var(--t-s);font-weight:700;color:var(--text-secondary)}
+.grproot,.grproot.open,.grproot.oro,.grproot.oro.open{background:var(--fondo-tasto);box-shadow:var(--rilievo);color:var(--text-primary)}
+.grproot.open .grpfrec{color:var(--accent)}
+.grpfiglio{min-height:46px;padding:0 10px;font-size:var(--t-m);color:var(--text-primary)}
+.grpfiglio.open{color:var(--accent)}
+.grptag{padding:3px 10px;border-radius:var(--r-pill);background:var(--bg-hover);font-size:var(--t-xs);font-weight:700;letter-spacing:0;color:var(--text-secondary)}
+.rankgap{height:1px;margin:14px 6px;background:var(--border-strong)}
+.radici+.rankgap{display:none}
+.clin{padding:14px 6px 8px}.clin b,.clin.mie b{font-size:var(--t-s);font-weight:700;color:var(--text-muted)}
+.grpsub{padding:12px 6px 7px;font-size:var(--t-s);font-weight:700;color:var(--text-muted)}
+.vuoto{padding:14px 8px;font-size:.875rem;font-style:normal;color:var(--text-muted)}.vuotocli{padding:0 10px 10px 32px}
+/* la riga di una task */
+.trows{display:grid;gap:10px;padding-bottom:4px}
+.trow,.pesca-list .trow{position:relative;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:0;min-height:56px;padding:6px 6px 6px 14px}
+.trow>.tcheck{grid-column:1;grid-row:1/span 2;margin-right:12px}
+.trow>.rank{grid-column:2;grid-row:1/span 2;margin-right:12px}
+.trow>.tname{grid-column:3;grid-row:1/span 2;font-size:var(--t-b);font-weight:700;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.trow:has(.twhen)>.tname{grid-row:1;align-self:end;-webkit-line-clamp:1}
+.trow>.twhen{grid-column:3;grid-row:2;align-self:start;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-s);font-weight:600;color:var(--text-muted)}
+.trow>.more{grid-column:4;grid-row:1/span 2;width:40px;height:44px;border-radius:50%;color:var(--text-muted)}
+.trow:active{background:var(--fondo-riga);filter:var(--luce)}
+.trow:has(.tcheck:checked)>.tname{color:var(--text-muted);text-decoration:line-through;text-decoration-thickness:2px}
+/* la task nuova, scritta dentro l'elenco: cerchio tratteggiato, nome, nota, le scelte a pastiglia, Annulla e Crea */
+.nuovariga{position:relative;margin:2px 0 16px;padding:12px 14px 14px 58px;border-radius:var(--r-foglio);background:var(--fondo-riga);box-shadow:var(--rilievo),inset 0 0 0 1.5px var(--text-muted)}
+.nuovariga::before{content:"";position:absolute;left:14px;top:14px;width:30px;height:30px;border:2px dashed var(--text-muted);border-radius:50%}
+div.nuovariga #editorForm{display:flex;flex-wrap:wrap;align-items:center;gap:10px 8px;padding:0}div.nuovariga #editorForm::before{content:none}
+.nuovariga :is(#editorTit,#tRankLab,#tEvento),.nuovariga .chiusura-box>.commento-lab,.nuovariga #tCampiGiorno>.commento-lab{display:none}
+.nuovariga :is(#tCampiTask,#tCampiGiorno){display:contents}
+.nuovariga :is(#tNome,#tDesc){flex:1 0 100%;width:100%;border:0;min-height:0;padding:0}
+.nuovariga #tNome{height:34px;font-size:var(--t-b)}
+.nuovariga #tDesc{height:auto;max-height:150px;margin-top:-8px;padding:2px 0 4px;font-size:var(--t-m);line-height:1.4;overflow-y:auto;field-sizing:content}
+.nuovariga :is(#tCliente,#tGiorno){flex:0 1 auto;width:auto;max-width:100%;min-width:0;min-height:38px;padding:0 14px;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:var(--t-s);text-align:left}
+.nuovariga :is(#tCliente,#tGiorno)::after{content:none}
+.nuovariga #tGiorno{order:1}.nuovariga #tCliente{order:2}.nuovariga #tRank{order:3;min-height:0;padding:0 1px 3px;border:0;gap:6px}
+.nuovariga #tRank .chip{min-width:38px;min-height:38px}
+.nuovariga #tOrari{order:4;flex:1 0 100%;border:0}
+.nuovariga .chiusura-btn{order:5;flex:1 0 100%;display:flex;justify-content:flex-end;margin:4px 0 0;padding:0 0 3px}
+.nuovariga .chiusura-btn .btn{flex:0 0 auto;min-height:42px}.nuovariga #tAnnulla{background:none;box-shadow:none;color:var(--text-secondary)}
+#pesca:has(.nuovariga) :is(#pescaNuova,.chiusura-btn:has(#pescaAnnulla)){display:none}
+body:has(#drawer .nuovariga) .cmp{visibility:hidden}
+.trow.appena{animation:appena 1.8s ease-out}@keyframes appena{0%,55%{box-shadow:var(--rilievo),inset 0 0 0 2px var(--accent)}}
+/* sul telefono la scritta Orario sta sopra: caselle e × restano dentro il riquadro */
+@media(max-width:429px){.nuovariga #tOrari:not([hidden]){flex-wrap:wrap;gap:0}.nuovariga :is(#tOrari .commento-lab,.oraz){flex:1 0 100%}.nuovariga #tOrari .oraz .campo{flex:1 1 0}}
+@media(max-width:374px){.nuovariga #tOrari{margin-left:-44px}}
+@media(max-width:359px){.nuovariga{padding-left:50px;padding-right:10px}.nuovariga::before{left:11px}.nuovariga #tOrari{margin-left:-36px}}
+/* gia' su un giorno, evento, evento in una fascia protetta: il colore passa sull'ora, con un pallino davanti */
+.trow.sched::before{content:none}.trow.evento,.trow.evento.alarm{box-shadow:var(--rilievo)}
+.trow>.twhen::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--pieno)}
+.trow.evento>.twhen{color:var(--azzurro)}.trow.evento>.twhen::before{background:var(--blu-pieno)}
+.trow.evento.alarm>.twhen{color:var(--rosso-testo)}.trow.evento.alarm>.twhen::before{background:var(--rosso)}
+.dragghost{padding:14px 20px;border:0;border-radius:var(--r-pill);background:var(--fondo-riga);box-shadow:var(--rilievo),0 0 0 2px var(--pieno),var(--ombra-foglio);color:var(--text-primary);font-size:var(--t-m)}
+.dragghost.via{background:var(--rosso);box-shadow:var(--rilievo-rosso),var(--ombra-foglio)}
+.cestino{background:linear-gradient(to top,var(--rosso-velo),transparent);border-top-color:var(--rosso);color:var(--rosso-testo)}
+
+/* ---------- 7. pagine a tutto schermo ---------- */
+/* arrivano fino in fondo, e il contenuto si ferma sopra il campo: cosi' dietro non spunta la giornata */
+.pag,.drawer{bottom:0;padding-bottom:calc(var(--tab) + var(--cmh) + env(safe-area-inset-bottom))}
+.pag{background:var(--bg-app)}
+.pagt{min-height:0;gap:12px;padding:10px 16px 8px;border:0}
+.pagt h2{font-size:var(--t-l);font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pagt .ind{width:var(--tocco);height:var(--tocco)}
+.pagc{padding:6px 16px 22px}
+.pagc h3{margin:22px 4px 10px;font-size:var(--t-s);font-weight:700;color:var(--text-muted)}
+.nt{margin:8px 4px;font-size:var(--t-s);color:var(--text-muted)}
+.viste{margin:0 0 14px}
+.viste button{min-height:40px;padding:0 8px}
+.viste.rev button{flex:1 1 0;font-size:var(--t-s)!important}.viste.rev button:first-child{flex-grow:1.25}
+.pagc .cmr{box-shadow:none}
+
+/* Storico: ogni giorno una riga, aperta diventa un pannello */
+.gio,.gio.riq{margin:0 0 10px;padding:0;border-radius:var(--r-riga);overflow:hidden}
+.gio .giot{min-height:54px;padding:0 18px;background:none;font-size:var(--t-b);font-weight:700}
+.giot span::first-letter{text-transform:uppercase}
+.gio .giot em{font-size:var(--t-s);font-weight:700;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.gio .ore{margin:0;padding:4px 18px 12px}.gio>.par{margin:0;padding:2px 18px 8px}
+.gio.riq ul{padding:0 18px 14px}.riq li{padding-top:4px;padding-bottom:4px}
+.riq.tuttook .giot em{color:var(--accent);font-size:var(--t-l)}
+.ore .f i{color:var(--accent);font-weight:800}
+.peri{grid-template-columns:44px 1fr 44px;margin:0 0 14px}.peri b{font-size:var(--t-b);font-weight:800}
+.peri b::first-letter{text-transform:uppercase}
+.settv,.mesen,.numeri{padding:16px;border-radius:var(--r-pannello);background:var(--bg-surface);box-shadow:var(--rilievo)}
+.settv{margin:0 0 16px;gap:14px}
+.anello{background:radial-gradient(closest-side,var(--bg-surface) 78%,transparent 79%),conic-gradient(var(--pieno) var(--q),var(--seg-on) 0)}
+.anello b{font-weight:800}
+.settg i{border:2px dashed var(--text-muted);font-weight:700}
+.settg .pieno i{border:0;background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno)}
+.mesen{gap:14px;margin:0 0 16px}.mesen b{color:var(--accent);font-weight:800}.mesen span{font-weight:600;line-height:1.35;color:var(--text-secondary)}
+.cale{gap:6px;max-width:520px;margin:0 auto}
+.cale em{font-size:var(--t-xs);font-weight:700}
+.cg{min-height:50px;border:0;border-radius:14px;background:var(--fondo-riga);box-shadow:var(--rilievo)}
+.cg b{font-weight:700}.cg:disabled{opacity:1;background:none;box-shadow:inset 0 0 0 1px var(--border-subtle);color:var(--text-muted)}
+.cg.pieno{background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno)}.cg.pieno small{color:var(--su-pieno)}
+.pagc>.pb{margin-top:4px}
+
+/* Storie */
+.cerca{margin:0 0 12px}.cerca .campo{border-radius:var(--r-pill);padding:0 20px}
+.azs{gap:10px;margin:0 0 18px;grid-template-columns:repeat(3,1fr)}.azs .pb{min-height:var(--tocco)}
+.storia{margin:0 0 10px;padding:13px 20px;min-height:56px}
+.storia b{font-size:var(--t-b);font-weight:700}.storia p{font-size:var(--t-s)}
+.titolo{border-color:var(--border-subtle)}.titolo .campo{font-size:var(--t-l);font-weight:800}
+.pagc img{border-radius:var(--r-pannello)}
+
+/* Task per domani */
+.numeri{gap:0;margin:0 0 12px;padding:14px 6px}
+.numeri div{flex-direction:column;align-items:center;gap:3px;text-align:center}.numeri div+div{border-left:1px solid var(--border-strong)}
+.numeri b{font-size:1.75rem;font-weight:800}.numeri span{font-size:var(--t-xs);font-weight:600;color:var(--text-muted)}
+.sess{margin:0;display:grid;gap:10px}
+.se{padding:0 0 4px;border-radius:var(--r-riga)}
+.se .pr{min-height:54px;padding:0 8px 0 16px}
+.se .nq{flex:0 0 32px;width:32px;height:32px;margin-right:12px;display:grid;place-items:center;border-radius:50%;background:var(--bg-hover);font-size:var(--t-m);font-weight:800}
+.se:not(.vuota) .nq:not(:empty){background:var(--pieno);color:var(--su-pieno)}.se .nq:empty{visibility:hidden}
+.se .bul{padding:0 18px 10px 60px}.se .bul li{min-height:36px;font-size:var(--t-m)}
+.gap{border:0;border-radius:var(--r-pannello);overflow:visible}
+
+/* Weekly Review */
+.parx{padding:13px 16px;font-size:var(--t-b)}
+.revh{background:none}.revh .giot{padding-right:4px}
+.revg .parx{min-height:46px;margin:0 12px 12px;width:calc(100% - 24px);padding:11px 14px;border:1.5px solid var(--border-subtle);border-radius:var(--r-campo);background:var(--campo)}
+.revm+.parx,.revg .ore+.parx{margin-top:8px;border-top:1.5px solid var(--border-subtle)}.revg .parx:focus{box-shadow:none;border-color:var(--accent)}
+.revm{padding:0 18px 8px;font-weight:600}
+.revn{margin:14px 4px}.revn b{color:var(--accent);font-weight:800}
+.revpiu{min-height:40px;margin-bottom:14px}
+.manc{min-height:46px;margin:0 0 8px;padding:0 18px;font-weight:600}.manc i{background:var(--rosso);opacity:1}
+.rc{margin:0 0 10px;padding:0 18px;border:0;border-radius:var(--r-riga);background:var(--fondo-riga);box-shadow:var(--rilievo)}
+.rc .rcl{min-height:56px}.rc .pnome{font-size:var(--t-b);font-weight:700}
+.rcv,.rcp{padding:3px 10px;border-radius:var(--r-pill);background:var(--bg-hover);font-weight:700}
+.rcd .cmr{background:var(--campo);border-color:var(--border-subtle)}
+.proc li{padding:11px 0 11px 6px}.proc li::marker{color:var(--accent);font-weight:800}
+.apritutto{height:38px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:var(--t-s);font-weight:700}
+.scegli{min-height:40px;border-radius:var(--r-pill)}.scegli b,.bolla b{font-weight:800}
+
+/* Clienti */
+.cli{margin:0 0 10px;padding:0 6px 0 18px;min-height:54px}
+.cli input{height:50px;font-size:var(--t-b);font-weight:700}
+.cli input:focus{box-shadow:none;color:var(--accent)}
+.cli .tag{height:30px;flex-basis:88px;margin:0 2px;padding:0 10px;border-radius:var(--r-pill);background:var(--bg-hover);font-size:var(--t-s);font-weight:700;text-align:center;color:var(--text-secondary)}
+.cli.nuovo{background:none;box-shadow:inset 0 0 0 2px var(--border-strong)}
+.cli.nuovo input{font-weight:600}.cli.nuovo .tk{width:36px;height:36px;margin:0 4px 3px 0}
+/* «Attivi» sta in alto, accanto al titolo: in basso copriva le righe */
+.bolla{right:max(16px,calc(50% - 324px));top:calc(10px + env(safe-area-inset-top));bottom:auto;height:44px;padding:0 18px;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:.875rem;font-weight:700}
+.pagc.conbolla{padding-bottom:28px}
+
+/* Impostazioni */
+.imp{min-height:58px;margin:0 0 10px;padding:6px 10px 6px 20px;font-size:var(--t-b);font-weight:700}
+.imp em{padding-right:8px}
+.imp .seg{flex:0 1 auto}.imp .seg button{min-height:34px;font-size:var(--t-s);white-space:nowrap}
+.imp.tinta{padding:16px 20px 20px;border-radius:var(--r-foglio)}
+/* «Altezza schede»: nome e percentuale sopra, la barra sotto */
+.imp.alte{flex-wrap:wrap;padding:14px 20px 10px;border-radius:var(--r-foglio)}.imp.alte em{padding:0;font-style:normal;font-variant-numeric:tabular-nums;color:var(--text-primary)}
+.alte input{--bin:linear-gradient(90deg,var(--pieno) calc(14px + (100% - 28px)*var(--v)),var(--campo) 0);flex:1 0 100%;width:100%;height:var(--tocco);margin:2px 0 0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+.alte input::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:var(--bin)}.alte input::-moz-range-track{height:10px;border-radius:5px;background:var(--bin)}
+.alte input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-9px;border-radius:50%;background:var(--pieno);box-shadow:var(--rilievo-pieno)}.alte input::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:var(--pieno);box-shadow:var(--rilievo-pieno)}
+.alte input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:14px}
+.tinte{grid-template-columns:repeat(auto-fill,minmax(38px,1fr));justify-items:center;gap:14px 6px;margin-top:14px}
+.tin{width:36px;height:36px;border:0;box-shadow:inset 0 0 0 1px var(--border-strong)}.tin.on{box-shadow:0 0 0 3px var(--bg-surface-elevated),0 0 0 6px var(--text-primary)}
+.rota{margin:0 0 10px;border:0;border-radius:var(--r-foglio);background:var(--fondo-riga);box-shadow:var(--rilievo)}
+.pagc>.grp{margin:22px 4px 8px;padding:0;font-size:var(--t-s);font-weight:700;letter-spacing:0;color:var(--text-muted)}
+.chvt em{font-size:var(--t-xs);font-weight:600}
+.imp.chv>span{flex:0 0 96px;font-size:.875rem}
+.chv .campo{height:42px;border-radius:var(--r-pill);padding:0 16px;font-size:.875rem}
+.chv .pb{min-height:40px}
+/* la chiave di Simone ha una scritta lunga: dove c'e' poco posto il campo va sotto il nome */
+@media(max-width:479px),(min-width:1000px) and (max-width:1099px){.imp.chv.lunga{flex-wrap:wrap;padding-top:12px;padding-bottom:12px}.imp.chv.lunga>span{flex:1 0 100%}}
+
+/* il widget: resta scuro com'e' sul telefono, coi colori nuovi */
+.tel{border-radius:var(--r-foglio)}
+.wid{--accent-scuro:var(--pieno);background:#181e2c;color:#e6e9f2}
+
+/* ---------- 8. avvisi ---------- */
+.undo{gap:6px;max-width:calc(100vw - 24px);padding:7px 7px 7px 20px;border-radius:var(--r-riga);background:var(--bg-surface-elevated);box-shadow:inset 0 0 0 1px var(--border-strong),0 3px 0 var(--labbro),var(--ombra-foglio);color:var(--text-primary);font-size:.875rem;font-weight:600;bottom:calc(var(--tab) + var(--cmh) + 8px + env(safe-area-inset-bottom))}
+.undob{min-height:40px;padding:0 18px;border-radius:var(--r-pill);background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800;text-decoration:none}
+body:has(#drawer.open) .undo,body:has(#drawer.open) .avvisa{margin-bottom:58px}body:has(.bolla) .undo{margin-bottom:0}
+@media(min-width:1000px){body:has(#drawer.open) .undo,body:has(#drawer.open) .avvisa{margin-bottom:0}}
+.avvisa{padding:13px 22px;border-radius:var(--r-pill);background:var(--bg-surface-elevated);box-shadow:inset 0 0 0 1px var(--border-strong),0 3px 0 var(--labbro),var(--ombra-foglio);color:var(--text-primary);font-size:.875rem;font-weight:700}
+.nuova-luce{animation-name:luce-rw}
+@keyframes luce-rw{0%,45%{outline:2px solid var(--pieno);outline-offset:-2px}100%{outline:2px solid transparent;outline-offset:-2px}}
+
+/* ---------- 9. telefono stretto e PC ---------- */
+@media(max-width:359px){
+  .top,.pagt,.drawer-top{padding-left:10px;padding-right:10px}.daybar,.daybar:has(.vgb){gap:5px}.conto{margin-left:10px;margin-right:10px;gap:10px;padding:14px 12px}.conto .pconta{min-width:64px}
+  .settv{gap:10px;padding:14px 12px}.imp.chv.lunga{padding-left:16px}.chv .campo{padding:0 10px}
+  .pagc,.drawer .drawer-list{padding-left:10px;padding-right:10px}.pnav{left:6px;right:6px}.pnav button{font-size:.625rem}
+  .imp{flex-wrap:wrap}
+}
+@media(min-width:760px){.pag .pagc,.pag .pagt,.drawer>*{max-width:680px}.drawer>.switches{max-width:648px}.pnav{max-width:560px;margin:0 auto}.cmp{max-width:680px;margin:0 auto}.pmenu .foglio{max-width:480px;margin:0 auto}}
+
+@media(min-width:1000px){
+  body{--tab:0px;--nav:0px;--cmp:66px}
+  body::after{left:var(--lato);right:auto;width:var(--gio);height:calc(var(--cmh) + 22px + max(0px,100vh - 960px))}
+  /* la barra a sinistra */
+  .pnav,body.settimana .pnav{left:0;right:auto;top:0;bottom:0;width:var(--barl);height:auto;max-width:none;margin:0;padding:14px 8px;flex-direction:column;gap:4px;overflow-y:auto;scrollbar-width:none;border:0;border-right:1px solid var(--border-subtle);border-radius:0;background:var(--bg-app);box-shadow:none}
+  .pnav button{flex:0 0 60px;flex-direction:column;gap:5px;padding:0;border-radius:16px;font-size:.6875rem;line-height:1.15;white-space:normal;color:var(--text-secondary)}
+  .pnav svg{width:22px;height:22px}
+  .pnav button.on{background:var(--fondo-tasto);box-shadow:var(--rilievo);color:var(--accent)}
+  .pnav .solopc{display:flex}.pnav [data-v=oggi]{display:none}
+  .pnav hr{display:block;flex:0 0 1px;width:56px;margin:8px auto;border:0;background:var(--border-strong)}
+  .pnav [data-v=impostazioni]{margin-top:auto}
+  .daybar>.menu{display:none}
+  /* la giornata: titolo grande, viste, card */
+  .top{padding:16px 0 8px;background:linear-gradient(180deg,var(--bg-app) 90%,transparent)}
+  .daybar,body.settimana .daybar{display:flex;flex-wrap:wrap;height:auto;gap:10px;border:0}
+  .daybar>.date{flex:0 1 auto;flex-direction:row;align-items:baseline;justify-content:flex-start;gap:10px;min-height:0;padding:0 4px;background:none;cursor:pointer}
+  #dateMain{font-size:var(--t-xl)}.daybar .rel{font-size:var(--t-m)}
+  .daybar #next{order:1}.daybar #vgio{order:2;margin-left:auto}
+  .daybar .vpc{order:3;flex:1 1 100%;margin:0}.vpc button{min-height:38px}
+  body.settimana .daybar .vpc{flex:0 0 440px}
+  .conto{margin:4px 0 18px var(--lato);width:var(--gio)}main>.conto{margin-left:0;margin-right:0}
+  .vgb,.fissa .vgb{max-width:160px;cursor:pointer}
+  /* il pannello accanto: una card alta quanto lo schermo */
+  .pag,.drawer,.drawer.sx{top:16px;bottom:16px;padding:0;border-radius:var(--r-foglio);background:var(--bg-surface);box-shadow:var(--rilievo);overflow:hidden}
+  .pagt,.drawer-top{padding:18px 20px 8px}.pagt h2,.drawer-tit{font-size:var(--t-l)}
+  .pagc,.drawer .drawer-list{padding-left:20px;padding-right:20px}.drawer>.switches{width:calc(100% - 40px)}
+  /* tutto quello che sta nel pannello comincia e finisce sulla stessa riga: 20px dai bordi, a ogni larghezza */
+  .pag .pagc,.pag .pagt,.drawer>*,.drawer>.switches{max-width:none}
+  .pag .ind{background:var(--tasto)}
+  .drawer .chiudi{display:none}
+  #drawer .drawer-top .plus{display:flex;align-items:center;gap:7px;width:auto;height:var(--tocco);padding:0 20px;border-radius:var(--r-pill)}
+  #drawer .drawer-top .plus::after{content:"Nuova task";line-height:1;font-size:var(--t-m);font-weight:800}
+  .seg,.viste,.drawer>.switches{background:var(--bg-fondo)}
+  .bolla{top:14px;bottom:auto;right:20px}.drawer>.switches{bottom:auto}
+  .drawer .drawer-list{padding-bottom:22px}
+  /* il campo in fondo alla colonna della giornata */
+  .cmp{max-width:none;margin:0;bottom:max(0px,calc(100vh - 960px));padding:6px 0 16px}
+  .cmpiu{display:none}.cmp>.cmr,body .cmp>.cmr{margin-right:0}
+  body.settimana .cmp,body.edi .cmp{left:calc(50% + var(--barl)/2);margin-left:max(-310px,calc(24px - 50vw + var(--barl)/2));padding:6px 0 12px}
+  body.settimana::after,body.edi::after{content:none}
+  body.settimana .undo,body.settimana .avvisa,body.edi .undo,body.edi .avvisa{left:calc(50% + var(--barl)/2)}
+  .undo,.avvisa{bottom:calc(max(0px,calc(100vh - 960px)) + var(--cmh) + 6px)}
+  .gwko{margin-right:0;width:var(--gio)}
+  body.settimana .pag,body.settimana .drawer.open{border:0;border-radius:var(--r-foglio);box-shadow:var(--rilievo),0 0 0 1px var(--border-strong),var(--ombra-foglio);top:16px;bottom:16px}
+  body.settimana .drawer .chiudi{display:grid}
+  body.edi .pag.edi{left:var(--barl);background:var(--bg-app);border-radius:0;box-shadow:none}
+  .drawer.sx.ed-largo{border-radius:0;background:var(--bg-app);bottom:0;box-shadow:none}
+  .pmenu .foglio{left:calc(var(--lato) + 10px);right:auto;bottom:auto;top:70px;width:340px;margin:0}
+  /* le finestre al centro */
+  #editor{margin:auto;border-radius:var(--r-foglio)}#editor .chiusura-box{padding:22px 22px 20px}#editor .chiusura-box::before{content:none}
+  .tendmenu{margin:auto;width:400px;padding:16px 14px;border-radius:var(--r-foglio)}.tendmenu::before{content:none}
+  body:has(#drawer .nuovariga) .cmp{visibility:visible}
+  .chiusura-box,#pesca .chiusura-box{padding:24px 22px 20px}
+  /* il mouse sopra */
+  .btn:hover,.pb:hover,.chip:hover,.nav:hover,.menu:hover,.ind:hover:not(:disabled),.plus:hover,.trow:hover,.storia:hover,button.imp:hover,.grproot:hover,.cg:hover:not(:disabled),.undob:hover,.bolla:hover{filter:var(--luce);cursor:pointer}
+  .pnav button:hover:not(.on),.pickrow:hover,.tendrow:hover,.pmenu button:hover,.grpfiglio:hover{background:var(--bg-hover)}
+  .seg button:hover,.viste button:hover,.vpc button:hover{color:var(--text-primary)}
+  .vpc button:hover:not([aria-pressed=true]){background:none}.tk:hover{background:var(--bg-hover)}
+}

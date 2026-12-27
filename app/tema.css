@@ -1,0 +1,88 @@
+/* ============================================================================================
+   IL TEMA: colori, spazi, raggi, caratteri e rilievi di tutta l'app, in un posto solo.
+   Lo caricano per primo index.html, routine-week.html e workout/index.html. Qui ci sono solo
+   variabili: le forme stanno in pezzi.css. Nessuna schermata si decide un colore da sola.
+   I valori sono quelli del CRM HS AGENCY (stile The Real World), scuro e chiaro.
+   ============================================================================================ */
+:root{
+  color-scheme:dark;
+
+  /* ---- fondi, dal piu' sotto al piu' sopra ---- */
+  --bg-app:#181e2c;            /* la pagina */
+  --bg-fondo:#1a2030;          /* una vasca dentro un pannello */
+  --bg-surface:#202737;        /* pannelli, fogli, finestre */
+  --bg-surface-elevated:#2f3646;
+  --bg-hover:#343a48;          /* riga scelta, quadratino di un'icona */
+  --campo:#181e2c;             /* dove si scrive */
+
+  /* ---- scritte ---- */
+  --text-primary:#e6e9f2; --text-secondary:#a7b0bf; --text-muted:#99a4b7;
+
+  /* ---- bordi, labbri (il bordo di sotto che da' il rilievo) e luce di sopra ---- */
+  --border-subtle:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.17);
+  --labbro:#111520; --labbro-tondo:#3c434d; --filo:rgba(255,255,255,.10); --luce:brightness(1.09);
+
+  /* ---- il colore dei dettagli. --accent si legge (scritte, icone, linee); --pieno riempie (tasti, spunte), con
+     --su-pieno sopra e --pieno-labbro sotto. Se Gabriele sceglie un altro colore li riscrive il codice, tutti e quattro ---- */
+  --accent:#ecc978; --pieno:#ecc978; --pieno-labbro:#ab8d4d; --su-pieno:#1d1a10;
+
+  /* ---- gli altri colori: --X riempie (scritta bianca), --X-labbro sotto, --X-testo si legge ---- */
+  --verde:#59cb01; --verde-labbro:#3a8800; --verde-testo:#7fe02e;
+  --rosso:#d32e2a; --rosso-labbro:#8e1c19; --rosso-testo:#ff7b74; --rosso-velo:rgba(211,46,42,.20);
+  --blu-pieno:#3e75c7; --blu-labbro:#2a5296; --azzurro:#8dbcff; --blu-velo:#20344f;
+  --viola:#8b5cf6; --viola-labbro:#5b34bd;
+
+  /* ---- pezzi fatti ---- */
+  --riga-su:#323a47; --riga-giu:#2c3343;
+  --tasto-su:#2d3545; --tasto:#283040; --tondo:#262f3e;
+  --barra:#252c3c; --barra-attiva:#434957; --barra-bordo:#3e5068;
+  --seg:#1a2030; --seg-on:#464f60; --seg-on-bordo:#555c6e;
+  --velo:rgba(9,12,20,.66);
+  --ombra-foglio:0 18px 44px rgba(0,0,0,.5);
+  --ombra-barra:0 4px 0 var(--labbro),0 14px 30px rgba(0,0,0,.35);
+
+  /* ---- la card arancio dell'avanzamento ---- */
+  --arancio:radial-gradient(120% 150% at 100% 0,rgba(66,58,60,.80),rgba(66,58,60,0) 62%),linear-gradient(180deg,#b9613a,#e06f35 78%,#e98a57);
+  --arancio-labbro:#a8501c; --arancio-bordo:rgba(255,214,190,.55);
+
+  /* ---- i composti: si usano questi, non si rifanno ---- */
+  --fondo-riga:linear-gradient(180deg,var(--riga-su),var(--riga-giu));
+  --fondo-tasto:linear-gradient(180deg,var(--tasto-su),var(--tasto));
+  --rilievo:inset 0 1px 0 var(--filo),0 3px 0 var(--labbro);              /* righe, tasti, pannelli */
+  --rilievo-tondo:inset 0 0 0 1px var(--border-subtle),0 3px 0 var(--labbro-tondo);
+  --rilievo-pieno:0 3px 0 var(--pieno-labbro);
+  --rilievo-rosso:0 3px 0 var(--rosso-labbro);
+
+  /* ---- raggi, spazi, misure ---- */
+  --r-campo:14px; --r-pannello:20px; --r-foglio:26px; --r-riga:28px; --r-pill:9999px; --r-icona:11px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  --tocco:44px;                /* il lato piu' piccolo di una cosa che si tocca */
+
+  /* ---- caratteri: titoli 800, il resto 600-700 ---- */
+  --font:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --t-xs:.75rem; --t-s:.8125rem; --t-m:.9375rem; --t-b:1rem; --t-l:1.1875rem; --t-xl:1.625rem;
+
+  /* ---- i nomi di prima, che il resto dell'app usa ancora ---- */
+  --bg:var(--bg-app); --surface:var(--bg-surface); --surface-2:var(--bg-surface-elevated); --line:var(--border-subtle);
+  --text:var(--text-primary); --text-2:var(--text-secondary); --muted:var(--text-muted);
+  --gold:var(--accent); --giallo:var(--accent); --blu:var(--azzurro); --danger:var(--rosso-testo); --stale:#ffb545;
+  --radius:var(--r-campo); --row:44px; --row-sub:36px; --ora:var(--accent);
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg-app:#e3e8f0; --bg-fondo:#e3e8f0; --bg-surface:#eef2f7; --bg-surface-elevated:#ffffff; --bg-hover:#dfe6f0; --campo:#ffffff;
+  --text-primary:#141b2b; --text-secondary:#485467; --text-muted:#566276;
+  --border-subtle:rgba(20,32,56,.12); --border-strong:rgba(20,32,56,.22);
+  --labbro:#b9c3d3; --labbro-tondo:#b9c3d3; --filo:rgba(255,255,255,.95); --luce:brightness(.975);
+  --accent:#7d590a;
+  --verde-testo:#2f7400; --rosso-testo:#c0261f; --rosso-velo:rgba(211,46,42,.12); --azzurro:#1d5fc0; --blu-velo:#e2edfc;
+  --riga-su:#ffffff; --riga-giu:#f7f9fc;
+  --tasto-su:#ffffff; --tasto:#f6f8fb; --tondo:#ffffff;
+  --barra:#ffffff; --barra-attiva:#dfe6f0; --barra-bordo:#aebfd8;
+  --seg:#d6dde8; --seg-on:#ffffff; --seg-on-bordo:#b9c3d3;
+  --velo:rgba(20,32,56,.42);
+  --ombra-foglio:0 18px 44px rgba(20,32,56,.20);
+  --ombra-barra:0 4px 0 var(--labbro),0 14px 30px rgba(20,32,56,.16);
+  --arancio:radial-gradient(120% 150% at 100% 0,rgba(120,70,50,.55),rgba(120,70,50,0) 62%),linear-gradient(180deg,#c9683c,#e06f35 78%,#e98a57);
+  --stale:#8f5500;
+}

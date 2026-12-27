@@ -1,7 +1,7 @@
-name: Monta e pubblica
+name: Prova e pubblica
 
-# Parte quando si manda una modifica qui. Monta l'app dalla versione di Simone scritta in `base.txt`, che resta ferma, ci rimette
-# sopra `mio`, la prova e la pubblica. Se una prova non passa il giro diventa rosso e online resta l'app di prima.
+# Parte quando si manda una modifica. L'app e' la cartella `app`, cosi' com'e': si prova e si pubblica. Se una prova non passa il giro
+# diventa rosso e online resta l'app di prima.
 on:
   push:
     branches: [main]
@@ -30,23 +30,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Che versione c'e' online
-        run: |
-          mkdir -p app
-          curl -fsS "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/versione.json?$(date +%s)" -o app/versione.json || rm -f app/versione.json
       - name: Browser per le prove
         run: pip install -q playwright && playwright install --with-deps chromium
-      - name: Monta e prova
-        run: python aggiorna.py | tee -a "$GITHUB_STEP_SUMMARY"
-        shell: bash
-      - name: C'e' qualcosa da pubblicare
-        id: c
-        run: test -f app/index.html && echo "si=1" >> "$GITHUB_OUTPUT" || echo "Niente di nuovo."
-      - if: steps.c.outputs.si
-        uses: actions/configure-pages@v5
-      - if: steps.c.outputs.si
-        uses: actions/upload-pages-artifact@v3
+      - name: Sintassi e prove
+        run: |
+          find app -name '*.js' -print0 | xargs -0 -n1 node --check
+          python prova.py foto
+          python prova-carica.py
+      - name: Quello che serve solo sul PC non va online
+        run: rm -rf app/finta app/apri-finta.py "app/Apri con i dati finti.cmd"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: app
-      - if: steps.c.outputs.si
-        uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v4

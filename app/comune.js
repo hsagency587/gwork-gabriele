@@ -25,7 +25,7 @@
   }
 
   /* i video che di la' sono cifrati: si aprono con la sua parola e si mettono in coda, partono per il deposito di qui */
-  const deposito = () => new Promise((ok, ko) => { const q = indexedDB.open('gwork-wk-video', 1); q.onupgradeneeded = () => q.result.createObjectStore('v'); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
+  const deposito = () => new Promise((ok, ko) => { const q = indexedDB.open('gwgab-wk-video', 1); q.onupgradeneeded = () => q.result.createObjectStore('v'); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
   async function prendiVideo(libreria, parola, dice) {
     const nomi = [...new Set(libreria.flatMap(r => WK.videiDi(r)))], db = await deposito(); let presi = 0, persi = 0;
     try {
@@ -39,7 +39,7 @@
           const tipo = /\.webm$/.test(n) ? 'video/webm' : /\.jpg$/.test(n) ? 'image/jpeg' : /\.(mp3|m4a|aac|ogg|wav)$/.test(n) ? 'audio/mpeg' : 'video/mp4';
           await new Promise((ok, ko) => { const t = db.transaction('v', 'readwrite'); t.objectStore('v').put(new Blob([u], { type: tipo }), n); t.oncomplete = ok; t.onerror = () => ko(t.error); });
           /* quelli in chiaro si leggono sempre da la'; quelli chiusi servono anche agli altri apparecchi di qui */
-          if (chiuso) { const q = JSON.parse(localStorage.getItem('gwork-wk-coda-v1') || '[]'); if (!q.includes(n)) q.push(n); localStorage.setItem('gwork-wk-coda-v1', JSON.stringify(q)); }
+          if (chiuso) { const q = JSON.parse(localStorage.getItem('gwgab-wk-coda-v1') || '[]'); if (!q.includes(n)) q.push(n); localStorage.setItem('gwgab-wk-coda-v1', JSON.stringify(q)); }
           presi++;
         } catch (e) { persi++; }
       }
@@ -71,7 +71,7 @@
 
   /* il pezzo nelle Impostazioni, sotto le chiavi */
   window.comuneImp = c => {
-    const s = el('em'), tit = el('p', 'grp chvt', 'In comune con ' + GW_IO.comuneDi), r = el('div', 'imp chv'), q = el('input', 'campo'); tit.appendChild(s); c.appendChild(tit);
+    const s = el('em'), tit = el('p', 'grp chvt', 'In comune con ' + GW_IO.comuneDi), r = el('div', 'imp chv lunga'), q = el('input', 'campo'); tit.appendChild(s); c.appendChild(tit);
     q.type = 'password'; q.autocomplete = 'off'; q.spellcheck = false; q.placeholder = 'Crittografia di ' + GW_IO.comuneDi; q.setAttribute('aria-label', 'Chiave Crittografia di ' + GW_IO.comuneDi);
     const b = bt('pb', 'Prendi', async () => {
       const p = q.value.trim(); q.value = ''; b.disabled = true;

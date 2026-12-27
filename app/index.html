@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>G Work</title>
+<!-- Pagina personale: fuori dai motori di ricerca. Un robots.txt qui non
+     servirebbe, dovrebbe stare alla radice di github.io. -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#181e2c" id="metaTema">
+<!-- Il tema scelto si mette prima che la pagina si disegni: niente lampo scuro
+     su chi ha scelto il chiaro. Sta nel telefono, non nel file. -->
+<script>
+  try {
+    if (localStorage.getItem('gwgab-tema-v1') === 'light') {
+      document.documentElement.dataset.theme = 'light';
+      document.getElementById('metaTema').content = '#e3e8f0';
+    }
+  } catch (e) { /* si resta scuri */ }
+</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="tema.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="giornata.css">
+<link rel="stylesheet" href="pezzi.css">
+<link rel="stylesheet" href="workout/pannello.css">
+<link rel="stylesheet" href="mio.css">
+</head>
+<body>
+
+<header class="top" id="top">
+
+  <div class="siren" id="siren" hidden>
+    <svg class="siren-svg" viewBox="0 0 48 48" role="img" aria-label="Un impegno cade in una fascia protetta">
+      <g class="siren-rot">
+        <path class="beam" d="M24 30 L-6 17 L-6 43 Z"/>
+      </g>
+      <path class="dome" d="M11 32 a13 13 0 0 1 26 0 z"/>
+      <g class="siren-rot">
+        <ellipse class="glint" cx="18" cy="24" rx="3" ry="5"/>
+      </g>
+      <rect class="base" x="8" y="31" width="32" height="8" rx="2"/>
+    </svg>
+  </div>
+
+  <div class="bar">
+    <p class="fresh" id="fresh">Carico…</p>
+    <!-- la giornata come sempre, o i prossimi 7 giorni (si guarda, non si modifica la routine) -->
+    <div class="vista" id="vista" role="group" aria-label="Vista">
+      <button type="button" data-v="day">Giorno</button>
+      <button type="button" data-v="week">Settimana</button>
+    </div>
+    <button type="button" class="salva" id="salva" hidden>Salva</button>
+    <button type="button" class="menu" id="wBtn" aria-label="Apri i workout" aria-controls="wdrawer">▤</button>
+    <button type="button" class="menu" id="menuBtn" aria-label="Apri le task" aria-controls="drawer">☰</button>
+  </div>
+
+  <div class="daybar">
+    <button type="button" class="nav" id="prev" aria-label="Giorno prima">&lsaquo;</button>
+    <button type="button" class="date" id="dateBtn" aria-label="Torna a oggi">
+      <span id="dateMain"></span><span class="rel" id="dateRel"></span>
+    </button>
+    <button type="button" class="nav" id="next" aria-label="Giorno dopo">&rsaquo;</button>
+  </div>
+
+  <div class="prog"><span class="prog-fill" id="progFill"></span></div>
+
+  <p class="stats">
+    <span class="pct" id="pct">0%</span>
+    <span class="sep">·</span>
+    <span class="act" id="act">—</span>
+    <span class="sep">·</span>
+    <span class="streak" id="streak">di fila 0</span>
+  </p>
+
+</header>
+
+<main>
+  <h1 class="sr-only">G Work, la giornata</h1>
+  <ol class="list" id="list"></ol>
+
+  <!-- Le regole che non si toccano: sotto le 22, fisse. -->
+  <section class="redlines" aria-labelledby="redTit">
+    <h2 class="red-tit" id="redTit">Red Lines</h2>
+    <ul class="red-list"></ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <!-- una riga sola, staccata dalle tappe da una linea: lo storico a sinistra,
+       le impostazioni dal lato opposto. Lo storico sta chiuso finche' non si tocca. -->
+  <div class="foot-row">
+    <details class="storico-box">
+      <summary class="storico-tit">Storico</summary>
+      <div class="storico">
+        <select class="mese" id="mese" aria-label="Mese dello storico"></select>
+        <button type="button" class="scarica" id="scarica">Scarica</button>
+      </div>
+    </details>
+    <button type="button" class="link" id="routineBtn" hidden>Routine</button>
+    <button type="button" class="link" id="clientiBtn" hidden>Clienti</button>
+    <button type="button" class="link" id="impostazioniBtn">Impostazioni</button>
+  </div>
+</footer>
+
+<!-- Il Menù Task: il serbatoio delle cose da fare che non vanno nel calendario. -->
+<div class="velo" id="velo" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Task">
+  <div class="drawer-top">
+    <h2 class="drawer-tit">Task</h2>
+    <button type="button" class="salva" id="salvaMenu" hidden>Salva</button>
+    <button type="button" class="plus" id="nuova" aria-label="Nuova task">+</button>
+    <button type="button" class="chiudi" id="chiudiMenu" aria-label="Chiudi le task">×</button>
+  </div>
+  <!-- i due filtri stanno su una riga sola: occupano meta' spazio -->
+  <div class="switches">
+    <label class="switch">
+      <input type="checkbox" id="tutte">
+      <span>In programma</span>
+    </label>
+    <label class="switch">
+      <input type="checkbox" id="calendar">
+      <span>Calendario</span>
+    </label>
+  </div>
+  <div class="drawer-list" id="drawerList"></div>
+  <div class="drawer-foot">
+    <span class="sync" id="sync"></span>
+  </div>
+</aside>
+
+<!-- Workout e dieta. Nella sezione Workout c'e' l'app dei workout intera, con
+     il suo editor, in una cornice: legge e scrive il piano dentro il file delle
+     task. La dieta si disegna qui, come prima. -->
+<aside class="drawer sx" id="wdrawer" aria-label="Workout e dieta">
+  <div class="wtabs">
+    <div class="seg wseg">
+      <button type="button" class="wtab on" id="tabW" aria-pressed="true">Workout</button>
+      <button type="button" class="wtab" id="tabD" aria-pressed="false">Dieta</button>
+    </div>
+    <button type="button" class="chiudi wchiudi" id="chiudiW" aria-label="Chiudi il pannello">×</button>
+  </div>
+  <div class="wswitch">
+    <label class="switch">
+      <input type="checkbox" id="wMostra">
+      <span>Mostra nella giornata</span>
+    </label>
+    <button type="button" class="schbtn wedit" id="wMod">modifica</button>
+  </div>
+  <div class="drawer-list" id="wlist" hidden></div>
+  <!-- si carica la prima volta che si apre la sezione Workout -->
+  <iframe class="wframe" id="wframe" title="Workout"></iframe>
+</aside>
+
+<!-- Un limite della dieta: un orario oltre il quale non si puo', o una
+     quantita' massima. Si sceglie prima che tipo e' e poi si riempie. -->
+<dialog class="chiusura" id="limite" tabindex="-1" aria-labelledby="limiteTit">
+  <form method="dialog" class="chiusura-box" id="limiteForm">
+    <h2 class="chiusura-tit" id="limiteTit">Nuovo limite</h2>
+
+    <label class="commento-lab" for="lCosa">Cosa</label>
+    <input class="campo" id="lCosa" type="text" maxlength="40" autocomplete="off"
+           placeholder="es. Caffè">
+
+    <label class="commento-lab" for="lVal">Limite</label>
+    <input class="campo" id="lVal" type="text" maxlength="40" autocomplete="off"
+           placeholder="es. fino alle 06:00, massimo 3 cucchiai">
+
+    <div class="chiusura-btn">
+      <button type="button" class="btn btn-del" id="lElimina">Elimina</button>
+      <button type="button" class="btn" id="lAnnulla">Annulla</button>
+      <button type="submit" class="btn btn-ok" value="ok">Conferma</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Il pannello dei gruppi di una scheda: le pastiglie in alto dicono quali
+     gruppi ci sono, sotto si lavora su quello scelto. Tutto si salva al volo. -->
+<dialog class="chiusura" id="gruppo" tabindex="-1" aria-labelledby="gruppoTit">
+  <form method="dialog" class="chiusura-box" id="gruppoForm">
+    <div class="fotesta">
+      <h2 class="chiusura-tit" id="gruppoTit">Gruppi</h2>
+      <button type="submit" class="chiudi" value="ok" aria-label="Chiudi">×</button>
+    </div>
+
+    <div class="chips gchips" id="gElenco"></div>
+
+    <div id="gCorpo" hidden>
+      <div class="gtesta">
+        <input class="campo" id="gNome" type="text" maxlength="40" autocomplete="off"
+               placeholder="nome del gruppo" aria-label="Nome del gruppo">
+        <select class="campo gsel" id="gDentro" aria-label="Dentro quale gruppo"></select>
+      </div>
+
+      <p class="commento-lab">Spunta quello che ci va</p>
+      <div class="glista" id="gLista"></div>
+
+      <div class="wrow gnuovo">
+        <input class="wcampo" id="gNuovoEs" type="text" maxlength="60" placeholder="voce nuova">
+        <input class="wcampo" id="gNuovoQ" type="text" maxlength="60" placeholder="quanto">
+        <button type="button" class="schbtn" id="gNuovoOk">aggiungi</button>
+      </div>
+
+      <button type="button" class="btn btn-del btn-largo" id="gElimina">Sciogli il gruppo</button>
+    </div>
+
+    <div class="chiusura-btn">
+      <button type="submit" class="btn btn-ok" value="ok">Fatto</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Un editor solo, per creare e per modificare. -->
+<dialog class="chiusura" id="editor" tabindex="-1" aria-labelledby="editorTit">
+  <form method="dialog" class="chiusura-box" id="editorForm">
+    <h2 class="chiusura-tit" id="editorTit">Task</h2>
+    <!-- per un evento del calendario: giorno e orario, in sola lettura -->
+    <p class="chiusura-day" id="tEvento" hidden></p>
+
+    <div id="tCampiTask">
+      <label class="commento-lab" for="tNome">Nome</label>
+      <input class="campo" id="tNome" type="text" required maxlength="120" autocomplete="off">
+
+      <label class="commento-lab" for="tDesc">Descrizione</label>
+      <textarea class="commento" id="tDesc" rows="3"></textarea>
+
+      <p class="commento-lab" id="tRankLab">Importanza</p>
+      <div class="chips" id="tRank"></div>
+    </div>
+
+    <p class="commento-lab">Cliente</p>
+    <button type="button" class="campo tendina" id="tCliente"></button>
+
+    <div id="tCampiGiorno">
+      <!-- giorno e sessione in una voce sola: il pannello chiede il giorno, poi la sessione -->
+      <p class="commento-lab">Quando</p>
+      <button type="button" class="campo tendina" id="tGiorno"></button>
+    </div>
+
+    <div class="chiusura-btn">
+      <button type="button" class="btn btn-del" id="tElimina">Elimina</button>
+      <button type="button" class="btn" id="tAnnulla">Annulla</button>
+      <button type="submit" class="btn btn-ok" value="ok">Conferma</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Il + della sessione: una task nuova, o una pescata dal serbatoio. -->
+<dialog class="chiusura" id="pesca" aria-labelledby="pescaTit">
+  <div class="chiusura-box">
+    <h2 class="chiusura-tit" id="pescaTit">Aggiungi alla sessione</h2>
+    <p class="chiusura-day" id="pescaDay"></p>
+    <button type="button" class="btn btn-ok btn-largo" id="pescaNuova">Nuova task</button>
+    <div class="pesca-list" id="pescaList"></div>
+    <div class="chiusura-btn">
+      <button type="button" class="btn" id="pescaAnnulla">Annulla</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="chiusura" id="impostazioni" aria-labelledby="impostazioniTit">
+  <form method="dialog" class="chiusura-box" id="impostazioniForm">
+    <h2 class="chiusura-tit" id="impostazioniTit">Impostazioni</h2>
+
+    <p class="commento-lab">Tema</p>
+    <div class="chips" id="temaScelta">
+      <button type="button" class="chip" data-tema="dark">Scuro</button>
+      <button type="button" class="chip" data-tema="light">Chiaro</button>
+    </div>
+    <p class="nota">Vale solo su questo apparecchio.</p>
+
+    <!-- Token e chiave stanno chiusi in una tendina, come nell'app dei
+         workout: servono una volta sola. -->
+    <details class="sviluppo" id="sviluppo">
+      <summary class="sviluppo-tit">Chiavi</summary>
+      <div class="sviluppo-corpo">
+      <label class="commento-lab" for="tokenInput">Chiave GitHub</label>
+      <div class="campo-riga">
+        <input class="campo" id="tokenInput" type="password" autocomplete="off" placeholder="github_pat_…">
+        <button type="button" class="schbtn" id="tokenCopia">Copia</button>
+      </div>
+      <p class="nota">Serve per salvare.</p>
+      <p class="nota" id="tokenStato"></p>
+
+      <label class="commento-lab" for="chiaveInput">Chiave Crittografia</label>
+      <div class="campo-riga">
+        <input class="campo" id="chiaveInput" type="password" autocomplete="off" placeholder="la stessa parola di DATA_KEY">
+        <button type="button" class="schbtn" id="chiaveCopia">Copia</button>
+      </div>
+      <p class="nota">Apre calendario e task.</p>
+      <p class="nota" id="chiaveStato"></p>
+      </div>
+    </details>
+
+    <div class="chiusura-btn">
+      <button type="button" class="btn" id="tokenAnnulla">Annulla</button>
+      <button type="submit" class="btn btn-ok" value="ok">Salva</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="chiusura" id="chiusura" aria-labelledby="chiusuraTit">
+  <form method="dialog" class="chiusura-box" id="chiusuraForm">
+    <header class="chiusura-head">
+      <h2 class="chiusura-tit" id="chiusuraTit">Chiusura della giornata</h2>
+      <p class="chiusura-day" id="chiusuraDay"></p>
+    </header>
+
+    <section class="voto-box">
+      <p class="campo-lab">Voto</p>
+      <p class="voto-num"><span id="votoNum">5.5</span><span class="voto-su">/10</span></p>
+      <input type="range" class="voto" id="voto" min="1" max="10" step="0.1" value="5.5"
+             aria-label="Voto della giornata, da 1 a 10">
+      <p class="voto-scala"><span>1</span><span>10</span></p>
+    </section>
+
+    <label class="campo-lab" for="commento">Commento</label>
+    <textarea class="commento" id="commento" rows="4" placeholder="Una riga sulla giornata"></textarea>
+
+    <div class="chiusura-btn">
+      <button type="button" class="btn" id="chiusuraAnnulla">Annulla</button>
+      <button type="submit" class="btn btn-ok" value="ok">Chiudi la giornata</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Il pannello di scelta: sostituisce la tendina di sistema, che su Android
+     arriva bianca e non segue il tema. -->
+<dialog class="chiusura" id="picker" aria-labelledby="pickerTit">
+  <div class="chiusura-box">
+    <h2 class="sr-only" id="pickerTit">Scegli</h2>
+    <ul class="picklist" id="pickList"></ul>
+    <div class="chiusura-btn">
+      <button type="button" class="btn" id="pickAnnulla">Annulla</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- La descrizione di un esercizio: si apre a tutto schermo, con il testo
+     grande, perche' e' fatta per essere letta mentre ci si allena. In modifica
+     la stessa finestra si scrive. -->
+<dialog class="descbox" id="descrizione" aria-labelledby="descTit">
+  <div class="descbox-in">
+    <h2 class="desctit" id="descTit"></h2>
+    <div class="desctesto" id="descTesto"></div>
+    <textarea class="desccampo" id="descCampo" rows="10" placeholder="Come si fa, a cosa stare attento"></textarea>
+    <div class="chiusura-btn">
+      <button type="button" class="btn" id="descChiudi">Chiudi</button>
+      <button type="button" class="btn btn-ok" id="descOk">Conferma</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- L'editor della routine giornaliera: a tutto schermo, come la descrizione
+     di un esercizio. Lo riempie routine-editor.js, che sta in un file suo.
+     Senza quel file il bottone resta nascosto e questa finestra non si apre. -->
+<dialog class="descbox" id="routineEd" tabindex="-1" aria-labelledby="rtTit">
+  <div class="descbox-in">
+    <h2 class="desctit" id="rtTit">Routine del giorno</h2>
+    <div class="rtscroll">
+      <div class="chips rtgiorni" id="rtGiorni"></div>
+      <input class="campo rtdata" id="rtData" type="date" aria-label="Data" hidden>
+      <p class="nota" id="rtNota"></p>
+      <div id="rtLista"></div>
+      <details class="rtlogbox">
+        <summary class="rtsez">Cambi fatti</summary>
+        <div id="rtLog"></div>
+      </details>
+    </div>
+    <div class="chiusura-btn">
+      <button type="button" class="btn btn-del" id="rtTutto">Rimetti com'era</button>
+      <button type="button" class="btn btn-ok" id="rtChiudi">Chiudi</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- L'editor dei clienti e delle mie attivita': a tutto schermo, come quello
+     della routine. Lo riempie clienti-editor.js; senza quel file il bottone
+     resta nascosto. -->
+<dialog class="descbox" id="clientiEd" tabindex="-1" aria-labelledby="clTit">
+  <div class="descbox-in">
+    <h2 class="desctit" id="clTit">Clients / My Companies</h2>
+    <div class="rtscroll">
+      <p class="nota">Nome e sigla. Se ne elimini uno, le sue task restano senza cliente.</p>
+      <div id="clLista"></div>
+    </div>
+    <div class="chiusura-btn">
+      <button type="button" class="btn btn-ok" id="clChiudi">Chiudi</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Il foglio dei tre puntini: sul telefono sale dal basso, sul PC sta al centro. -->
+<dialog class="chiusura tendmenu" id="tendMenu" tabindex="-1" aria-labelledby="tendTit">
+  <div class="tendtesta">
+    <h2 class="chiusura-tit" id="tendTit"></h2>
+    <button type="button" class="chiudi" id="tendChiudi" aria-label="Chiudi">×</button>
+  </div>
+  <ul class="tendlist" id="tendList"></ul>
+</dialog>
+
+<!-- la forma del piano dei workout: in comune con l'app nella tendina -->
+<script src="persona.js"></script>
+<script src="workout/dati.js"></script>
+<script src="altezza.js"></script>
+<script src="app.js"></script>
+<!-- l'editor della routine: dopo app.js, perche' si appoggia a quello -->
+<script src="routine-editor.js"></script>
+<script src="clienti-editor.js"></script>
+<script src="giornata-routine.js"></script>
+<script src="giornata.js"></script>
+<script src="comune.js"></script>
+<script src="carica.js"></script>
+<script src="collega.js"></script>
+<script src="voce.js"></script>
+<script src="mio.js"></script>
+</body>
+</html>

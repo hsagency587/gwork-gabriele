@@ -1,0 +1,3529 @@
+'use strict';
+/* G Work: la giornata a checklist, il campo unico, storico, storie, settimana e widget.
+   Gira dopo app.js e ne sostituisce i pezzi della giornata. Qui le frasi si capiscono a regole fisse:
+   nell'app vera, con la chiave, le capisce un modello di Anthropic (voce.js). */
+
+/* ---------------------------------------------------------------- memoria --- */
+const PVK = window.PROVA ? 'prova-pv' : 'gwgab-pv-v1', BOZZAK = window.PROVA ? 'prova-bozza' : 'gwgab-bozza-v1';
+function normaPV(p) {
+  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom']) p[k] = p[k] || {};
+  for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
+  p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
+  /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
+     `giovedi` le date in cui vale. La prima e' stata il giovedi' con Wing Chun, senza terza sessione */
+  if (!p.ver) {
+    p.ver = {};
+    if (!p.mod.vera && p.gioWC.some(x => x.tid === 's3')) { p.gioWC = p.gioWC.filter(x => x.tid !== 's3'); for (const x of p.gioWC) if (x.tid === 's2') x.a = 1050; }
+  }
+  for (const x of p.gioWC) if (!Number.isInteger(x.day)) x.day = 4;
+  return p;
+}
+let PV = normaPV(readStore(PVK));
+window.altezzaSchede = () => (Number.isFinite(PV.mod.alt) ? Math.max(0, Math.min(100, PV.mod.alt)) : 50);      /* «Altezza schede»: ognuno ha la sua, sta coi suoi dati */
+const salvaPV = () => { writeStore(PVK, PV); prCache = {}; };
+/* quello che scrivo a mano in un campo che si salva da solo resta, anche se poi annullo una cosa fatta prima di scriverlo */
+let manoN = 0; const mano = new Map();
+const foto = () => JSON.stringify({ t: tstore, c: checks, p: PV, a: archivio, m: mancate, h: chiaroOra() ? 'light' : 'dark', n: manoN });
+const salvaArch = () => { writeStore(ARCHIVIO_KEY, archivio); writeStore(MANCATE_KEY, mancate); };
+/* tornando indietro, quello che so del file online resta quello di adesso: se le task non sono piu' quelle gia' mandate, si rimandano */
+function statoDa(f) {
+  const v = JSON.parse(f), ora = tstore; repVisti.clear();
+  tstore = v.t; checks = v.c; PV = v.p; archivio = v.a; mancate = v.m; for (const x of mano.values()) if (x.n > (v.n || 0)) x.fai(); applicaClienti(tstore.clienti);
+  tstore.sha = ora.sha; tstore.known = ora.known; tstore.dirty = !!ora.dirty || !sameDati(ora, tstore); prCache = {}; settimanaCambiata(); caricaEventi();
+  if (v.h && (v.h === 'light') !== chiaroOra()) FAI.tema(v.h === 'light');
+}
+/* le task cambiate vanno online, non solo su questo apparecchio: si confronta con l'ultima copia salvata qui */
+const salvaT = () => (tstore.dirty || !sameDati(readStore(TASKS_KEY), tstore) ? touch() : saveLocal());
+function rimetti(f) { statoDa(f); paintMod(); salvaT(); salvaArch(); writeStore(CHECKS_KEY, checks); salvaPV(); tutto(); wkRicarica(); }
+function annullabile(t, f) { mostraUndo(t, () => rimetti(f)); $('undo').querySelector('.undob').textContent = 'Annulla'; }
+/* mentre si trascina una riga non si ridisegna: si aspetta che finisca */
+let tirando = false, rimandato = false;
+function tutto() {
+  if (tirando || (document.activeElement && document.activeElement.closest('.chv'))) { rimandato = true; return; }
+  render(); paintDrawer(); if ($('wdrawer').classList.contains('open')) paintW(); if (pagina) { if (scrivo()) { fermo = true; allinea(); } else { fermo = false; PAGINE[pagina.n](pagina.a); } } if (stb) disSotto();
+}
+/* mentre scrivo in un campo che si salva da solo la pagina non si ridisegna sotto le mani: lo fa appena ne esco, e mai fra
+   quando premo un tasto e quando lo lascio. Se intanto quel testo e' cambiato da un'altra parte, il campo si aggiorna */
+let fermo = false, giu = false;
+const scrivo = () => !!(document.activeElement && document.activeElement.closest('[data-scrive]'));
+function allinea() {
+  for (const x of document.querySelectorAll('[data-scrive]')) {
+    const v = x.leggi(); if ((x.value.trim() ? x.value : '') === v) continue;
+    const a = x.selectionStart, z = x === document.activeElement; x.value = v; if (z) x.setSelectionRange(Math.min(a, v.length), Math.min(a, v.length));
+  }
+}
+function riprendi() { if (fermo && !giu && !scrivo()) { fermo = false; tutto(); } }
+for (const [e, v] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) window.addEventListener(e, () => { if (v) giu = true; else setTimeout(() => { giu = false; riprendi(); }); }, true);
+document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('[data-scrive]')) setTimeout(riprendi); });
+/* un campo che si salva a ogni lettera, com'e' scritto. `chi` e' il suo nome: serve ad Annulla per non cancellarlo */
+function campoLibero(cls, lab, segna, chi, leggi, metti) {
+  const x = el('textarea', cls); x.rows = 1; x.dataset.scrive = chi; x.placeholder = segna; x.setAttribute('aria-label', lab); x.value = leggi(); x.leggi = leggi;
+  x.addEventListener('input', () => { const v = x.value.trim() ? x.value : ''; metti(v); mano.set(chi, { n: ++manoN, fai: () => metti(v) }); salvaPV(); });
+  return x;
+}
+/* i miei pareri: `pareri` per giorno, `pareriS` per settimana (sul suo lunedi'). Vuoto = non c'e' */
+const mettiPar = (g, k, t) => { if (t.trim()) PV[g][k] = t; else delete PV[g][k]; };
+const campoPar = (cls, lab, segna, g, k) => campoLibero(cls, lab, segna, g + k, () => PV[g][k] || '', v => mettiPar(g, k, v));
+const suPC = matchMedia('(min-width:1000px)');   /* sul PC: giornata a sinistra, pannello accanto */
+const oggiK = () => dayKey(today());
+const kPiu = (k, n) => dayKey(shift(new Date(k + 'T00:00:00'), n));
+/* le task si mettono fino a due settimane avanti: quanto dura il programma di un cliente (canSchedule, in ritocchi.py) */
+const AVANTI = 14, giorniAv = () => Array.from({ length: AVANTI + 1 }, (_, n) => kPiu(oggiK(), n));
+const fG = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+const fGc = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+const lungo = k => fG.format(new Date(k + 'T00:00:00'));
+const IC = {
+  su: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  og: '<path d="M4 11l8-7 8 7v8.5a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19.5z"/>', ck: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.5 2.5 4.7-5.2"/>',
+  ro: '<path d="M17 3l3.5 3.5L17 10M20 6.5H8A4 4 0 0 0 4 10.5V12M7 21l-3.5-3.5L7 14M4 17.5h12a4 4 0 0 0 4-4V12"/>', gi: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+  se: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9.3 10v10M14.7 10v10M8 3v4M16 3v4"/>', do: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M9 15h6M12.5 12.5L15 15l-2.5 2.5"/>',
+  rv: '<path d="M5 20V11M12 20V4M19 20v-6"/>', cl: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+  im: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2L18 18M18 6l-1.8 1.8M7.8 16.2L6 18"/>',
+  sx: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', dx: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>', al: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01"/>',
+  wo: '<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>', st: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  gr: '<path d="M3.5 19.5v-4.6h5.7v-4.7h5.6V5.5h5.7v14z"/>',
+  li: '<path d="M5 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM19 4h-4a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h4z"/>',
+  pe: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', re: '<path d="M6 3.5h8.5L19 8v12.5H6zM9 10h5M9 13.5h7M9 17h7"/>', pi: '<path d="M12 5v14M5 12h14"/>',
+  me: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12h7"/>', ce: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5M13.5 11v5"/>',
+  lu: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>', pa: '<path d="M8 5v14M16 5v14"/>',
+  ta: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'
+};
+const ico = n => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>';
+function bt(cls, txt, fn, ic, lab) {
+  const b = el('button', cls); b.type = 'button';
+  if (ic) b.innerHTML = ico(ic);
+  if (txt) b.appendChild(document.createTextNode(txt));
+  if (lab) b.setAttribute('aria-label', lab);
+  if (fn) b.addEventListener('click', e => { e.stopPropagation(); fn(e); });
+  return b;
+}
+
+/* ------------------------------------------------- la routine di una data --- */
+let prCache = {};
+const haWC = k => !!PV.ver[new Date(k + 'T00:00:00').getDay()] && !!PV.giovedi[k], seconda = wd => PV.gioWC.filter(x => x.day === wd);
+function reportClienti(k) {
+  const n = Math.round((new Date(k + 'T12:00:00') - new Date('2026-12-25T12:00:00')) / 86400000);
+  return n >= 0 && n % 14 === 0;
+}
+/* Il report ai clienti e' una task come le altre: nasce nella Golden Hour di quel venerdi' e il momento glielo da' lui (l’autore,
+   25 dicembre 2026: niente avviso in alto). Il nome fisso `report-<giorno>` la fa uguale su telefono e PC; si crea in memoria e
+   parte col primo salvataggio, senza accenderne uno. PV.rep ricorda quelle tolte, che non devono tornare. Sparita perche' sono
+   arrivati i dati di un altro apparecchio (tstore.sha cambia) non vuol dire tolta: rinasce. In r125 contava come tolta. */
+const REPORT = 'Report per i clienti', idRep = k => 'report-' + k, repVisti = new Set(), repNati = new Set(); let repSha;
+function guardaReport() { const s = tstore.sha || ''; if (s !== repSha) { repVisti.clear(); repSha = s; } for (const x of tstore.tasks) if (/^report-\d{4}/.test(x.id)) repVisti.add(x.id); }
+function mettiReport() {
+  if (PV.rep && !PV.rep.v) { for (const k in PV.rep) if (k >= oggiK()) delete PV.rep[k]; PV.rep.v = 1; salvaPV(); }   /* una volta sola: i segni sbagliati di r125 */
+  for (const k of giorniAv()) {
+    const id = idRep(k); if (!reportClienti(k)) continue;
+    if ((PV.rep || {})[k]) { if (repNati.has(id) && findTask(id)) { tstore.tasks = tstore.tasks.filter(x => x.id !== id); repVisti.delete(id); } continue; }   /* tolta sull'altro apparecchio */
+    if (findTask(id)) continue;
+    if (repVisti.has(id)) { (PV.rep = PV.rep || { v: 1 })[k] = 1; salvaPV(); continue; }
+    const l = routineFor(k), t = l.find(x => x.id === 'golden' && lavoro(x)) || l.find(lavoro); if (!t) continue;
+    tstore.tasks.unshift({ id: id, nome: REPORT, desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: k + 'T00:00:00.000Z' }); repVisti.add(id); repNati.add(id);
+    const v = chiaveNota('golden', REPORT); if (dayChecks(k)[v]) { setCheck(k, id + '@' + t.gws, true); setCheck(k, v, false); }   /* la riga di prima, se era gia' spuntata */
+  }
+}
+/* il primo report era una riga della Golden Hour: nello storico di quel giorno resta cosi' */
+const repRiga = k => k === '2026-12-25' && k < oggiK() && !(PV.rep || {})[k] && !findTask(idRep(k)) && ![].concat(archivio[k] || [], mancate[k] || []).some(x => x.nome === REPORT);
+/* «report ai clienti nella sessione 2», «sposta il report alle 15»: si sposta quello che c'e', non ne nasce un altro */
+const REPDI = /^(?:(?:aggiungi|inserisci|metti|segna|programma|sposta|anticipa|posticipa|rimanda|devo|voglio|fare|faccio|fai|preparo|preparare|mando|mandare|invio|inviare|scrivo|scrivere)\s+)*(?:(?:il|i|un)\s+)?report\s*(?:mensil[ei]\s+)?(?:(?:per\s+i|per|ai|a|dei|di)\s+(?:miei\s+|nostri\s+)?clienti)?$/i;
+const eReport = n => REPDI.test(n.trim()) && (/clienti$/i.test(n.trim()) || /^(?:programma|sposta|anticipa|posticipa|rimanda)\s/i.test(n.trim()));
+const reportDa = k => { const c = tstore.tasks.filter(x => /^report-\d{4}/.test(x.id) && !x.fatta && !(x.giorno && taskFatta(x, dayChecks(x.giorno)))); return c.find(x => k && x.giorno === k) || c.find(x => !x.giorno) || c.sort((a, b) => (a.giorno < b.giorno ? -1 : 1))[0] || null; };
+function azReport(k, pid, ore) {
+  const t = reportDa(k); if (!t) return null; const kk = k || t.giorno || oggiK(); if (!canSchedule(kk)) return fuori(t.nome, kk);
+  const l = routineFor(kk), dentro = y => lavoro(y) && y.da <= ore.da && ore.da < fineTappa(l, l.indexOf(y)), p = pid ? l.find(y => y.id === pid) : ore ? l.find(dentro) : null, o = ore && (ore.a > ore.da ? { da: ore.da, a: ore.a } : { da: ore.da });
+  if (p && lavoro(p) && ore && !dentro(p)) return ko('«' + t.nome + '»: ' + oraT(o) + ' è fuori da ' + nomeTappa(p) + ' (' + orario(l, l.indexOf(p)) + ')');
+  const a = { txt: 'Sposto «' + t.nome + '» → ' + (p && lavoro(p) ? nomeTappa(p) + ', ' : '') + quandoP(kk) + (o && p ? ' · ' + oraT(o) : '') };
+  if (!p || !lavoro(p)) { a.sel = null; a.kk = k; a.txt += (o && !pid ? ': alle ' + oraDa(o.da) + ' non c\'è una sessione' : '') + ', in quale punto?'; a.scelte = l.filter(lavoro).map(x => [nomeTappa(x), x.id]); }
+  a.fai = () => { const x = findTask(t.id), q = puntoDi(kk, a.scelte ? a.sel : p.id); if (!x || !q) return; togliSpunte(x); x.giorno = kk; x.gws = [q.gws]; delete x.fatta; delete PV.ordine[x.id]; if (o && p) PV.orari[x.id] = o; else delete PV.orari[x.id]; };
+  return a;
+}
+routineFor = function (k) {
+  const w = settimana();
+  if (prCache.w !== w) prCache = { w: w, g: {} };
+  if (prCache.g[k]) return prCache.g[k];
+  const wd = new Date(k + 'T00:00:00').getDay(), d = PV.date[k] || {};
+  let l = (haWC(k) ? seconda(wd) : w.sess.filter(x => x.day === wd)).filter(x => (d.via || []).indexOf(x.tid || x.id) < 0 && !(k < PV.dal[x.tid || x.id]))   /* PV.dal: un punto nuovo non tocca i giorni prima */
+    .map(x => Object.assign({}, x, (d.cam || {})[x.tid || x.id]));
+  l = l.concat((d.agg || []).map(x => Object.assign({ day: wd, cat: '', nota: '' }, x, { day: wd })));
+  if (repRiga(k)) for (const x of l) if (x.tid === 'golden') x.nota = ['Report per i clienti', x.nota].filter(Boolean).join('\n');
+  return (prCache.g[k] = tappeDaSettimana({ cats: w.cats, sess: l, settings: w.settings }, wd));
+};
+const puntoDi = (k, id) => routineFor(k).find(t => t.id === id);
+const lavoro = t => t.gws != null;
+const allena = t => t.slot != null || t.id === 'wc';
+/* dove si puo' fare il resoconto: sessioni, workout e i punti con le loro righe (le routine) */
+const conRap = t => lavoro(t) || allena(t) || !!t.nota;
+/* MED (Minimum Effective Dose): quando manca il tempo o si e' stanchi prende il posto del workout, solo per quel giorno.
+   PV.med[giorno][0] il primo workout, [1] il secondo. Sono solo nomi: non hanno esercizi loro. */
+const MED = GW_IO.med;
+const medDi = (k, slot) => (slot != null && ((PV.med || {})[k] || {})[slot ? 1 : 0]) || '';
+/* Il workout di quel punto. Senza Wing Chun, il giovedi' non prende il nome «Wing chun» dal piano. */
+function workoutQui(k, t) {
+  const med = medDi(k, t.slot); if (med) return med;
+  const w0 = PV.mod.wkPrima, n = t.slot != null ? (w0 && k < w0.al ? WK.workoutDi(w0, k, t.slot) : workoutDi(k, t.slot)) || '' : '';   /* i giorni prima della settimana nuova tengono i nomi di allora */
+  /* un nome scritto da lui nell'editor vale piu' di quello del piano */
+  return (/wing\s*chun/i.test(n) && t.id !== 'wc') || !/^((primo|secondo|terzo|first|second)\s+)?(workout|allenamento)( \d)?$/i.test(nomeTappa(t).trim()) ? '' : n;
+}
+/* Con la spunta accesa («Nome del workout nella giornata») il punto si chiama come il workout. */
+/* Lo stesso con la dieta («Mostra nella giornata»): al posto di «Pranzo» si legge cosa si mangia. */
+/* La dieta puo' avere un giorno diverso (il martedi'): PV.dietaG[giorno della settimana][pasto]. Quello che li' non c'e' vale
+   come gli altri giorni; vuoto = quel giorno quel pasto non c'e'. */
+const dietaG = wd => (PV.dietaG && PV.dietaG[wd]) || null;
+const cibo = (id, wd) => { const v = dietaG(wd); return v && id in v ? v[id] : tstore.dieta[id] || ''; };
+const mettiCibo = (id, v, wd) => { const d = dietaG(wd); if (d && id in d) d[id] = v; else tstore.dieta[id] = v; };
+infoDi = function (t, k) { const p = t.pasto && mostra.d && tuttiPasti().find(v => v.pasto === t.pasto); return p ? cibo(p.id, wdDi(k || viewKey)) : ''; };
+Object.assign(PASTI[0], { nome: 'Snack', t: '11:15 | Morning snack' }); Object.assign(PASTI[2], { nome: 'Snack 2', t: '17:15 | Afternoon snack' });
+const visto = (k, t) => medDi(k, t.slot) || (mostra.w && t.id !== 'wc' && workoutQui(k, t)) || infoDi(t, k).replace(/\s*\n\s*/g, ', ').trim() || nomeTappa(t);
+schedaDi = (t, k) => medDi(k || viewKey, t.slot) || (t.slot != null && mostra.w && t.id !== 'wc' ? workoutQui(k || viewKey, t) : '');
+/* quale versione vale quel giorno. Se manca una sessione, le sue task passano a quella prima */
+function giovediWC(k, si) {
+  PV.giovedi[k] = si; prCache = {};
+  const c = routineFor(k).map(t => t.gws).filter(g => g != null).sort((a, b) => a - b);
+  if (si && c.length) for (const x of tstore.tasks) if (x.giorno === k && !x.evento && gwsDi(x.gws).some(g => c.indexOf(g) < 0)) x.gws = [...new Set(gwsDi(x.gws).map(g => c.indexOf(g) >= 0 ? g : c.filter(y => y < g).pop() ?? c[0]))];
+}
+tappaState = (t, c) => ({ total: 1, done: c[t.id] ? 1 : 0 });
+/* Ora i giorni passati si leggono dalle spunte; un evento sta solo sotto il punto in cui comincia. */
+const _gruppi = groupEvents;
+groupEvents = k => _gruppi(k).map((l, i) => l.filter(e => e.fascia === i).map(e => Object.assign({}, e, { id: e.evId })));
+
+/* il punto di adesso: quello in corso, o il prossimo se si e' in un'ora libera */
+function adesso() {
+  const k = oggiK(), l = routineFor(k), d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  let i = l.findIndex((t, j) => !t.linea && m >= t.da && m < fineTappa(l, j));
+  if (i < 0) i = l.findIndex(t => !t.linea && t.da > m);
+  return i < 0 ? null : l[i].id;
+}
+
+/* ------------------------------------------------------------ la checklist --- */
+let aperti = {}, stb = null;
+const eAperto = (k, id) => (k + id in aperti ? aperti[k + id] : k === oggiK() && id === adesso());
+/* spuntare a mano una sessione o una routine vuol dire «ho fatto tutto»: si barra tutto quello che ha dentro, senza resoconto.
+   Togliendo la spunta torna com'era prima. Un appuntamento segnato saltato resta saltato */
+function spuntaPunto(k, t, on) {
+  const l = routineFor(k), i = l.findIndex(x => x.id === t.id); setCheck(k, t.id, on); if (i < 0 || allena(t) || !isEditable(k)) return;
+  const d = PV.auto[k] = PV.auto[k] || {};
+  if (on) {
+    const c = dayChecks(k), ch = childrenOf(k)[i], v = inVista(k, t).map(r => chiaveNota(t.id, r)).concat(ch.filter(e => e.task).map(e => e.id)).filter(q => !c[q]), ev = ch.filter(e => !e.task && !e.mancata && !statoEv(e.evId));
+    for (const q of v) setCheck(k, q, true); for (const e of ev) PV.evst[e.evId] = { s: 'ok', min: durataEv(e) || 60 };
+    const era = d[t.id] || { c: [], e: [] }; d[t.id] = { c: [...new Set(era.c.concat(v))], e: [...new Set(era.e.concat(ev.map(e => e.evId)))] };
+  } else if (d[t.id]) { for (const q of d[t.id].c) setCheck(k, q, false); for (const e of d[t.id].e) if ((PV.evst[e] || {}).s === 'ok' && !PV.esiti[e]) delete PV.evst[e]; delete d[t.id]; }
+  salvaPV();
+}
+/* la stessa regola per la spunta dentro «Routine fissa» */
+$('sesFatto').addEventListener('click', e => { const t = sesId && puntoDi(viewKey, sesId); if (!t || !isEditable(viewKey)) return; e.stopImmediatePropagation(); spuntaPunto(viewKey, t, !dayChecks(viewKey)[t.id]); tutto(); }, true);
+function casella(k, t, ro) {
+  const on = !!dayChecks(k)[t.id];
+  const b = el('button', 'cas'); b.type = 'button';
+  b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on); b.setAttribute('aria-label', visto(k, t));
+  b.appendChild(el('i', null, '✓')); b.disabled = !!ro;
+  b.addEventListener('click', e => { e.stopPropagation(); spuntaPunto(k, t, !on); tutto(); });
+  return b;
+}
+/* gli orari corti: «17», e i minuti solo se ci sono, «17:30» */
+const oraB = m => (m % 60 ? oraDa(m) : String(m / 60)), txtB = s => s.replace(/\b0?(\d{1,2}):(\d\d)\b/g, (x, h, m) => (m === '00' ? h : h + ':' + m));
+function orario(l, i) { const t = l[i]; return t.linea ? oraB(t.da) : oraB(t.da) + '–' + oraB(fineTappa(l, i)); }
+/* l'orario di una sotto-task: vale solo se cade dentro la sua sessione. In PV.orari, per id della task */
+function oraDi(x, l, i) { const o = PV.orari[x.id]; return o && o.da < fineTappa(l, i) && (o.a || o.da + 1) > l[i].da ? o : null; }
+const oraT = o => oraB(o.da) + (o.a ? '–' + oraB(o.a) : '');
+/* prima quello che ha un'ora, in ordine; poi il resto come stava */
+function inOrdine(ch, l, i) {
+  const q = e => e.task ? (oraDi(e.task, l, i) || {}).da : e.mancata ? undefined : minutesOf(e.txt.split('–')[0]);
+  const po = e => e.task && PV.ordine[e.task.id] != null ? PV.ordine[e.task.id] : 999;   /* l'ordine messo a mano */
+  return ch.some(e => e.task && (oraDi(e.task, l, i) || po(e) < 999)) ? ch.map((e, n) => [q(e), n, e]).sort((a, b) => (a[0] == null ? 9999 : a[0]) - (b[0] == null ? 9999 : b[0]) || po(a[2]) - po(b[2]) || a[1] - b[1]).map(x => x[2]) : ch;
+}
+/* la striscia: la sessione da capo a fondo, coi pezzi che hanno un orario */
+function striscia(k, l, i, ch) {
+  const v = ch.filter(e => e.task && oraDi(e.task, l, i)); if (!v.length) return null;
+  const da = l[i].da, a = fineTappa(l, i), li = el('li', 'str'), z = el('span'), d = new Date(), m = d.getHours() * 60 + d.getMinutes(), pos = x => Math.max(0, Math.min(100, (x - da) / (a - da) * 100));
+  li.setAttribute('aria-hidden', 'true');
+  v.forEach(e => { const o = oraDi(e.task, l, i), p = el('i'); p.style.left = pos(o.da) + '%'; p.style.width = 'calc(' + (pos(o.a || Math.min(a, o.da + 15)) - pos(o.da)) + '% - 2px)'; z.appendChild(p); });
+  if (k === oggiK() && m >= da && m < a) { const u = el('u'); u.style.left = pos(m) + '%'; z.appendChild(u); }
+  li.appendChild(z); return li;
+}
+/* com'e' andato un appuntamento: { s: 'ok' | 'no', min }. Un esito scritto senza altro vuol dire fatto */
+const statoEv = id => PV.evst[id] || (PV.esiti[id] ? { s: 'ok' } : null);
+const durataEv = e => { const [a, b] = e.txt.split('–'); return b ? minutesOf(b) - minutesOf(a) : 0; };
+const chiaveNota = (id, r) => 'nota:' + id + ':' + norma(r);
+/* la descrizione di una sessione di lavoro (Golden Hour, G-Work Session) si legge solo nella sua finestra; nelle routine le righe sono
+   le sotto-task e si vedono. Resta in vista solo il primo report ai clienti, che era una riga */
+const righeN = t => (t.nota || '').split('\n').filter(Boolean);
+const inVista = (k, t) => (lavoro(t) ? righeN(t).filter(r => r === REPORT && repRiga(k)) : righeN(t)), descr = (k, t) => lavoro(t) && righeN(t).length > inVista(k, t).length;
+/* il punto di adesso e' sempre aperto, anche se la sessione era stata chiusa un altro giorno: lo chiude «Chiudi tutto» (o un
+   tocco, fino al punto dopo) */
+const diAdesso = (k, id) => k === oggiK() && id === adesso(), chiusaS = (k, t) => (diAdesso(k, t.id) ? !eAperto(k, t.id) : !!PV.chiusi[t.id]);
+/* nella checklist la descrizione non si vede mai, nemmeno a sessione aperta: si legge nella finestra della sessione */
+const apertaS = (k, t) => !chiusaS(k, t);
+let tuttoChiuso = false, apertoAdesso = null;
+/* le sotto-task: quelle fisse del punto, gli eventi e le task. Mai una casella. */
+const lette = new Set();      /* le task aperte da leggere nella checklist */
+function sotto(k, i, tutte, azioni, leggi) {
+  const l = routineFor(k), t = l[i], c = dayChecks(k), ul = el('ul', 'bul' + (c[t.id] ? ' spenta' : ''));
+  const riga = (cls, txt, cosa) => { const li = el('li', cls); li.dataset.cosa = cosa || txt; li.appendChild(el('span', 'x', txt)); ul.appendChild(li); return li; };
+  if (tutte || lavoro(t)) for (const r of tutte ? righeN(t) : inVista(k, t)) {
+    const li = riga(c[chiaveNota(t.id, r)] ? 'barrata' : '', r);
+    if (azioni && /weekly review/i.test(r)) li.appendChild(bt('apri', 'Apri ›', () => { revPasso = 0; vai('review'); }));
+  }
+  /* nelle sessioni di lavoro un tocco su una task ne mostra la descrizione, da leggere: per cambiarla c'e' la matita della sessione. Dalla checklist il tocco non apre mai l'editor: per cambiare c'e' la matita in fondo */
+  if (leggi) { ul.classList.add('ferma'); ul.addEventListener('click', ev => ev.stopPropagation()); }      /* il tocco non arriva alla sessione, che si chiuderebbe */
+  const figli = inOrdine(childrenOf(k)[i], l, i), st = striscia(k, l, i, figli);
+  if (st) ul.appendChild(st);
+  for (const e of figli) {
+    if (e.task) {
+      const li = riga(c[e.id] ? 'barrata' : '', (clienteCorto(e.task.cliente) ? clienteCorto(e.task.cliente) + ' | ' : '') + e.task.nome, e.task.id);
+      const o = oraDi(e.task, l, i);
+      if (o) { li.classList.add('co'); li.appendChild(el('b', 'ptime', oraT(o))); }
+      const ds = (e.task.desc || '').trim();
+      if (leggi && lavoro(t) && ds) {      /* senza descrizione il tocco non apre niente */
+        const q = k + e.task.id, ap = lette.has(q); li.classList.add('legge'); li.setAttribute('role', 'button'); li.setAttribute('aria-expanded', ap);
+        if (ap) li.appendChild(el('p', 'tdesc', ds));
+        li.addEventListener('click', ev => { ev.stopPropagation(); if (ap) lette.delete(q); else lette.add(q); render(); });
+      }
+    } else if (e.mancata) riga('', e.mancata.nome + ' (non fatta)');
+    else {
+      const se = statoEv(e.evId), li = el('li', 'ev' + (e.alarm ? ' alarm' : '') + (!se ? '' : se.s === 'no' ? ' saltato' : ' evfatto')), x = el('span', 'x'); li.dataset.cosa = e.evId; x.appendChild(el('span', 'evn', e.title)); li.appendChild(x);
+      if (azioni && k <= oggiK()) x.addEventListener('click', ev => { ev.stopPropagation(); foglioEsito({ ev: e.evId, nome: e.title, k: k }); });
+      if (PV.esiti[e.evId]) x.appendChild(el('span', 'esito', PV.esiti[e.evId]));
+      li.appendChild(el('b', 'ptime', se && se.s === 'no' ? 'saltato' : txtB(e.txt.split('–')[0]) + (se && se.min ? ' · ' + durataP(se.min) : '')));
+      ul.appendChild(li);
+    }
+  }
+  return ul;
+}
+/* la domenica, nella sessione 2, si apre la Weekly Review. E' un collegamento: non si spunta e non si conta */
+const conReview = (k, t) => t.id === 's2' && wdDi(k) === 0;
+function rigaReview() {
+  const u = el('ul', 'bul ferma'), li = el('li', 'revi'), b = bt('x', 'Weekly Review ›', () => { revPasso = 0; vai('review'); }); li.appendChild(b); u.appendChild(li); u.addEventListener('click', e => e.stopPropagation()); return u;
+}
+/* i tastini di un punto: si vedono sempre, senza aprirlo */
+function tastini(k, t) {
+  const z = el('span', 'tks'), wn = workoutQui(k, t), n = nomeTappa(t);
+  if (lavoro(t)) {      /* solo Golden Hour e G-Work Session: la matita apre la finestra con le task, il foglio il resoconto */
+    z.appendChild(bt('tk', '', () => apriSotto(k, t.id), 'pe', 'Modifica le task di ' + n));
+    if (k <= oggiK() && isEditable(k)) z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'rapporto', k: k, id: t.id }), 're', 'Scrivi il resoconto di ' + n));
+    if (canSchedule(k)) z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'programma', k: k, id: t.id }), 'pi', 'Aggiungi una task a ' + n));
+  } else if (wn) z.appendChild(bt('tk', '', () => apriWorkout(wn), 'wo', 'Apri il workout ' + wn));
+  return z;
+}
+/* l'orario nella finestra della task: due caselle, solo se la task sta in una sessione */
+{
+  const z = el('div', 'orari'); z.id = 'tOrari'; z.appendChild(el('p', 'commento-lab', 'Orario'));
+  const r = el('div', 'oraz'), mk = (id, lab) => { const i = el('input', 'campo'); i.type = 'time'; i.id = id; i.step = 300; i.setAttribute('aria-label', lab); r.appendChild(i); return i; };
+  const da = mk('tDa', 'Dalle'); r.appendChild(el('span', null, '–')); const a = mk('tA', 'Alle'); r.appendChild(bt('tk', '×', () => { da.value = a.value = ''; }, null, 'Togli l\'orario')); z.appendChild(r); $('tCampiGiorno').appendChild(z);
+  const h = m => m == null ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'), min = v => { const m = /^(\d+):(\d+)/.exec(v); return m ? +m[1] * 60 + +m[2] : null; };
+  const _open = openEditor, _paint = paintEditor, F = $('editorForm'); let chi = null;
+  openEditor = (id, p) => { const o = id && PV.orari[id] || {}; da.value = h(o.da); a.value = h(o.a); _open(id, p); };
+  paintEditor = () => { _paint(); z.hidden = !ed || !!ed.evento || !ed.giorno; };
+  F.addEventListener('submit', e => {      /* una task nuova uguale a una che c'e' gia' in quella sessione */
+    doppie = []; const n = $('tNome').value.trim(); if (!n || !ed || ed.evento || ed.id || !ed.giorno || !ed.gws.some(q => giaC(n, ed.giorno, routineFor(ed.giorno).find(t => t.gws === q), ed.cliente))) return; e.preventDefault(); e.stopImmediatePropagation(); avvisa(doppie[0]);
+  }, true);
+  F.addEventListener('submit', () => { chi = ed && !ed.evento ? { id: ed.id, prima: tstore.tasks.length } : null; }, true);
+  F.addEventListener('submit', () => {
+    if (!chi || ed) return; const x = chi.id ? findTask(chi.id) : tstore.tasks.length > chi.prima ? tstore.tasks[tstore.tasks.length - 1] : null; if (!x) return;
+    const d = min(da.value), f = min(a.value); if (x.giorno && d != null) PV.orari[x.id] = f != null && f > d ? { da: d, a: f } : { da: d }; else delete PV.orari[x.id];
+    salvaPV(); tutto(); if (!chi.id) rigaCreata(x);
+  });
+}
+/* i giorni con due versioni: un tasto solo, acceso o spento */
+function tastoWC(k) {
+  const si = haWC(k), b = bt('vgb' + (si ? ' on' : ''), PV.ver[wdDi(k)].nome, () => { giovediWC(k, !si); saveLocal(); salvaPV(); tutto(); }); b.setAttribute('aria-pressed', si); return b;
+}
+/* due modi di vedere la giornata: la checklist, e il calendario di prima («Routine fissa») */
+const _render = render, _apri = openSessione, _adesso = paintAdesso, _vai = vaiAdesso;
+let fissa = false;
+function modoFissa(on, v) {
+  fissa = on; vista = on && v === 'week' ? 'week' : 'day'; document.body.classList.toggle('fissa', on); chiudiTutto();
+  $('list').style.height = ''; render(); paintVista(); window.scrollTo(0, 0); if (vista === 'day') vaiAdesso();
+}
+misuraSett = () => { const f = $('settFrame'); if (f) f.style.height = Math.max(240, innerHeight - $('top').offsetHeight - (parseFloat(getComputedStyle(document.body).getPropertyValue('--tab')) || 0) - ($('cmp') ? $('cmp').offsetHeight : 0)) + 'px'; };
+/* dalla vista fissa si apre l'editor su quel blocco, nella versione di quel giorno */
+let vedeDopo = null;
+function modificaFisso(k, sid) {
+  const wd = wdDi(k), due = haWC(k), x = (due ? seconda(wd) : settimana().sess).find(v => v.id === sid);
+  if (!x) { modoFissa(false); view = new Date(k + 'T00:00:00'); viewKey = k; render(); return apriGiorni(k, (routineFor(k).find(y => y.sid === sid) || {}).id); }
+  vedeDopo = due ? { [wd]: true } : null; apriRoutine({ day: x.day, sid: sid });
+}
+/* in «Settimana» il tocco non porta piu' nell'editor: Golden Hour e G Work aprono la finestra di quel giorno con
+   le task, gli altri blocchi niente. La Routine fissa si cambia solo dal tasto «Editor» */
+window.RoutineWeek.modifica = (k, sid) => { const t = routineFor(k).find(y => y.sid === sid); if (t && lavoro(t)) apriSotto(k, t.id); };
+/* una scritta breve in basso, senza bottoni */
+function avvisa(t) { let a = $('avvisa'); if (a) a.remove(); a = el('div', 'avvisa', t); a.id = 'avvisa'; a.setAttribute('role', 'status'); ([...document.querySelectorAll('dialog[open]')].pop() || document.body).appendChild(a); setTimeout(() => a.remove(), 2600); }
+/* i cambi fatti a mano nella checklist per quel giorno coprono la base: si dice, e con un tocco si torna alla base */
+const aMano = k => { const d = PV.date[k] || {}; return Object.keys(d.cam || {}).length + (d.via || []).length + (d.agg || []).length; };
+/* la riga «Cambiata a mano» in cima alla checklist non c'e' piu': i cambi di un giorno si vedono e si tolgono da Programma, Settimana */
+/* L'editor e' la settimana base: la checklist la segue dove non e' stata toccata a mano (PV.date resta com'e').
+   Un giorno puo' avere due versioni; `vede` dice quale si sta guardando. Un cambio fatto su piu' giorni collegati passa
+   anche alla seconda versione, dove era uguale; quello che si cambia guardando la seconda versione resta li'. */
+{ const RW = window.RoutineWeek, _metti = RW.set, copia = x => JSON.parse(JSON.stringify(x)), CAMPI = ['t', 'da', 'a', 'nota', 'cat', 'linea', 'pasto']; let vede = {};
+  const ug = (x, y, n) => (x[n] || '') === (y[n] || ''), inB = x => !!vede[x.day] && !!PV.ver[x.day];
+  const vista7 = () => { const w = copia(settimana()); w.sess = w.sess.filter(x => !inB(x)).concat(copia(PV.gioWC.filter(inB))); return w; };
+  const leg = (x, y) => idS(x) === idS(y) || (!!x.group && x.group === y.group), conta = (l, o) => new Set(l.filter(x => leg(x, o)).map(x => x.day)).size;
+  const fatto = () => { prCache = {}; salvaPV(); touch(); tutto(); };
+  /* si apre sulla versione che vale davvero: quella del giorno che si guarda, o del prossimo con quel nome. Se no si
+     cambiava la Base mentre la checklist mostrava l'altra */
+  const prossimo = d => { if (wdDi(viewKey) === d && viewKey >= oggiK()) return viewKey; let k = oggiK(); while (wdDi(k) !== d) k = kPiu(k, 1); return k; };
+  RW.inizio = () => { vede = {}; for (const d in PV.ver) vede[d] = haWC(prossimo(+d)); Object.assign(vede, vedeDopo || {}); vedeDopo = null; };
+  RW.salva = () => { RW.chiudi(); if (window.salvaOra) salvaOra().then(() => avvisa(gwStato() || 'Salvato')); else avvisa('Salvato'); };
+  RW.versioneDi = k => PV.ver[wdDi(k)] ? { nome: PV.ver[wdDi(k)].nome, si: haWC(k) } : null;
+  RW.scegli = (k, si) => { giovediWC(k, si); saveLocal(); salvaPV(); tutto(); };
+  RW.get = () => { const w = vista7(); for (const x of w.sess) if (inB(x)) x.group = ''; return w; };   /* nella seconda versione niente e' collegato agli altri giorni */
+  RW.versioni = () => { const o = {}; for (const d in PV.ver) o[d] = { nome: PV.ver[d].nome, vede: !!vede[d] }; return o; };
+  RW.guarda = (d, b) => { vede[d] = b; };
+  RW.creaV = d => { PV.ver[d] = { nome: 'Versione 2' }; PV.gioWC = PV.gioWC.filter(x => x.day !== d).concat(settimana().sess.filter(x => x.day === d).map(x => Object.assign(copia(x), { id: newId(), tid: idS(x) }))); for (const k in PV.giovedi) if (wdDi(k) === d) delete PV.giovedi[k]; vede[d] = true; fatto(); };
+  RW.nomeV = (d, n) => { if (PV.ver[d]) { PV.ver[d].nome = String(n).trim().slice(0, 24) || 'Versione 2'; fatto(); } };
+  RW.togliV = d => { const p = copia([PV.ver, PV.gioWC, PV.giovedi]); delete PV.ver[d]; PV.gioWC = PV.gioWC.filter(x => x.day !== d); vede[d] = false; fatto(); return () => { [PV.ver, PV.gioWC, PV.giovedi] = p; vede[d] = true; fatto(); }; };
+  RW.set = w => {
+    const v = validWeek(w); if (!v) return;
+    const era = vista7().sess, prima = new Map(era.map(x => [x.id, x])), nasc = x => !!PV.ver[x.day];
+    let altro = copia(settimana().sess.filter(inB).concat(PV.gioWC.filter(x => !inB(x))));      /* le versioni che non si vedono */
+    const cambi = [], nuovi = new Map();
+    for (const x of v.sess) {
+      const o = prima.get(x.id), id = idS(x); if (o && inB(x) && !x.group) x.group = o.group;
+      if (!o) { PV.dal[id] = PV.dal[id] || oggiK(); if (x.group) nuovi.set(x.group, (nuovi.get(x.group) || []).concat(x)); continue; }
+      if (x.day !== o.day) continue; const d = CAMPI.filter(n => !ug(x, o, n)); if (d.length) if (!inB(x)) cambi.push({ x: x, o: o, d: d });
+    }
+    for (const c of cambi) {
+      if (new Set(cambi.filter(y => leg(y.o, c.o)).map(y => y.x.day)).size < 2) continue; const ore = c.d.indexOf('da') >= 0 || c.d.indexOf('a') >= 0;
+      for (const y of altro) if (y.day === c.x.day && leg(y, c.o)) { if (ore && y.da === c.o.da && y.a === c.o.a) { y.da = c.x.da; y.a = c.x.a; } for (const n of c.d) if (n !== 'da' && n !== 'a' && ug(y, c.o, n)) y[n] = c.x[n]; }
+    }
+    for (const l of nuovi.values()) if (new Set(l.map(x => x.day)).size > 1) for (const x of l) if (nasc(x) && !altro.some(y => y.day === x.day && y.group === x.group)) altro.push(Object.assign(copia(x), { id: newId(), tid: idS(x) }));
+    for (const o of era) if (conta(era, o) > 1 && !conta(v.sess, o)) altro = altro.filter(y => !leg(y, o));
+    const A = v.sess.filter(x => !inB(x)), ids = new Set(A.map(x => x.id)), B = v.sess.filter(inB);
+    PV.gioWC = B.concat(altro.filter(x => !inB(x))); for (const y of altro.filter(inB)) { if (ids.has(y.id)) y.id = newId(); A.push(y); }
+    v.sess = A; salvaPV(); _metti(v);
+  };
+}
+/* la dieta: la tabella dei pasti e' come Supplements e Info: titolo e «edit» nella testata, i campi nello stesso
+   riquadro, e solo li' si aggiunge o si toglie un pasto. Se ne modifica una alla volta. */
+{ const _paintD = paintD, _switch = paintSwitch, _apre = openW, _tab = setTab, altri = () => (tstore.dieta.altri = tstore.dieta.altri || []);
+  const dopo = () => { settimanaCambiata(); prCache = {}; touch(); render(); };
+  let gD = null; const oggiD = () => { const w = wdDi(oggiK()); gD = dietaG(w) ? w : null; };   /* il giorno diverso che si sta guardando; null = gli altri */
+  const smette = () => { if (mostra.md) { mostra.md = false; salvaMostra(); } };
+  openW = function (on) { if (!on || !$('wdrawer').classList.contains('open')) { smette(); oggiD(); const f = on && $('wframe').contentWindow; if (f && f.apertura) f.apertura(); } _apre(on); };
+  setTab = function (t) { smette(); oggiD(); _tab(t); };
+  paintSwitch = function () { _switch(); $('wMod').style.display = wTab === 'd' ? 'none' : ''; };
+  const campo = (cls, v, nome, max, fn) => { const n = el('input', 'wcampo ' + cls); n.type = 'text'; n.value = v; n.maxLength = max; n.setAttribute('aria-label', nome); if (fn) n.addEventListener('change', () => fn(n)); return n; };
+  paintD = function () {
+    if (scheda) smette(); _paintD(); const tab = $('wlist').querySelector('.tab-d'), mod = modifica(); if (!tab) return;
+    const capo = tabScheda('Pasti', { es: [], rec: '' }, bt('schbtn', mod ? 'fatto' : 'modifica', () => { mostra.md = !mod; if (!mod) scheda = null; salvaMostra(); paintW(); }, null, mod ? 'Fine: pasti' : 'Modifica i pasti')).firstChild;
+    if (gD != null && !dietaG(gD)) gD = null; const quali = Object.keys(PV.dietaG || {}).filter(dietaG).map(Number);
+    if (quali.length) { const z = el('span', 'dgio'); for (const w of [null].concat(quali)) { const b = bt(gD === w ? 'on' : '', w == null ? 'Tutti' : ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'][w], () => { gD = w; paintW(); }); b.setAttribute('aria-pressed', gD === w); z.appendChild(b); } capo.classList.add('congio'); capo.querySelector('.schbtn').before(z); }
+    if (!mod) { tab.firstChild.replaceWith(capo); if (gD != null) tuttiPasti().map((t, i) => [t, tab.children[i + 1]]).forEach(([t, riga]) => { const v = cibo(t.id, gD), c = riga.children[2]; if (!v) return riga.remove(); c.textContent = v; c.classList.remove('vuota'); }); return; }
+    const box = el('div', 'schapri mangia'), t0 = el('div', 'tab tab-i'), r = routineFor(oggiK()); t0.appendChild(capo); box.appendChild(t0);
+    for (const t of tuttiPasti()) {
+      const x = gD == null && t.mio && altri().find(y => y.id === t.id), qui = r.find(v => v.pasto === t.pasto), ora = (qui || t).t.split('|')[0].trim(), nome = t.nome || t.pasto.split(' ')[0], riga = el('div', 'wrow');
+      riga.appendChild(x ? campo('pnn', x.nome, 'Nome del pasto', 40, n => { x.nome = n.value.trim() || 'Pasto'; dopo(); }) : el('span', 'pfn', nome));
+      if (x && !qui) { const o = campo('pno', x.da == null ? '' : oraDa(x.da), 'Ora del pasto', 5, o => { x.da = minV(o.value); o.value = x.da == null ? '' : oraDa(x.da); dopo(); }); o.inputMode = 'numeric'; o.placeholder = '--:--'; riga.appendChild(o); } else riga.appendChild(el('span', 'pfo', ora));
+      const w = campo('pnw', gD == null ? tstore.dieta[t.id] || '' : cibo(t.id, gD), nome + ': cosa mangi', 120, gD == null ? null : n => { dietaG(gD)[t.id] = n.value.trim(); salvaPV(); dopo(); }); if (gD == null) w.dataset.pasto = t.id; w.placeholder = 'cosa'; riga.appendChild(w);
+      if (x) riga.appendChild(bt('schx pvia', '×', () => {
+        const f = [JSON.stringify(tstore.dieta), JSON.stringify(settimana()), JSON.stringify(PV.gioWC)]; tstore.dieta.altri = altri().filter(y => y !== x); delete tstore.dieta[x.id];
+        for (const y of settimanaDaScrivere().sess.concat(PV.gioWC)) if (y.pasto === x.id) delete y.pasto; salvaPV(); dopo(); paintD();
+        mostraUndo('Tolto ' + x.nome, () => { tstore.dieta = JSON.parse(f[0]); tstore.routine.week = JSON.parse(f[1]); PV.gioWC = JSON.parse(f[2]); salvaPV(); dopo(); paintD(); }); $('undo').querySelector('.undob').textContent = 'Annulla';
+      }, null, 'Togli ' + x.nome)); else if (gD == null && altri().length) riga.appendChild(el('span', 'pfx'));
+      box.appendChild(riga);
+    }
+    if (gD == null) box.appendChild(bt('lpiu', '+  Aggiungi un pasto', () => {
+      const x = { id: 'p-' + newId(), nome: 'Pasto', da: null }; altri().push(x); dopo(); paintD();
+      const n = $('wlist').querySelector('[data-pasto="' + x.id + '"]').closest('.wrow').querySelector('.pnn'); n.focus(); n.select();
+    }));
+    tab.replaceWith(box);
+  };
+}
+{ const m = bt('btn', 'Modifica', () => { const t = routineFor(viewKey).find(x => x.id === sesId), k = viewKey; dlgSes.close(); if (t) modificaFisso(k, t.sid); }); m.id = 'sesModifica'; $('sesChiudi').before(m); }
+/* Routine fissa, vista Giorno: le task, e le righe delle routine, si leggono dentro il blocco, nello stesso ordine della checklist. Quelle che non entrano diventano «+N»; in un blocco basso la prima sta accanto al nome */
+function taskNeiBlocchi() {
+  const l = routineFor(viewKey), c = dayChecks(viewKey), ch = childrenOf(viewKey), ora = $('list').querySelector('.adesso'), y = ora ? parseFloat(ora.style.top) : -1; $('list').style.setProperty('--sutop', (suPC.matches && scorreL() !== document.scrollingElement ? 0 : $('top').offsetHeight) + 'px');
+  for (const r of rows) {
+    const i = l.findIndex(t => t.id === r.t.id), li = r.el, lav = i >= 0 && lavoro(l[i]); if (i < 0 || !li.classList.contains('blk')) continue; li.querySelectorAll('.btask,.btx').forEach(v => v.remove());
+    const f = inOrdine(ch[i], l, i).filter(e => e.task || e.mancata), bn = li.querySelector('.bn'), no = li.querySelector('.bnota'), righe = !lav && no ? no.textContent.split('\n').map(v => v.trim()).filter(Boolean) : []; if (bn) bn.hidden = false; if (no) no.hidden = righe.length > 1;
+    const v = f.map(e => { const x = e.task, q = el('li', !x ? 'salt' : c[e.id] ? 'fatta' : ''); q.appendChild(el('span', null, x ? x.nome : e.mancata.nome)); if (x && oraDi(x, l, i)) q.appendChild(el('b', null, oraT(PV.orari[x.id]))); return q; });
+    if (righe.length > 1) for (const n of righe) { const q = el('li', c[chiaveNota(l[i].id, n)] ? 'fatta' : ''); q.appendChild(el('span', null, n)); v.push(q); } if (!v.length) continue;
+    const u = el('ul', 'btask'); let messe = 0;
+    if (!li.classList.contains('corta')) {
+      let b = li.querySelector('.bcorpo'); if (!b) { b = el('div', 'bcorpo'); li.appendChild(b); } b.insertBefore(u, no); u.append(...v);
+      const alto = li.clientHeight - 32, base = b.getBoundingClientRect().top, riga = y - parseFloat(li.style.top) - 28, dove = q => { const z = q.getBoundingClientRect(); return [z.top - base, z.bottom - base]; };
+      if (riga > 0 && riga < alto) for (const q of u.children) { const [a, z] = dove(q); if (a < riga + 3 && z > riga - 3) { q.style.marginTop = riga + 5 - a + 'px'; break; } }
+      const basso = alto < 44; u.classList.toggle('bassa', basso);      /* poco posto: il «+N» sta in fondo all'ultima riga */
+      messe = v.length; while (messe && dove(u.lastChild)[1] > alto + (basso ? 3 : 0)) { messe--; u.replaceChildren(...v.slice(0, messe), ...(messe && !basso ? [el('li', 'piu', '+' + (v.length - messe))] : [])); }
+      if (basso && messe && messe < v.length) u.lastChild.appendChild(el('b', 'altri', '+' + (v.length - messe)));
+      if (!messe) u.remove();
+    }
+    if (messe) { if (bn) bn.hidden = true; } else if (f.length && !li.classList.contains('stretta')) { const x = f[0].task || f[0].mancata; li.querySelector('.row').insertBefore(el('span', 'btx', x.nome), bn); if (bn) { bn.hidden = f.length < 2; bn.textContent = '+' + (f.length - 1); } }
+  }
+}
+render = function () {
+  $('vgio').textContent = ''; paintRosse();
+  if (fissa) {
+    _render(); if (vista === 'day' && PV.ver[wdDi(viewKey)]) $('vgio').appendChild(tastoWC(viewKey));   /* qui la versione si cambia; una nuova si crea solo nell'editor */
+    for (const r of rows) if (lavoro(r.t)) for (const n of r.el.querySelectorAll('.bnota,.bi')) { const v = inVista(viewKey, r.t).join('\n'); if (v) n.textContent = v; else n.remove(); }   /* le sessioni di lavoro non hanno altro li' */
+    if (vista === 'day') taskNeiBlocchi();
+    /* in un blocco corto la nota mostra solo le righe intere che ci stanno */
+    if (vista === 'day') for (const n of $('list').querySelectorAll('.blk .bnota:not([hidden])')) {
+      const s = getComputedStyle(n), c = n.parentElement, q = Math.floor((c.getBoundingClientRect().bottom - parseFloat(getComputedStyle(c).paddingBottom) - n.getBoundingClientRect().top + 1) / parseFloat(s.lineHeight));
+      n.classList.toggle('corta', q > 0); n.hidden = q < 1; n.style.setProperty('--righe', q);
+    }
+    paintNav(); return;
+  }
+  const t0 = oggiK();
+  if (renderedDay && t0 !== renderedDay && viewKey === renderedDay) { view = today(); viewKey = t0; }
+  renderedDay = t0; guardaReport(); tidyTasks(); mettiReport();
+  { const a = adesso(); if (a !== apertoAdesso) { apertoAdesso = a; if (!tuttoChiuso) delete aperti[t0 + a]; } }   /* comincia un punto nuovo: si apre */
+  const k = viewKey, l = routineFor(k), g = childrenOf(k), c = dayChecks(k), ro = !isEditable(k) && !canSchedule(k), list = $('list');
+  const wd = new Date(k + 'T00:00:00').getDay();
+  if (PV.ver[wd]) $('vgio').appendChild(tastoWC(k));
+  if (modL && !puoEd(k)) modL = null;
+  /* mentre scrive, la riga sotto le dita non si ridisegna */
+  const fermo = modL && modL.k === k && (modL.zitto || scriveIn(list)); if (fermo) modL.dopo = modL.dopo || !modL.zitto;
+  else { list.className = 'list cal' + (modL ? ' edl' : ''); list.textContent = ''; rows = []; if (modL) giornataMod(k, l, g, list); }
+  if (!modL) l.forEach((t, i) => {
+    const on = !!c[t.id], ap = eAperto(k, t.id), li = el('li', 'blk pt' + (on ? ' fatto' : '')); li.dataset.tappa = t.id;
+    const r = el('div', 'pr'); r.appendChild(casella(k, t, !isEditable(k))); const pn = el('span', 'pn'); pn.appendChild(el('span', 'pnome' + (infoDi(t, k) ? ' cibo' : ''), visto(k, t))); r.appendChild(pn); pn.appendChild(el('span', 'ptime', orario(l, i)));
+    if (!ro) r.appendChild(tastini(k, t));
+    li.appendChild(r);
+    const b = sotto(k, i, !lavoro(t) && ap, !ro, true), chiu = lavoro(t) && chiusaS(k, t), nn = b.querySelectorAll('li:not(.str)').length;
+    if (lavoro(t) && (nn || descr(k, t))) { li.classList.add(chiu && nn ? 'chiusa' : 'aperta'); r.querySelector('.ptime').dataset.n = nn; const q = r.querySelector('.pnome'); q.setAttribute('role', 'button'); if (nn) q.setAttribute('aria-expanded', apertaS(k, t)); }
+    if (b.childNodes.length && !chiu) li.appendChild(b); if (conReview(k, t)) li.appendChild(rigaReview());
+    const rap = (PV.rapporti[k] || {})[t.id];
+    if (rap && !chiu && (ap || allena(t))) li.appendChild(el('p', 'rap' + (ap ? '' : ' corto'), rap));
+    list.appendChild(li); rows.push({ t: t, el: li, evs: g[i] });
+  });
+  paintDate(); syncDerived(); paintAdesso(); paintNav(); paintApriTutto(); misuraLista();
+  const f = $('widget-vivo'); if (f) disegnaWidget(f);
+  for (const fn of rtAscolta) { try { fn(); } catch (e) { rtAscolta.delete(fn); } }
+};
+/* la checklist segue «Altezza schede»: le misure stanno in giornata.css, qui si dice quanto allargare (--su) o stringere (--giu) */
+function misuraLista() {
+  if (fissa) return; const l = $('list'), q = altezzaSchede(), metti = g => l.style.setProperty('--giu', g);
+  const posto = postoLista(), alto = g => { metti(g); return l.offsetHeight; };
+  l.style.setProperty('--su', ALTEZZA.su(q)); l.classList.remove('accanto'); metti(0); if (modL) return;
+  if (q < 25 && PV.mod.ora === 'sotto' && alto(1) > posto) l.classList.add('accanto');      /* con l'orario sotto il nome non ci starebbe: qui torna di fianco */
+  metti(ALTEZZA.giu(q, posto, alto));
+}
+/* a 0 l'altezza dipende dallo schermo: finestra piu' grande o telefono girato, si rifanno i conti. La tastiera aperta non conta */
+let finestra = '', finestraT = 0;
+addEventListener('resize', () => { clearTimeout(finestraT); finestraT = setTimeout(() => { const f = innerWidth + 'x' + document.documentElement.clientHeight; if (f === finestra || document.body.classList.contains('tasti') || altezzaSchede() >= 50) return; finestra = f; if (fissa) render(); else misuraLista(); }, 150); });
+/* in fondo alla giornata, un bottone solo: apre tutte le sotto-task, o le chiude tutte se sono gia' aperte */
+const conSotto = k => { const ch = childrenOf(k); return routineFor(k).filter((t, i) => (lavoro(t) ? ch[i].length || inVista(k, t).length : t.nota)); };
+const tuttoAperto = k => conSotto(k).every(t => (lavoro(t) ? apertaS(k, t) : eAperto(k, t.id)));
+const bApri = bt('apritutto', '', () => {
+  const k = viewKey, apri = !tuttoAperto(k); tuttoChiuso = !apri; for (const t of conSotto(k)) { if (lavoro(t)) { if (apri) delete PV.chiusi[t.id]; else PV.chiusi[t.id] = 1; } aperti[k + t.id] = apri; }
+  salvaPV(); render();
+});
+/* di fianco ad «Apri tutto», la matita: tutta la checklist a mano */
+const fondoL = el('div', 'fondo'), bMat = bt('mat', '', () => matita(), 'pe', 'Modifica la checklist'); bMat.id = 'mat'; fondoL.appendChild(bMat); fondoL.appendChild(bApri);
+document.querySelector('.redlines').after(fondoL);
+/* le Red Lines si cambiano con la matita: stanno in PV.rosse; finche' non si toccano valgono quelle scritte nella pagina */
+const boxR = document.querySelector('.redlines'), ROSSE = [...boxR.querySelectorAll('.red-list li')].map(x => x.textContent.trim()); let modR = false;
+const rosse = () => (Array.isArray(PV.rosse) ? PV.rosse : ROSSE);
+function paintRosse(forza) {
+  if (!forza && boxR.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   /* si sta scrivendo */
+  let m = boxR.querySelector('.tk'); if (!m || !m.classList.contains('rmat')) { m = bt('tk rmat', '', () => { modR = !modR; paintRosse(true); }, 'pe', 'Modifica le Red Lines'); boxR.querySelector('.red-tit').after(m); }
+  m.classList.toggle('acceso', modR); m.setAttribute('aria-pressed', modR); boxR.classList.toggle('mod', modR);
+  const u = boxR.querySelector('.red-list'); u.textContent = ''; const metti = l => { PV.rosse = l; salvaPV(); };
+  rosse().forEach((r, i) => {
+    const li = el('li', null, modR ? '' : r); u.appendChild(li); if (!modR) return;
+    li.appendChild(campoE('en', r, 'Red line', x => metti(rosse().map((y, j) => (j === i ? x : y)))));
+    li.appendChild(bt('tk', '×', () => { const f = foto(); metti(rosse().filter((y, j) => j !== i)); paintRosse(true); annullabile('Tolta', f); }, null, 'Togli ' + r));
+  });
+  if (!modR) return;
+  const li = el('li', 'rnuova'), q = el('input', 'en'); q.placeholder = 'Aggiungi'; q.maxLength = 200; q.setAttribute('aria-label', 'Nuova red line');
+  const ag = () => { const x = q.value.trim(); if (!x) return q.focus(); metti(rosse().concat(maiu(x))); paintRosse(true); boxR.querySelector('.rnuova input').focus(); };
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ag(); } }); li.appendChild(q); li.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); u.appendChild(li);
+}
+function paintApriTutto() { paintMat(); bApri.hidden = !!modL || !conSotto(viewKey).length; bApri.textContent = tuttoAperto(viewKey) ? 'Chiudi tutto' : 'Apri tutto'; }
+openSessione = id => { if (fissa) return _apri(id); const t = puntoDi(viewKey, id);
+  /* il tocco apre e chiude le sotto-task, e basta: senza niente sotto non fa nulla. L'editor si apre solo dalla matita */
+  if (t && !conSotto(viewKey).some(x => x.id === id)) return;
+  if (t && lavoro(t)) { const apri = !apertaS(viewKey, t); if (apri) delete PV.chiusi[id]; else PV.chiusi[id] = 1; aperti[viewKey + id] = apri; salvaPV(); return render(); }   /* le sessioni si chiudono e restano chiuse */
+  aperti[viewKey + id] = !eAperto(viewKey, id); render(); };
+paintAdesso = () => { if (fissa) { _adesso(); if (vista === 'day') taskNeiBlocchi(); return; } const a = viewKey === oggiK() ? adesso() : null; for (const r of rows) r.el.classList.toggle('ora-qui', r.t.id === a); };
+vaiAdesso = () => { if (fissa) return _vai(); const n = $('list').querySelector('.ora-qui'); if (n) n.scrollIntoView({ block: 'center' }); };
+paintDate = () => {
+  const n = fraQuanti(viewKey);
+  $('dateMain').textContent = fGc.format(view);
+  $('dateRel').textContent = n === 0 ? 'oggi' : n === 1 ? 'domani' : n === -1 ? 'ieri' : n > 0 ? 'fra ' + n + ' giorni' : '';
+};
+syncDerived = () => {
+  const y = tally(viewKey); $('pconta').textContent = y.done + '/' + y.total;
+  const q = y.total ? Math.round(y.done / y.total * 100) : 0; $('progFill').style.width = q + '%'; $('contoq').textContent = q + '%'; $('dateRel').dataset.n = y.total ? y.done + '/' + y.total : '';
+};
+/* la spunta al minuto: quando cambia il punto di adesso, si ridisegna */
+let ultimoAdesso = null;
+setInterval(() => { const a = adesso(); if (a !== ultimoAdesso) { ultimoAdesso = a; tutto(); } }, 20000);
+
+/* il workout di oggi: quello di adesso o il prossimo; finiti tutti, l'ultimo. Niente se oggi non ce n'e' */
+const workoutOra = () => { const k = oggiK(), l = routineFor(k), d = new Date(), ora = d.getHours() * 60 + d.getMinutes(), v = l.map((t, i) => [workoutQui(k, t), fineTappa(l, i)]).filter(x => x[0]), x = v.find(y => y[1] > ora) || v[v.length - 1]; return x ? x[0] : ''; };
+/* la Routine mattutina di oggi e' in corso: nella pagina dei workout la Morning activity passa prima (workout-prova.js) */
+window.mattinaOra = () => { const l = routineFor(oggiK()), i = l.findIndex(t => idS(t) === 'mattina'), d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return i >= 0 && m >= l[i].da && m < fineTappa(l, i); };
+/* Il tasto in basso e il dito aprono nello stesso modo: i workout di oggi in cima, e si scende solo se quello di adesso non si vede tutto */
+function apriPagWk() { const w = wTab === 'w' && !mattinaOra() && workoutOra(); if (w) return apriWorkout(w, true); chiudiTutto(); openW(true); paintNav(); }
+/* Porta proprio a quel workout. La cornice dei workout la prima volta ci mette un attimo a caricarsi. */
+function apriWorkout(nome, seServe) {
+  chiudiTutto(); setTab('w'); openW(true); paintNav();
+  let n = 0;
+  (function prova() { const f = $('wframe').contentWindow; if (f && f.vaiWorkout) f.vaiWorkout(nome, seServe); else if (n++ < 60) setTimeout(prova, 50); })();
+}
+/* la scritta della spunta: per i workout dice cosa fa */
+{ const a = paintSwitch; paintSwitch = () => { a(); $('wMostra').parentElement.querySelector('span').textContent = wTab === 'w' ? 'Nome del workout nella giornata' : 'Mostra nella giornata'; }; }
+
+/* ------------------------------------------------------ il colore dei dettagli --- */
+/* Un colore solo per tutta l'app: orari, pulsanti, testate, workout, dieta, editor. PV.mod.tinta = '#rrggbb', vuoto = oro. Il codice scrive quattro
+   variabili di tema.css: --accent (si legge), --pieno (riempie), --su-pieno (la scritta sopra) e --pieno-labbro (il bordo sotto).
+   Se sul fondo non si leggerebbe, si schiarisce (tema scuro) o si scurisce (tema chiaro) quanto basta. */
+const ORO = '#ecc978';
+const inRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), inHex = a => '#' + a.map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
+const luce = a => { const [r, g, b] = a.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+const stacco = (a, b) => { const x = luce(a), y = luce(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+function leggibile(h, chiaro) {
+  const fondo = chiaro ? [223, 230, 240] : [52, 58, 72], verso = chiaro ? 0 : 255, a = inRgb(h);
+  for (let q = 0; q <= 1; q += .02) { const v = a.map(x => x + (verso - x) * q); const x = inHex(v); if (stacco(inRgb(x), fondo) >= 4.5) return x; }
+  return inHex([verso, verso, verso]);
+}
+const chiaroOra = () => document.documentElement.dataset.theme === 'light';
+function tingi(doc, editor, date) {
+  const st = doc.documentElement.style, t = PV.mod.tinta || (date ? ORO : ''), v = t && leggibile(t, chiaroOra());
+  const metti = (k, x) => (v ? st.setProperty(k, x) : st.removeProperty(k));
+  metti('--accent', v); if (t) { const a = inRgb(t); metti('--pieno', t); metti('--su-pieno', luce(a) > .22 ? '#1d1a10' : '#ffffff'); metti('--pieno-labbro', inHex(a.map(x => x * .7))); } else for (const k of ['--pieno', '--su-pieno', '--pieno-labbro']) metti(k);
+  if (editor) { metti('--accent-fg', chiaroOra() ? '#ffffff' : '#0e1116'); metti('--accent-soft', 'color-mix(in srgb,' + v + ' 20%,' + (chiaroOra() ? '#ffffff' : '#14171c') + ')'); }
+  else if (doc === document) metti('--accent-scuro', t && leggibile(t, false));
+}
+function tingiCornice(f) { try { if (f.contentDocument && f.contentDocument.documentElement) { const d = f.parentNode.dataset.ed === 'date'; tingi(f.contentDocument, f.id !== 'wframe' && !d, d); } } catch (e) { /* non ancora pronta: ci pensa il suo load */ } }
+function paintTinta() { tingi(document); for (const f of document.querySelectorAll('iframe')) tingiCornice(f); }
+document.addEventListener('load', e => { if (e.target.tagName === 'IFRAME') tingiCornice(e.target); }, true);
+new MutationObserver(paintTinta).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+/* tinta (0-360), forza (0-1), luce (0-1) */
+function daHsv(h, s, v) { const f = n => { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); }; return inHex([f(5), f(3), f(1)]); }
+function inHsv(x) { const [r, g, b] = inRgb(x).map(y => y / 255), v = Math.max(r, g, b), d = v - Math.min(r, g, b); const h = !d ? 0 : v === r ? ((g - b) / d + 6) % 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, v ? d / v : 0, v]; }
+/* la barra di «Altezza schede»: mentre si tira cambia la giornata, la pagina delle Impostazioni resta ferma */
+function sceltaAltezza(c) {
+  const r = el('label', 'imp alte'), n = el('em'), i = el('input'); let va = 0; r.appendChild(el('span', null, 'Altezza schede')); r.appendChild(n); r.appendChild(i); c.appendChild(r);
+  i.type = 'range'; i.min = 0; i.max = 100; i.step = 5; i.value = altezzaSchede();
+  const di = () => { n.textContent = i.value + '%'; i.setAttribute('aria-valuetext', n.textContent); i.style.setProperty('--v', i.value / 100); }; di();
+  i.addEventListener('input', () => { PV.mod.alt = +i.value; di(); cancelAnimationFrame(va); va = requestAnimationFrame(() => render()); });
+  i.addEventListener('change', salvaPV);
+  i.addEventListener('pointerdown', () => {
+    tirando = true; const via = () => { for (const e of ['pointerup', 'pointercancel']) removeEventListener(e, via, true); setTimeout(() => { tirando = false; i.blur(); if (rimandato) { rimandato = false; tutto(); } }); };
+    for (const e of ['pointerup', 'pointercancel']) addEventListener(e, via, true);
+  });
+}
+let rotella = false;
+function sceltaTinta(c) {
+  const r = el('div', 'imp tinta'), z = el('div', 'tinte'), ora = PV.mod.tinta || ORO; r.appendChild(el('span', null, 'Colore dei dettagli')); r.appendChild(z); c.appendChild(r);
+  for (const [n, x] of TINTE) { const b = bt('tin' + (x === ora ? ' on' : ''), '', () => { PV.mod.tinta = x === ORO ? '' : x; salvaPV(); paintMod(); tutto(); }, null, n); b.setAttribute('aria-pressed', x === ora); b.style.background = x; z.appendChild(b); }
+  const suo = !TINTE.some(p => p[1] === ora), b = bt('tin arco' + (suo ? ' on' : ''), '', () => { rotella = !rotella; tutto(); }, null, 'Scegli un colore dalla rotella'); b.setAttribute('aria-expanded', rotella); z.appendChild(b);
+  if (!rotella) return;
+  const L = 220, q = el('div', 'rota'), d = el('div', 'disco'), cv = el('canvas'), p = el('i'), lu = el('input'), sotto = el('div', 'rotas'), prova = el('b', 'rotac'), nt = el('p', 'nt');
+  let [h, s, v] = inHsv(ora);
+  cv.width = cv.height = L; const g = cv.getContext('2d'), im = g.createImageData(L, L), R = L / 2;
+  for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) { const X = x + .5 - R, Y = y + .5 - R, k = Math.hypot(X, Y) / R; if (k > 1) continue; const a = inRgb(daHsv((Math.atan2(Y, X) * 180 / Math.PI + 360) % 360, k, 1)), i = (y * L + x) * 4; im.data.set([a[0], a[1], a[2], 255], i); }
+  g.putImageData(im, 0, 0);
+  lu.type = 'range'; lu.min = 20; lu.max = 100; lu.setAttribute('aria-label', 'Più scuro o più chiaro'); lu.value = Math.round(v * 100);
+  const mostraT = () => {
+    const x = daHsv(h, s, v), y = leggibile(x, chiaroOra()), a = h * Math.PI / 180; p.style.left = 50 + Math.cos(a) * s * 50 + '%'; p.style.top = 50 + Math.sin(a) * s * 50 + '%'; p.style.background = x;
+    lu.style.background = 'linear-gradient(90deg,' + daHsv(h, s, .2) + ',' + daHsv(h, s, 1) + ')'; prova.style.background = y;
+    nt.textContent = x === y ? '' : 'Così com\'è si leggerebbe male: nell\'app è un po\' più ' + (chiaroOra() ? 'scuro.' : 'chiaro.');
+  };
+  const cambiaT = () => { PV.mod.tinta = daHsv(h, s, v); mostraT(); paintTinta(); b.classList.add('on'); for (const o of z.children) if (o !== b) { o.classList.remove('on'); o.setAttribute('aria-pressed', false); } };
+  const tocca = e => { const o = d.getBoundingClientRect(), X = (e.clientX - o.left) / o.width * 2 - 1, Y = (e.clientY - o.top) / o.height * 2 - 1; h = (Math.atan2(Y, X) * 180 / Math.PI + 360) % 360; s = Math.min(1, Math.hypot(X, Y)); if (v < .35) { v = .85; lu.value = 85; } cambiaT(); };
+  let giu = false;
+  d.addEventListener('pointerdown', e => { giu = true; try { d.setPointerCapture(e.pointerId); } catch (x) { /* va lo stesso */ } tocca(e); e.preventDefault(); });
+  d.addEventListener('pointermove', e => { if (giu) tocca(e); });
+  for (const n of ['pointerup', 'pointercancel']) d.addEventListener(n, () => { if (giu) { giu = false; salvaPV(); } });
+  lu.addEventListener('input', () => { v = lu.value / 100; cambiaT(); }); lu.addEventListener('change', salvaPV);
+  d.appendChild(cv); d.appendChild(p); q.appendChild(d); sotto.appendChild(lu); sotto.appendChild(prova); q.appendChild(sotto); q.appendChild(nt); c.appendChild(q); mostraT();
+}
+if (PV.mod.col) { PV.mod.tinta = PV.mod.col === 'blu' ? '#7fb2e6' : '#98a1ae'; delete PV.mod.col; salvaPV(); }
+
+/* ------------------------------------------------------ la pool e i clienti --- */
+for (const r of RADICI) r.nome = r.mie ? 'Le mie attività' : 'Clienti';
+/* Di base la pool mostra solo le task senza cliente. Le due bolle in basso, «Clienti» e «Attività», aprono li' sopra l'elenco: si sceglie
+   uno e si vedono solo le sue task, anche quelle gia' su un giorno. Le tendine in alto non ci sono piu' */
+let soloCl = '';      /* '' le mie, 'cli' tutti i clienti, 'mie' tutte le attivita', o l'id di uno */
+vedeSchedulate = false; const viveT = x => (fattaMenu(x) ? fattaDaPoco(x) : !x.giorno || !schedFatta(x)), taskDiCl = (id, pick) => tstore.tasks.filter(x => x.cliente === id && (pick ? !x.evento && !x.giorno && !fattaMenu(x) : viveT(x))).sort(byMenu);
+const scegliSolo = v => { soloCl = v; paintDrawer(); $('drawerList').scrollTop = 0; }, bolleT = [], bolleP = [];
+let soloP = '';      /* lo stesso, nella finestra «Aggiungi alla sessione»: ogni volta riparte dalle mie */
+const scegliP = v => { soloP = v; paintPesca(); $('pescaList').scrollTop = 0; };
+{
+  const z = $('tutte').closest('.switches'), cal_ = $('calendar').closest('.switch'), sp = cal_.querySelector('span'); $('tutte').closest('.switch').remove();
+  sp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5"/></svg>'; sp.className = 'solo-ic'; $('calendar').setAttribute('aria-label', 'Calendario'); cal_.title = 'Calendario';
+  const zp = el('div', 'pbolle'); $('pescaList').after(zp);
+  for (const [Z, prima, lista, ora, scegli, pick] of [[z, cal_, bolleT, () => soloCl, scegliSolo, false], [zp, null, bolleP, () => soloP, scegliP, true]]) for (const [tipo, nome] of [['cli', 'Clients'], ['mie', 'My bus.']]) {
+    const b = bt('switch', nome, () => {
+      const mia = tipo === 'mie', l = CLIENTI.filter(x => (mia ? x.mia : attivo(x))), v = l.map(x => ({ k: x.id, lab: x.nome })).concat({ k: tipo, lab: mia ? 'Tutte' : 'Tutti' }); if (ora()) v.push({ k: '', lab: 'Chiudi' });
+      if (!l.length) return avvisa(mia ? 'Nessuna attività' : 'Nessun cliente attivo'); dlgTend.classList.add('sale'); apriFoglio(mia ? 'My bus.' : 'Clients', v, scegli); dlgTend.addEventListener('close', () => { dlgTend.classList.remove('sale'); dlgTend.style.left = dlgTend.style.top = ''; }, { once: true });
+      for (const li of dlgTend.querySelectorAll('.tendrow')) { const k = li.dataset.v, n = l.some(x => x.id === k) ? taskDiCl(k, pick).length : 0; if (n) li.appendChild(el('b', null, String(n))); if (k === ora() && k) li.classList.add('on'); if (k === tipo || !k) li.classList.add('gen'); }
+      /* l'elenco piccolo, subito sopra la bolla */
+      const r = b.getBoundingClientRect(), q = dlgTend.getBoundingClientRect(); dlgTend.style.left = Math.max(8, Math.min(r.right - q.width, innerWidth - q.width - 8)) + 'px'; dlgTend.style.top = Math.max(8, r.top - q.height - 8) + 'px';
+    }); b.setAttribute('aria-haspopup', 'dialog'); b.dataset.tipo = tipo; Z.insertBefore(b, prima); lista.push([b, tipo, nome]);
+  }
+}
+const _pool = paintDrawer;
+/* la pool si guarda allo stesso modo nella pagina Task e nella finestra «Aggiungi alla sessione» (pick) */
+function vistaPool(box, solo, scegli, bolle, disegna, pick) {
+  /* senza tendine aperte; il cliente tolto o messo in stand-by non resta scelto */
+  const cl = CLIENTI.find(x => x.id === solo); if (solo.length > 3 && !(cl && (cl.mia || attivo(cl)))) solo = '';
+  const era = rootAperte; rootAperte = new Set(); try { disegna(); } finally { rootAperte = era; } for (const r of box.querySelectorAll('.radici')) r.remove();
+  for (const [b, tipo, nome] of bolle) { const x = CLIENTI.find(y => y.id === solo), on = solo === tipo || !!(x && !!x.mia === (tipo === 'mie')); b.textContent = on && x ? x.nome.replace(/\s*[(—].*$/, '') : nome; b.classList.toggle('on', on); b.setAttribute('aria-label', nome + (on ? ': ' + (x ? x.nome : 'tutti') : '')); }
+  if (solo) {
+    const uno = CLIENTI.find(x => x.id === solo), l = uno ? [uno] : CLIENTI.filter(x => !!x.mia === (solo === 'mie')).filter(x => taskDiCl(x.id, pick).length), z = el('div', 'percli'); box.textContent = '';
+    for (const x of l) {
+      const t = taskDiCl(x.id, pick), h = el('div', 'clin'); h.appendChild(el('b', null, x.nome)); if (uno) h.appendChild(bt('tk', '×', () => scegli(''), null, 'Torna alle mie task')); z.appendChild(h);
+      if (!t.length) { z.appendChild(el('p', 'vuoto', 'Nessuna task')); continue; } const u = el('ul', 'trows'); for (const y of t) u.appendChild(trowNode(y, pick)); z.appendChild(u);
+    }
+    if (!l.length) z.appendChild(el('p', 'vuoto', 'Nessuna task')); box.appendChild(z); return solo;
+  }
+  for (const h of [...box.querySelectorAll('.grpsub')]) {
+    const u = h.nextElementSibling;
+    for (const li of [...u.children]) { const x = findTask(li.dataset.task); if (x && !x.evento && x.cliente) li.remove(); }
+    if (!u.children.length) { h.remove(); u.remove(); }
+  }
+  /* le linee rimaste senza niente sotto, e quella in cima */
+  for (const g of [...box.querySelectorAll('.rankgap')]) if (!g.nextElementSibling || g.nextElementSibling.classList.contains('rankgap')) g.remove();
+  if (box.firstElementChild && box.firstElementChild.classList.contains('rankgap')) box.firstElementChild.remove();
+  if (!box.childNodes.length) box.appendChild(el('p', 'vuoto', 'Nessuna task tua nella pool')); return solo;
+}
+paintDrawer = () => { soloCl = vistaPool($('drawerList'), soloCl, scegliSolo, bolleT, _pool, false); };
+paintPesca = () => { const b = $('pescaList'); soloP = vistaPool(b, soloP, scegliP, bolleP, () => paintLista(b, { pick: true, tutte: false, cal: false, riga: true }), true); };
+/* ---- una task in piu' sessioni, anche di giorni diversi ----
+   Si toccano tutte quelle che servono e si conferma. Nello stesso giorno resta una task sola, con una spunta per sessione. Per ogni altro
+   giorno c'e' una copia: PV.serie[id] = gruppo dice che sono la stessa cosa, cosi' riaprendo la scelta si vedono tutte accese */
+const dlgPS = (() => { const d = el('dialog', 'chiusura'); d.id = 'piusess'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); return d; })();
+const serieDi = id => { const g = PV.serie[id]; return g ? tstore.tasks.filter(x => PV.serie[x.id] === g) : tstore.tasks.filter(x => x.id === id); };
+const giorniS = () => [0, 1, 2, 3, 4, 5, 6, 7].map(n => kPiu(oggiK(), n)).filter(canSchedule);
+/* le sessioni in cui sta adesso, contando le copie negli altri giorni */
+function selDi(id, piu) { const sel = new Map(giorniS().map(k => [k, new Set()])); if (piu && !sel.has(piu.k)) sel.set(piu.k, new Set()); for (const y of id ? serieDi(id) : []) if (y.giorno && sel.has(y.giorno)) for (const g of gwsDi(y.gws)) sel.get(y.giorno).add(g); if (piu) sel.get(piu.k).add(piu.g); return sel; }
+/* un giorno per riga, le sue sessioni accanto: un tocco accende, un altro spegne */
+const corteS = n => n.replace(/^Golden Hour$/i, 'Golden').replace(/^Easiest G-?\s?Work Session$/i, 'Easiest').replace(/\s*G-?\s?Work\b/i, m => (/^G/i.test(m.trim()) && /^G-?\s?Work\s+Session/i.test(n) ? '' : ' GW')).replace(/^\s*Session /i, 'S. ').replace(/ Sess(?:ion)?\.?$/i, '').trim();
+function grigliaSess(sel, cambia) {
+  const l = el('div', 'psl'), o = oggiK();
+  for (const [k, q] of sel) {
+    const v = routineFor(k).filter(lavoro); if (!v.length) continue; const r = el('div', 'psr'), w = el('div', 'psc'); r.appendChild(el('b', null, k === o ? 'Oggi' : k === kPiu(o, 1) ? 'Domani' : maiu(corto(k).split(' ').slice(0, 2).join(' '))));
+    for (const t of v) { const b = bt('chip', corteS(nomeTappa(t)), () => { if (q.has(t.gws)) q.delete(t.gws); else q.add(t.gws); dis(); cambia(); }, null, nomeTappa(t) + ', ' + lungo(k)), dis = () => { const su = q.has(t.gws); b.classList.toggle('sel', su); b.setAttribute('aria-pressed', su); }; b.type = 'button'; dis(); w.appendChild(b); }
+    r.appendChild(w); l.appendChild(r);
+  }
+  return l;
+}
+function scegliSessioni(id, prima) {
+  const x = findTask(id); if (!x || x.evento) return; const sel = selDi(id, prima), box = el('div', 'chiusura-box'), z = el('div', 'chiusura-btn'), si = bt('btn btn-ok', '', () => { dlgPS.close(); mettiSessioni(id, sel); });
+  const conta = () => { const n = [...sel.values()].reduce((a, v) => a + v.size, 0); si.textContent = n ? 'Metti in ' + n + (n === 1 ? ' sessione' : ' sessioni') : 'Rimetti nella pool'; };
+  box.appendChild(el('h2', 'chiusura-tit', x.nome)); box.appendChild(el('p', 'chiusura-day', 'Tocca tutte le sessioni che vuoi')); box.appendChild(grigliaSess(sel, conta));
+  z.appendChild(bt('btn', 'Annulla', () => dlgPS.close())); z.appendChild(si); box.appendChild(z); conta(); dlgPS.textContent = ''; dlgPS.appendChild(box); dlgPS.showModal();
+}
+/* le task gia' messe in altre sessioni e non ancora spuntate: si possono mettere anche in questa */
+/* all'inizio solo le mie generali; quelle dei clienti, col report ai clienti, stanno sotto «Clients», quelle delle attivita' sotto «My bus.» */
+const dove_ = (x, solo) => { const c = CLIENTI.find(y => y.id === x.cliente), rep = /^report-\d{4}/.test(x.id); return solo === 'cli' ? rep || !!(c && !c.mia) : solo === 'mie' ? !!(c && c.mia) : solo ? x.cliente === solo : !c && !rep; };
+function giaMesse(k, g, solo) {
+  const viste = new Set(), o = oggiK();
+  return tstore.tasks.filter(x => !x.evento && x.giorno && x.giorno >= o && !taskFatta(x, dayChecks(x.giorno)) && dove_(x, solo) && !serieDi(x.id).some(y => y.giorno === k && gwsDi(y.gws).includes(g)))
+    .sort((a, b) => (a.giorno < b.giorno ? -1 : a.giorno > b.giorno ? 1 : a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)).filter(x => { const q = PV.serie[x.id] || x.id; return !viste.has(q) && viste.add(q); });
+}
+const doveSta = x => serieDi(x.id).filter(y => y.giorno && y.giorno >= oggiK()).sort((a, b) => (a.giorno < b.giorno ? -1 : 1)).map(y => (y.giorno === oggiK() ? 'oggi' : y.giorno === kPiu(oggiK(), 1) ? 'domani' : corto(y.giorno).split(' ').slice(0, 2).join(' ')) + ' ' + gwsDi(y.gws).map(g => { const t = routineFor(y.giorno).find(q => q.gws === g); return t ? corteS(nomeTappa(t)) : ''; }).filter(Boolean).join(', ')).join(' · ');
+const ancheQui = (id, k, g) => mettiSessioni(id, selDi(id, { k: k, g: g }));
+function mettiSessioni(id, sel) {
+  const x = findTask(id); if (!x) return; const f = foto(), l = serieDi(id).filter(y => !y.giorno || sel.has(y.giorno)), via = y => { togliSpunte(y); delete PV.orari[y.id]; delete PV.ordine[y.id]; }, libere = []; let n = 0; const usate = [];
+  for (const y of l) if (!y.giorno || !sel.get(y.giorno).size) { via(y); y.giorno = null; y.gws = null; delete y.fatta; if (y.id === id) libere.unshift(y); else libere.push(y); }      /* si riusano per i giorni nuovi, prima quella toccata */
+  for (const [k, g] of sel) {
+    if (!g.size) continue; const gws = [...g].sort((a, b) => a - b); n += gws.length; let y = l.find(q => q.giorno === k);
+    if (y) for (const q of gwsDi(y.gws)) { if (!g.has(q)) setCheck(k, chiaveTask(y, q), false); }
+    else if ((y = libere.shift())) y.giorno = k; else { y = { id: newId(), nome: x.nome, desc: x.desc || '', rank: x.rank, cliente: x.cliente || null, giorno: k, gws: null, creata: new Date().toISOString() }; tstore.tasks.push(y); }
+    y.gws = gws; delete y.fatta; riapriSessione(y); usate.push(y);
+  }
+  /* avanzate: se non ne resta nessuna una torna nella pool, le altre erano copie */
+  if (!usate.length && libere.length) usate.push(libere.shift()); for (const y of libere) { tstore.tasks = tstore.tasks.filter(q => q !== y); delete PV.serie[y.id]; }
+  const gr = PV.serie[id] || 's' + newId(), tutte = new Set(usate.concat(serieDi(id)).map(y => y.id)); for (const q of tutte) { if (tutte.size > 1) PV.serie[q] = gr; else delete PV.serie[q]; }
+  salvaTutto(); annullabile(n ? 'Messa in ' + n + (n === 1 ? ' sessione' : ' sessioni') : 'Rimessa nella pool', f);
+}
+/* dai tre puntini di una task */
+menuDalMenu = (id, b) => { const x = rigaMenu(id); if (!x) return; if (x.evento) return openEditor(id); apriFoglio(x.nome, [{ k: 'sess', lab: 'Metti nelle sessioni', ic: 'gi' }, { k: 'modifica', lab: 'Modifica', ic: 'pe' }, { k: 'elimina', lab: 'Elimina', ic: 'ce', rosso: true }], v => { if (v === 'sess') scegliSessioni(id); else if (v === 'modifica') openEditor(id); else if (v === 'elimina') eliminaTask(id); }); };
+/* da dentro la task le sessioni si toccano subito, senza altre finestre: anche piu' d'una e in giorni diversi */
+{
+  const z = el('div', 'edsess'), F = $('editorForm'), _oe = openEditor; let sel = null, chi = null; $('tGiorno').hidden = true; $('tGiorno').after(z); { const t = $('tCampiGiorno').querySelector('.commento-lab'); if (t) t.textContent = 'Sessioni'; }
+  const pieni = () => [...sel].filter(([, v]) => v.size);
+  openEditor = (id, q) => {
+    _oe(id, q); z.textContent = ''; sel = null; if (!ed || ed.evento) return; sel = selDi(ed.id, null); if (ed.giorno && sel.has(ed.giorno)) for (const g of ed.gws) sel.get(ed.giorno).add(g);
+    z.appendChild(grigliaSess(sel, () => { const p = pieni(), mio = p.find(([k]) => k === ed.giorno) || p[0]; ed.giorno = mio ? mio[0] : null; ed.gws = mio ? [...mio[1]].sort((a, b) => a - b) : []; paintEditor(); }));
+  };
+  F.addEventListener('submit', () => { chi = sel && ed && !ed.evento ? { id: ed.id, n: tstore.tasks.length, sel: sel } : null; }, true);
+  F.addEventListener('submit', () => setTimeout(() => {
+    const q = chi; chi = null; if (!q || ed || dlgEd.open) return; const x = q.id ? findTask(q.id) : tstore.tasks.length > q.n ? tstore.tasks[tstore.tasks.length - 1] : null; if (!x) return;
+    /* una sessione sola in un giorno l'ha gia' salvata la finestra; il resto si sistema qui */
+    if ([...q.sel.values()].filter(v => v.size).length > 1 || serieDi(x.id).length > 1) mettiSessioni(x.id, q.sel);
+  }));
+}
+/* dalla finestra «Aggiungi alla sessione»: un tocco sulla task la mette li', «Più sessioni» apre la scelta con quella gia' accesa */
+{ const _pp = paintPesca; paintPesca = () => { _pp(); const box = $('pescaList'), v = giaMesse(pescaKey, pescaGws, soloP); if (v.length) { box.appendChild(el('div', 'clin giam')).appendChild(el('b', null, 'Già in altre sessioni')); const u = el('ul', 'trows'); for (const x of v) { const li = el('li', 'trow'); li.appendChild(rango(x.rank, x.id)); li.appendChild(el('span', 'tname', x.nome)); li.appendChild(el('span', 'twhen', doveSta(x))); li.addEventListener('click', ev => { ev.stopPropagation(); const k = pescaKey, g = pescaGws; dlgPesca.close(); ancheQui(x.id, k, g); }); u.appendChild(li); } box.appendChild(u); }
+  for (const li of $('pescaList').querySelectorAll('.trow[data-task]')) { const x = findTask(li.dataset.task); if (!x || x.evento) continue; li.appendChild(bt('pius', 'Più sessioni', ev => { ev.stopPropagation(); const k = pescaKey, g = pescaGws; dlgPesca.close(); scegliSessioni(x.id, { k: k, g: g }); }, null, 'Metti in più sessioni: ' + x.nome)); } }; }
+{ const _op = openPesca; openPesca = (g, k) => { soloP = ''; _op(g, k); $('pescaList').scrollTop = 0; }; }
+
+/* ------------------------------------------------- calendario, per finta --- */
+function caricaEventi() {
+  if (!window.PROVA) {                 /* gli appuntamenti scritti qui si uniscono a quelli di Google */
+    if (!cal || !cal.days) return;
+    for (const k in cal.days) if (Array.isArray(cal.days[k])) cal.days[k] = cal.days[k].filter(e => !e.mio);
+    for (const e of PV.eventi) (cal.days[e.k] = cal.days[e.k] || []).push(Object.assign({ mio: true }, e));
+    for (const k in cal.days) if (Array.isArray(cal.days[k])) cal.days[k].sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    return;
+  }
+  const days = {};
+  for (let n = -30; n <= 30; n++) days[dayKey(shift(today(), n))] = [];
+  for (const e of PV.eventi) if (days[e.k]) days[e.k].push(e);
+  for (const k in days) days[k].sort((a, b) => a.start.localeCompare(b.start));
+  cal = { generatedAt: 'prova', days: days }; calAt = Date.now(); calErr = false; loaded = true;
+}
+if (window.PROVA) { loadCalendar = async () => {}; pullTasks = async () => {}; pushTasks = async () => {}; loadBeat = async () => {}; }
+
+/* ------------------------------------------------- testata e barra bassa --- */
+const VOCI = [['storico', 'Storico', 'st'], ['review', 'Weekly Review', 'rv'], ['clienti', 'Clienti', 'cl'], ['impostazioni', 'Impostazioni', 'im']];
+(() => {
+  const d = document.querySelector('.daybar');
+  const g = el('span'); g.id = 'vgio'; d.insertBefore(g, $('next'));
+  /* la card dell'avanzamento: scorre via con la giornata; quando non si vede piu' il conto passa accanto a «oggi» */
+  const c = el('section', 'conto'), cs = el('div', 'contos'), n = el('span', 'pconta'); c.setAttribute('aria-label', 'Avanzamento della checklist'); n.id = 'pconta';
+  const ct = el('p', 'contot'), cq = el('b'); cq.id = 'contoq'; ct.appendChild(el('span', null, 'Checklist')); ct.appendChild(cq); cs.appendChild(ct); cs.appendChild(document.querySelector('.prog')); c.appendChild(cs); c.appendChild(n); document.querySelector('main').prepend(c);
+  if (window.IntersectionObserver) new IntersectionObserver(v => document.body.classList.toggle('contovia', !v[v.length - 1].isIntersecting), { rootMargin: '-90px 0px 0px' }).observe(c);
+  for (const [id, i] of [['prev', 'sx'], ['next', 'dx']]) $(id).innerHTML = ico(i);
+  /* sul PC le viste stanno in riga, senza passare dai tre puntini */
+  const z = el('div', 'vpc'); z.id = 'vpc';
+  for (const [m, t, f] of [['lista', 'Checklist', () => modoFissa(false)], ['day', 'Giorno', () => modoFissa(true, 'day')], ['week', 'Settimana', () => modoFissa(true, 'week')], ['ed', 'Editor', () => apriRoutine(null)]]) { const b = bt('', t, f); b.dataset.m = m; z.appendChild(b); }
+  d.appendChild(z);
+  d.appendChild(bt('menu', '', apriMenu, 'al', 'Altro'));
+  $('prev').setAttribute('aria-label', 'Giorno prima'); $('next').setAttribute('aria-label', 'Giorno dopo');
+
+  const nav = el('nav', 'pnav'); nav.id = 'pnav';
+  const v = (id, t, i, fn) => { const b = bt('', t, fn, i); b.dataset.v = id; nav.appendChild(b); return b; };
+  v('oggi', 'Oggi', 'og', () => { chiudiTutto(); if (fissa) modoFissa(false); vaiOggi(); });
+  v('wo', 'Workout', 'wo', () => { if ($('wdrawer').classList.contains('open')) { chiudiTutto(); paintNav(); } else { setTab('w'); apriPagWk(); } });
+  v('prog', 'Programma', 'gr', () => { if (pagina && PROG.includes(pagina.n)) { chiudiTutto(); return paintNav(); } chiudiTutto(); vai(progr); });
+  v('storie', 'Storie', 'li', () => cambia('storie'));
+  v('ta', 'Task', 'ta', () => { const on = !$('drawer').classList.contains('open'); chiudiTutto(); if (on) openMenu(true); paintNav(); });
+  /* sul PC la barra sta a sinistra e ha anche le voci del menu, senza passare dai tre puntini */
+  nav.appendChild(el('hr')); for (const [id, t, i] of VOCI) v(id, t, i, () => apriVoce(id)).classList.add('solopc');
+  document.body.appendChild(nav);
+})();
+const apriVoce = n => { if (n === 'review') revPasso = 0; cambia(n); };
+function vaiOggi() { if (viewKey !== oggiK()) $('dateBtn').click(); else scrollTo({ top: 0 }); }
+/* «Programma»: la settimana e le task di domani, in due linguette. Si riapre sull'ultima guardata */
+const PROG = ['settimana', 'domani']; let progr = 'settimana';
+function linguette(c, q) { progr = q; const z = el('div', 'viste due'); for (const [n, t] of [['settimana', 'Settimana'], ['domani', 'Domani']]) { const b = bt(q === n ? 'on' : '', t, () => { if (q !== n) { vai(n); $('pag').querySelector('.pagc').scrollTop = 0; } }); b.setAttribute('aria-pressed', q === n); z.appendChild(b); } c.appendChild(z); }
+const cambia = n => { const era = pagina && pagina.n === n; chiudiTutto(); if (!era) vai(n); };
+function paintNav() {
+  const q = pagina ? (PROG.includes(pagina.n) ? 'prog' : pagina.n) : $('wdrawer').classList.contains('open') ? 'wo' : $('drawer').classList.contains('open') ? 'ta' : '';
+  const qv = { '': fissa ? '' : 'oggi', storia: 'storie', widget: 'impostazioni' }[q], qn = qv === undefined ? q : qv;
+  for (const b of document.querySelectorAll('#pnav [data-v]')) { const on = b.dataset.v === qn; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  const m = $('vpc'); if (m) for (const b of m.children) b.setAttribute('aria-pressed', b.dataset.m === (!fissa ? 'lista' : vista));
+  document.body.classList.toggle('pan', !!q); document.body.classList.toggle('edi', q === 'modifica' || q === 'fissa');
+  if (!q) riempi();
+}
+/* sul PC accanto alla giornata c'e' sempre qualcosa: se non si e' scelto altro, le task */
+let riempiT = 0;
+function riempi() { clearTimeout(riempiT); if (!suPC.matches) return; riempiT = setTimeout(() => { if (suPC.matches && !(fissa && vista === 'week') && !pagina && !$('drawer').classList.contains('open') && !$('wdrawer').classList.contains('open')) openMenu(true); }); }
+suPC.addEventListener('change', () => { chiudiTutto(); render(); });
+{ const a = openMenu, b = openW; openMenu = on => { a(on); paintNav(); }; openW = on => { b(on); paintNav(); }; }
+function chiudiTutto() { const m = $('pmenu'); if (m) m.remove(); chiudiSotto(); openMenu(false); openW(false); $('velo').hidden = true; chiudiPagina(); }
+function apriMenu() {
+  const g = $('pmenu'); if (g) { g.remove(); return; }
+  /* il foglio che sale dal basso: #pmenu e' il velo, dentro c'e' il foglio. Si chiude toccando fuori o tirandolo giu' */
+  const m = el('div', 'pmenu'), z = el('div', 'foglio'); m.id = 'pmenu'; z.setAttribute('role', 'menu'); m.appendChild(z);
+  const v = (t, f, i) => z.appendChild(bt('', t, () => { m.remove(); f(); }, i));
+  /* in cima le due visuali, staccate dal resto da una linea spessa */
+  const vis = (n, on, f, i) => { const b = v(n, f, i); b.setAttribute('aria-pressed', on); if (on) b.appendChild(el('em', null, '✓')); return b; };
+  vis('Checklist', !fissa, () => { if (fissa) modoFissa(false); }, 'ck'); const rf = vis('Routine fissa', fissa, () => { if (!fissa) modoFissa(true); }, 'ro');
+  if (!fissa) rf.classList.add('ultimo'); else {
+    for (const [k, n, i] of [['day', 'Giorno', 'gi'], ['week', 'Settimana', 'se']]) vis(n, vista === k, () => modoFissa(true, k), i).classList.add('vsub');
+    v('Editor', () => apriRoutine(null), 'pe').classList.add('vsub', 'ultimo');
+  }
+  for (const [id, t, i] of VOCI) v(t, () => apriVoce(id), i);
+  document.body.appendChild(m); m.addEventListener('click', () => m.remove());
+  let y0 = null; z.addEventListener('touchstart', e => { y0 = z.scrollTop > 0 ? null : e.touches[0].clientY; }, { passive: true });
+  z.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) m.remove(); y0 = null; }, { passive: true });
+}
+
+const cambiaTema = chiaro => { document.querySelector('#temaScelta [data-tema=' + (chiaro ? 'light' : 'dark') + ']').click(); tutto(); };
+
+/* ---------------------------------------------------------------- pagine --- */
+let pagina = null;
+function vai(n, a) { chiudiSotto(); openMenu(false); openW(false); pagina = { n: n, a: a }; PAGINE[n](a); paintNav(); }
+function chiudiPagina() { Object.assign(vale, { k: '', v: 'g', n: 2 }); pagina = null; const p = $('pag'); if (p) p.remove(); paintNav(); }
+function foglio(tit, indietro, destra) {
+  let p = $('pag'); if (p && p.dataset.ed) { p.remove(); p = null; } const y = p && p.dataset.t === tit ? p.querySelector('.pagc').scrollTop : 0;
+  if (!p) { p = el('section', 'pag'); p.id = 'pag'; document.body.appendChild(p); }
+  p.textContent = ''; p.dataset.t = tit;
+  const h = el('div', 'pagt'); h.appendChild(bt('ind', '', indietro || chiudiPagina, 'sx', 'Indietro')); h.appendChild(el('h2', null, tit));
+  if (destra) h.appendChild(destra);
+  p.appendChild(h); const c = el('div', 'pagc'); p.appendChild(c); setTimeout(() => { c.scrollTop = y; });
+  return c;
+}
+const apertiSt = {};
+const durataP = m => m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min';
+/* Un giorno, punto per punto in ordine di ora. Di oggi solo quello che e' gia' passato. */
+function puntiDel(k) {
+  const l = routineFor(k), c = dayChecks(k), ch = childrenOf(k), posti = {}, d = new Date(), ora = d.getHours() * 60 + d.getMinutes();
+  l.forEach((t, i) => { if (t.gws != null) posti[t.gws] = i; });
+  return l.map((t, i) => ({
+    t: t, i: i, ora: orario(l, i), nome: t.pasto ? nomeTappa(t) : visto(k, t), fatto: !!c[t.id], futuro: k === oggiK() && fineTappa(l, i) > ora,
+    task: ch[i].filter(e => e.task || e.mancata).map(e => ({ nome: (e.task || e.mancata).nome, fatto: !!(e.task && c[e.id]) }))
+      .concat((archivio[k] || []).filter(x => gwsDi(x.gws).some(g => posti[g] === i)).map(x => ({ nome: x.nome, fatto: true })))
+      .concat(lavoro(t) ? inVista(k, t).filter(r => c[chiaveNota(t.id, r)]).map(r => ({ nome: r, fatto: true })) : (PV.rapporti[k] || {})[t.id] && !allena(t) ? (t.nota || '').split('\n').filter(Boolean).map(r => ({ nome: r, fatto: !!c[chiaveNota(t.id, r)] })) : [])
+      .concat(((PV.tolte[k] || {})[t.id] || []).map(n => ({ nome: n, tolta: true }))),
+    eventi: ch[i].filter(e => !e.task && !e.mancata), rap: (PV.rapporti[k] || {})[t.id]
+  })).filter(p => !p.futuro || p.fatto);
+}
+const traccia = k => routineFor(k).length > 0 && (!!(checks[k] && Object.keys(checks[k]).length));
+const completo = k => { const y = tally(k); return y.total > 0 && y.done === y.total; };
+/* quello che ne penso io, nel suo giorno e nella sua settimana */
+function parereT(t) { const d = el('div', 'par'); d.appendChild(el('small', null, 'Il mio parere')); d.appendChild(testoLungo(t)); return d; }
+const contoT = k => { const y = tally(k); return y.total ? y.done + '/' + y.total : ''; };
+/* chiuso: data e conto. Un tocco e si apre, ora per ora. */
+function giornoPassato(k) {
+  const box = el('div', 'gio'), ap = !!apertiSt[k], h = bt('giot', '', () => { apertiSt[k] = !ap; tutto(); }), pa = PV.pareri[k];
+  box.dataset.k = k; h.setAttribute('aria-expanded', ap);
+  h.appendChild(el('span', null, lungo(k) + (k === oggiK() ? ' · oggi' : ''))); h.appendChild(el('em', null, [pa && !ap && 'parere', !ap && storieDi(k).length && 'storia', contoT(k)].filter(Boolean).join(' · ') + (ap ? '  ▴' : '  ▾'))); box.appendChild(h);
+  if (!ap) return box;
+  const st = storieGiorno(k); if (pa) box.appendChild(parereT(pa)); if (st) box.appendChild(st); if ((pa || st) && k < oggiK() && !traccia(k)) return box;
+  box.appendChild(corpoGiorno(k)); return box;
+}
+/* il giorno punto per punto. Senza nessuna spunta si vedono solo i punti che avevano dentro qualcosa */
+function corpoGiorno(k) {
+  const u = el('ul', 'ore'), vuoto = k < oggiK() && !traccia(k);
+  for (const p of puntiDel(k)) {
+    if (vuoto && !p.task.length && !p.eventi.length && !p.rap) continue;
+    const li = el('li', p.fatto ? 'f' : 'n'); li.appendChild(el('i', null, p.fatto ? '✓' : '○'));
+    const d = el('div'), h = el('p', 'oh'); h.appendChild(el('b', null, p.nome)); h.appendChild(el('span', 'ptime', p.ora)); d.appendChild(h);
+    /* le sotto-task in fila, una di fianco all'altra */
+    if (p.task.length) { const f = el('p', 'fila'); for (const x of p.task) f.appendChild(el('span', x.tolta ? 'tol' : x.fatto ? '' : 'no', (x.tolta ? '– ' : x.fatto ? '✓ ' : '○ ') + x.nome)); d.appendChild(f); }
+    for (const e of p.eventi) {
+      const [a, b] = txtB(e.txt).split('–'), se = statoEv(e.evId), v = el('p', 'oh ev' + (se && se.s === 'no' ? ' saltato' : '')); v.appendChild(el('span', 'evn', (!se ? '○ ' : se.s === 'no' ? '✕ ' : '✓ ') + e.title)); v.appendChild(el('span', 'ptime', a + ' · ' + (se && se.s === 'no' ? 'saltato' : durataP(se && se.min || minutesOf(b) - minutesOf(a))))); d.appendChild(v);
+      if (PV.esiti[e.evId]) d.appendChild(testoLungo(PV.esiti[e.evId]));
+    }
+    if (p.rap) d.appendChild(testoLungo(p.rap));
+    li.appendChild(d); u.appendChild(li);
+  }
+  if (!u.childNodes.length) u.appendChild(el('li', '', k < oggiK() ? 'Nessuna spunta' : 'Ancora niente'));
+  return u;
+}
+/* un resoconto lungo: tre righe, un tocco e si legge tutto */
+function testoLungo(t) {
+  const p = el('p', 'lungo', t); p.addEventListener('click', () => p.classList.toggle('tutto'));
+  setTimeout(() => { if (p.scrollHeight > p.clientHeight + 2) p.classList.add('taglia'); }); return p;
+}
+const lunediDi = k => kPiu(k, -((new Date(k + 'T00:00:00').getDay() + 6) % 7));
+const fMese = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' });
+const corto = k => fGc.format(new Date(k + 'T00:00:00'));
+let stVista = 'giorni', stSett = 0, stMese = 0, stQuanti = 14;
+/* ‹ periodo › : avanti solo fino ad adesso */
+function sceltaPeriodo(txt, n, set) {
+  const d = el('div', 'peri'); d.appendChild(bt('ind', '', () => { set(n - 1); tutto(); }, 'sx', 'Prima')); d.appendChild(el('b', null, txt));
+  const a = bt('ind', '', () => { set(n + 1); tutto(); }, 'dx', 'Dopo'); a.disabled = n >= 0; d.appendChild(a); return d;
+}
+/* la settimana: per ogni giorno, solo quello che ho mancato */
+function vistaSettimana(c) {
+  const lun = kPiu(lunediDi(oggiK()), stSett * 7), gg = [0, 1, 2, 3, 4, 5, 6].map(n => kPiu(lun, n)).filter(k => k <= oggiK() && traccia(k)), vg = [0, 1, 2, 3, 4, 5, 6].map(n => kPiu(lun, n)).filter(k => gg.includes(k) || PV.pareri[k]);
+  c.appendChild(sceltaPeriodo(corto(lun).replace(/^\S+ /, '') + ' – ' + corto(kPiu(lun, 6)).replace(/^\S+ /, ''), stSett, v => { stSett = v; }));
+  if (PV.pareriS[lun]) c.appendChild(parereT(PV.pareriS[lun]));
+  if (!vg.length) { if (!PV.pareriS[lun]) c.appendChild(el('p', 'nt', 'Nessun dato in questa settimana')); return; }
+  const chiusi = gg.filter(k => k < oggiK() || completo(k)), si = chiusi.filter(completo).length;
+  /* in alto l'anello e i sette giorni; sotto, un riquadro per ogni giorno con quello che manca */
+  const t = el('div', 'settv'), an = el('div', 'anello'), gz = el('div', 'settg'); an.style.setProperty('--q', (chiusi.length ? si / chiusi.length * 100 : 0) + '%'); an.appendChild(el('b', null, si + '/' + chiusi.length)); an.setAttribute('role', 'img'); an.setAttribute('aria-label', 'Checklist completa ' + si + ' giorni su ' + chiusi.length); t.appendChild(an);
+  for (let n = 0; n < 7; n++) { const k = kPiu(lun, n), c1 = gg.indexOf(k) >= 0, y = c1 && tally(k), d = el('span', c1 && completo(k) ? 'pieno' : c1 ? '' : 'spento'); d.appendChild(el('small', null, 'LMMGVSD'[n])); d.appendChild(el('i', null, !c1 ? '' : completo(k) ? '✓' : String(y.total - y.done))); gz.appendChild(d); }
+  t.appendChild(gz); c.appendChild(t);
+  for (const k of vg) {
+    const u = el('ul', 'no'), y = tally(k), con = gg.includes(k);
+    if (con) for (const p of puntiDel(k)) { if (!p.fatto) u.appendChild(el('li', '', p.nome)); for (const x of p.task) if (!x.fatto && !x.tolta) u.appendChild(el('li', p.fatto ? '' : 'so', x.nome + (p.fatto ? ' · ' + p.nome : '')));
+      for (const e of p.eventi) { const se = statoEv(e.evId); if (!se || se.s === 'no') u.appendChild(el('li', (p.fatto ? '' : 'so') + (se ? ' saltato' : ''), e.title + (se ? ' · saltato' : ''))); } }
+    const b = el('div', 'gio riq' + (u.childNodes.length || !con ? '' : ' tuttook')), h = bt('giot', '', () => vaiGiorno(k)); b.dataset.k = k; h.appendChild(el('span', null, lungo(k) + (k === oggiK() ? ' · oggi' : ''))); h.appendChild(el('em', null, completo(k) ? '✓' : contoT(k))); b.appendChild(h);
+    if (PV.pareri[k]) b.appendChild(parereT(PV.pareri[k]));
+    if (u.childNodes.length) b.appendChild(u); c.appendChild(b);
+  }
+}
+/* il mese: quante volte tutta la checklist, e il calendario dei giorni */
+/* Storico, Clienti: i problemi ancora aperti in cima, poi per ogni cliente le visibilita' e i problemi scritti nella review, dai piu' nuovi */
+const stCl = {};
+function vistaClienti(c) {
+  const v = CLIENTI.filter(mioCl).map(x => {
+    const l = []; for (const p of pianiDi(x.id)) {
+      for (const y of (p.visS || []).concat(p.visT ? [{ t: p.visT, q: p.visQ }] : [])) l.push({ g: 'v', t: y.t, q: y.q || p.dal });
+      for (const y of p.probS || []) l.push({ g: 'p', t: y.t, q: y.q || p.dal, f: y.f });
+      if (p.prob && (p.probT || '').trim()) { const on = probOn(p); l.push({ g: 'p', on: on, t: p.probT.trim(), q: p.probQ || p.dal, f: on ? '' : quandoCosa(probTask(p)) || '', k: p.probK }); }
+    }
+    return { x: x, l: l.sort((a, b) => (a.q < b.q ? 1 : a.q > b.q ? -1 : 0)) };
+  }).filter(o => o.l.length);
+  if (!v.length) return c.appendChild(el('p', 'nt', 'Qui trovi le visibilità e i problemi che scrivi nei clienti della Weekly Review'));
+  const riga = (y, nome) => {
+    const t = y.on && y.k && findTask(y.k), r = t ? bt('stc', '', () => openEditor(t.id), null, 'Apri la task: ' + y.t) : el('div', 'stc'); r.classList.toggle('ros', !!y.on);
+    r.appendChild(el('small', null, (nome ? nome + ' · ' : y.g === 'v' ? 'Visibilità · ' : y.on ? 'Problema · ' : 'Problema risolto · ') + (y.g === 'p' && y.f ? 'dal ' + corto(y.q) + ' al ' + corto(y.f) : maiu(corto(y.q))) + (t ? ' · ' + (t.giorno ? 'task di ' + corto(t.giorno) : 'task nella pool') : ''))); r.appendChild(el('p', null, y.t)); return r;
+  };
+  const ap = v.flatMap(o => o.l.filter(y => y.on).map(y => [y, o.x.nome])); if (ap.length) { c.appendChild(el('h3', null, 'Problemi aperti')); for (const [y, n] of ap) c.appendChild(riga(y, n)); }
+  for (const o of v) {
+    const l = o.l.filter(y => !y.on); if (!l.length) continue; c.appendChild(el('h3', null, o.x.nome)); const n = stCl[o.x.id] || l.length < 5 ? l.length : 3; for (const y of l.slice(0, n)) c.appendChild(riga(y));
+    if (n < l.length) c.appendChild(bt('pb', 'Altre ' + (l.length - n), () => { stCl[o.x.id] = true; tutto(); }));
+  }
+}
+function vistaMese(c) {
+  const o = today(), m = new Date(o.getFullYear(), o.getMonth() + stMese, 1), gg = [];
+  for (let d = new Date(m); d.getMonth() === m.getMonth(); d = shift(d, 1)) gg.push(dayKey(d));
+  c.appendChild(sceltaPeriodo(fMese.format(m), stMese, v => { stMese = v; }));
+  const con = gg.filter(k => traccia(k) && (k < oggiK() || (k === oggiK() && completo(k)))), si = con.filter(completo).length;
+  const b = el('div', 'mesen'); b.appendChild(el('b', null, String(si))); b.appendChild(el('span', null, (si === 1 ? 'volta' : 'volte') + ' ho rispettato tutta la checklist, su ' + con.length + ' giorni')); c.appendChild(b);
+  const g = el('div', 'cale'); for (const x of ['L', 'M', 'M', 'G', 'V', 'S', 'D']) g.appendChild(el('em', null, x));
+  for (let n = (m.getDay() + 6) % 7; n > 0; n--) g.appendChild(el('span'));
+  for (const k of gg) {
+    const dati = k <= oggiK() && traccia(k), y = dati ? tally(k) : null, pa = !!PV.pareri[k], x = bt('cg' + (dati && completo(k) ? ' pieno' : ''), '', dati || pa ? () => vaiGiorno(k) : null, null, lungo(k) + (y ? ', ' + y.done + ' su ' + y.total : ''));
+    x.disabled = !dati && !pa; x.appendChild(el('b', null, String(+k.slice(8)))); x.appendChild(el('small', null, !dati ? '' : completo(k) ? '✓' : y.done + '/' + y.total)); g.appendChild(x);
+  }
+  c.appendChild(g); 
+}
+function vaiGiorno(k) {
+  stVista = 'giorni'; apertiSt[k] = true; stQuanti = Math.max(stQuanti, Math.round((today() - new Date(k + 'T00:00:00')) / 86400000) + 3);
+  vai('storico'); setTimeout(() => { const n = document.querySelector('.gio[data-k="' + k + '"]'); if (n) n.scrollIntoView({ block: 'start' }); }, 20);
+}
+let cerca = '';
+const PAGINE = {
+  storico() {
+    const c = foglio('Storico'), z = el('div', 'viste quattro');
+    for (const [v, n] of [['giorni', 'Giorni'], ['sett', 'Settimana'], ['mese', 'Mese'], ['cli', 'Clienti']]) { const b = bt(stVista === v ? 'on' : '', n, () => { stVista = v; tutto(); $('pag').querySelector('.pagc').scrollTop = 0; }); b.setAttribute('aria-pressed', stVista === v); z.appendChild(b); }
+    c.appendChild(z);
+    if (stVista === 'sett') vistaSettimana(c); else if (stVista === 'mese') vistaMese(c); else if (stVista === 'cli') vistaClienti(c);
+    else {
+      /* oggi, e poi ogni giorno passato con una spunta o un parere, anche di mesi fa */
+      const o = oggiK(), lim = kPiu(o, -stQuanti); c.appendChild(giornoPassato(o));
+      for (const k of [...new Set(Object.keys(checks).concat(Object.keys(PV.pareri), PV.storie.flatMap(s => Object.keys(s.gg || {}))))].filter(k => /^\d{4}-\d\d-\d\d$/.test(k) && k < o).sort().reverse()) {
+        if (!PV.pareri[k] && !storieDi(k).length && !traccia(k)) continue; if (k > lim) { c.appendChild(giornoPassato(k)); continue; }
+        c.appendChild(bt('pb', 'Giorni prima', () => { stQuanti = Math.max(stQuanti + 14, giorniTra(k, o) + 1); tutto(); })); break;
+      }
+    }
+    
+  },
+  storie() {
+    const c = foglio('Storie'), r = el('div', 'cerca'), i = el('input', 'campo'); i.type = 'search'; i.placeholder = 'Cerca il nome della storia'; i.value = cerca;
+    r.appendChild(i); c.appendChild(r);
+    const a = el('div', 'azs'), f = (acc, cap, fn) => { const x = el('input'); x.type = 'file'; x.accept = acc; if (cap) x.setAttribute('capture', 'environment'); x.addEventListener('change', () => x.files[0] && fn(x.files[0])); x.click(); };
+    a.appendChild(bt('pb', 'Scrivi', () => nuovaStoria('', 'scritta')));
+    a.appendChild(bt('pb', 'Foto', () => f('image/*', true, x => leggiFile(x, 'readAsDataURL', u => nuovaStoria('', 'foto', u)))));
+    a.appendChild(bt('pb', 'File', () => f('.txt,.md,text/plain', false, x => leggiFile(x, 'readAsText', u => nuovaStoria(u, 'file')))));
+    c.appendChild(a); const box = el('div'); c.appendChild(box);
+    const dis = () => { box.textContent = ''; const q = norma(cerca); const v = PV.storie.filter(s => norma(s.titolo).includes(q));
+      for (const s of v) { const b = bt('storia', '', () => vai('storia', s.id)); b.appendChild(el('b', null, s.titolo || 'Senza titolo')); b.appendChild(el('p', null, s.testo || 'Foto')); box.appendChild(b); }
+      if (!v.length) box.appendChild(el('p', 'nt', 'Nessuna storia con questo nome')); };
+    i.addEventListener('input', () => { cerca = i.value; dis(); }); dis();
+  },
+  storia(id) {
+    const s = PV.storie.find(x => x.id === id); if (!s) return vai('storie');
+    if (stRit && stRit.id !== id) stRit = null;
+    const c = foglio('Storia', tornaDaStoria, bt('pb', 'Elimina', () => { const f = foto(); PV.storie = PV.storie.filter(x => x !== s); salvaPV(); tornaDaStoria(); annullabile('Storia eliminata', f); }));
+    const t = el('input', 'campo'); t.value = s.titolo; t.placeholder = 'Titolo'; t.setAttribute('aria-label', 'Titolo');
+    const rt = el('div', 'titolo'), sp = el('div', 'chips spunti'); rt.appendChild(t);
+    rt.appendChild(bt('tk', '', () => {
+      if (sp.childNodes.length) { sp.textContent = ''; return; }
+      const v = spuntiTitolo(x.value);
+      for (const q of v) sp.appendChild(bt('chip', q, () => { t.value = q; sv(); sp.textContent = ''; }));
+      if (!v.length) sp.appendChild(el('p', 'nt', 'La storia è vuota'));
+    }, 'lu', 'Spunti per il titolo')); c.appendChild(rt); c.appendChild(sp);
+    if (s.img) { const g = el('img'); g.src = s.img; g.alt = 'Foto della storia'; c.appendChild(g);  }
+    const x = el('textarea', 'commento'), st = el('div', 'stost'); x.value = s.testo; x.placeholder = 'Scrivi o incolla qui'; x.setAttribute('aria-label', 'Testo'); c.appendChild(x); c.appendChild(st);
+    /* controllata da Claude: quello che avevi scritto resta, e si rimette con un tocco */
+    if (storieIn.has(s.id)) st.appendChild(el('p', 'nt', 'Controllo parole e punteggiatura…'));
+    else if (s.orig != null) st.appendChild(bt('pb', s.com ? 'Versione corretta' : 'Com\'era scritto', () => { [s.testo, s.orig] = [s.orig, s.testo]; s.com = !s.com; s.visto = s.testo; salvaPV(); tutto(); }));
+    const sv = () => { if (t.value !== s.titolo) s.proposto = false; s.titolo = t.value; s.testo = x.value; salvaPV(); };
+    t.addEventListener('input', sv); x.addEventListener('input', () => { sv(); if (s.orig != null) { delete s.orig; delete s.com; st.textContent = ''; } });
+    x.addEventListener('change', () => { if (x.value.trim() && !t.value.trim()) { s.titolo = t.value = titoloDa(x.value); s.proposto = true; salvaPV(); } controllaStoria(s.id); });
+  },
+  domani() {
+    const k = kPiu(oggiK(), 1), c = foglio('Programma'); linguette(c, 'domani');
+    const n = contoG(k); c.appendChild(numeri([[n.task, 'task'], [n.a, 'importanti (A)'], [n.ev, n.ev === 1 ? 'incontro' : 'incontri']]));
+    const q = el('p', 'nt vgr', lungo(k)); if (PV.ver[wdDi(k)]) q.appendChild(tastoWC(k)); c.appendChild(q);
+    c.appendChild(sessGiorno(k));
+  },
+  settimana() { const c = foglio('Programma'); linguette(c, 'settimana'); griglia(c); campoSett(c); },
+  review() {
+    const c = foglio('Weekly Review'), z = el('div', 'viste rev');
+    for (const [n, i] of [['Procedura di review', 2], ['Com\'è andata', 0], ['Clienti', 1]]) { const b = bt(revPasso === i ? 'on' : '', n, () => { revPasso = i; procMod = false; tutto(); $('pag').querySelector('.pagc').scrollTop = 0; }); b.setAttribute('aria-pressed', revPasso === i); z.appendChild(b); }
+    c.appendChild(z); [revAndata, revClienti, revProcedura][revPasso](c);
+  },
+  clienti() {
+    const c = foglio('Clienti');
+    const scrivi = () => { tstore.clienti = CLIENTI.map(x => Object.assign({}, x)); touch(); saveLocal(); tutto(); };
+    for (const [mia, tit, nuovo] of [[false, 'Clienti', 'Nuovo cliente'], [true, 'Le mie attività', 'Nuova attività']]) {
+      c.appendChild(el('h3', null, tit));
+      for (const x of CLIENTI.filter(y => !!y.mia === mia && (mia || attivo(y)))) {
+        const r = el('div', 'cli'), n = el('input'), g = el('input', 'tag'); n.value = x.nome; g.value = x.tag || ''; g.placeholder = 'tipo'; n.maxLength = 60; g.maxLength = 30;
+        n.setAttribute('aria-label', 'Nome'); g.setAttribute('aria-label', 'Tipo di lavoro di ' + x.nome);
+        n.addEventListener('change', () => { const v = n.value.trim(); if (v) { x.nome = v; scrivi(); } else n.value = x.nome; });
+        g.addEventListener('change', () => { const v = g.value.trim(); if (v) x.tag = v; else delete x.tag; scrivi(); });
+        for (const i of [n, g]) i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); });
+        r.appendChild(n); r.appendChild(g); r.appendChild(bt('tk', '×', () => { const f = foto(); togliCliente(x.id); scrivi(); annullabile(x.nome + ' tolto', f); }, null, 'Togli ' + x.nome)); c.appendChild(r);
+      }
+      const r = el('div', 'cli nuovo'), n = el('input'); n.placeholder = nuovo; n.maxLength = 60; n.setAttribute('aria-label', nuovo);
+      const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); nuovoCliente(v, mia); scrivi(); };
+      n.addEventListener('keydown', e => { if (e.key === 'Enter') ag(); }); r.appendChild(n); r.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); c.appendChild(r); if (!mia) standby(c, scrivi);
+    }
+    c.classList.add('conbolla'); const v = CLIENTI.filter(x => !x.mia && (PV.spenti[x.id] || !PV.fermi[x.id])), bo = bt('bolla', 'Miei', scegliAttivi); bo.appendChild(el('b', null, v.filter(attivo).length + '/' + v.length)); $('pag').appendChild(bo);
+  },
+  impostazioni() {
+    const c = foglio('Impostazioni'), html = document.documentElement;
+    const scelta = (t, v, ora, f) => { const r = el('div', 'imp'); r.appendChild(el('span', null, t)); const z = el('div', 'seg'); for (const [n, x] of v) { const b = bt(x === ora ? 'on' : '', n, () => { f(x); tutto(); }); b.setAttribute('aria-pressed', x === ora); z.appendChild(b); } r.appendChild(z); c.appendChild(r); };
+    scelta('Tema', [['Scuro', false], ['Chiaro', true]], html.dataset.theme === 'light', x => cambiaTema(x));
+    scelta('Orario dei punti', [['A destra', ''], ['Sotto il nome', 'sotto']], PV.mod.ora || '', x => { PV.mod.ora = x; salvaPV(); paintMod(); });
+    sceltaAltezza(c);
+    sceltaTinta(c);
+    scelta('Scala di grigi', [['Sì', true], ['No', false]], html.classList.contains('grigio'), x => html.classList.toggle('grigio', x));
+    const riga = (t, f) => { const b = bt('imp', '', f); b.appendChild(el('span', null, t)); b.appendChild(el('em', null, '›')); c.appendChild(b); };
+    chiaviImp(c); comuneImp(c); caricaImp(c);
+    riga('Guarda il widget', () => vai('widget'));
+    riga('Cancella tutto lo storico', chiediStorico);
+    if (window.PROVA) riga('Ricomincia la prova da capo', () => { localStorage.removeItem('prova-ver'); localStorage.removeItem('prova-bozza'); location.reload(); });
+    
+  },
+  widget() {
+    const c = foglio('Il widget', () => vai('impostazioni')); 
+    const t = el('div', 'tel'), w = el('div', 'wid'); w.id = 'widget-vivo'; t.appendChild(w); c.appendChild(t); disegnaWidget(w, true);
+  }
+};
+/* le chiavi: Anthropic, GitHub e quella che cifra i dati. Groq non serve piu': la riga si vede solo se la chiave c'e', per toglierla. Nella prova stanno a parte, e serve solo quella di Anthropic: senza, dalla prova non esce niente */
+const CHIAVI_KEY = 'prova-chiavi';
+/* cancella i giorni prima di oggi: spunte, resoconti, pareri, esiti, task fatte e saltate. Oggi, la routine, le task da fare, le
+   storie e i clienti restano. PV.sts resta: dice al widget quali spunte ha gia' passato, se no le rimetterebbe */
+function haStorico() { const o = oggiK(), p = x => Object.keys(x || {}).some(k => k < o); return [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.pareri, PV.pareriS].some(p) || Object.keys(PV.esiti).concat(Object.keys(PV.evst)).some(id => !evOggi().has(id)); }
+const evOggi = () => new Set(childrenOf(oggiK()).flat().map(e => e.evId).filter(Boolean));
+function cancellaStorico() {
+  for (const x of PV.storie) if (x.gg) { for (const k in x.gg) if (k < oggiK()) delete x.gg[k]; if (!Object.keys(x.gg).length) delete x.gg; }      /* le storie restano, si scollegano dai giorni tolti */
+  const o = oggiK(), ev = evOggi(), via = new Set(tstore.tasks.filter(x => !x.evento && (fattaMenu(x) ? dayKey(new Date(x.fatta)) < o : x.giorno && x.giorno < o)).map(x => x.id));
+  /* le cose fatte per un cliente restano fatte, anche se la loro task se ne va dall'archivio */
+  for (const l of Object.values(PV.piani)) for (const p of l) for (const x of p.cose) if (x.task && cosaFatta(x) && (via.has(x.task) || !findTask(x.task))) { x.t = nomeCosa(x); x.ok = true; }
+  tstore.tasks = tstore.tasks.filter(x => !via.has(x.id)); for (const id of via) { delete PV.orari[id]; delete PV.ordine[id]; }
+  for (const d of [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.auto, PV.pareri, PV.pareriS, PV.revDom]) for (const k in d) if (k < o) delete d[k];
+  for (const d of [PV.esiti, PV.evst]) for (const id in d) if (!ev.has(id)) delete d[id];
+  PV.stVia = { k: o, ids: [...via] };
+  for (const k in apertiSt) delete apertiSt[k]; stSett = stMese = 0; writeStore(CHECKS_KEY, checks); salvaTutto();
+}
+/* sull'altro apparecchio le spunte cancellate possono arrivare prima delle task: senza PV.stVia una task fatta ieri li' sembrerebbe
+   saltata e tornerebbe nello storico. Le saltate le scrive solo l'app: quelle di prima della cancellazione si possono togliere sempre */
+/* una task rimessa nella pool come saltata, ma la spunta di quel giorno c'e' (e' arrivata dopo, dall'altro apparecchio): torna fatta li' */
+function ripesca() {
+  let si = false;
+  for (const k in mancate) if (k < oggiK() && checks[k]) for (const m of mancate[k].slice()) {
+    const x = tstore.tasks.find(y => !y.evento && !y.giorno && !y.fatta && y.nome === m.nome && m.gws != null && taskFatta(Object.assign({}, y, { giorno: k, gws: m.gws }), checks[k])); if (!x) continue;
+    x.giorno = k; x.gws = m.gws; mancate[k].splice(mancate[k].indexOf(m), 1); if (!mancate[k].length) delete mancate[k]; si = true;
+  }
+  if (si) { writeStore(MANCATE_KEY, mancate); touch(); }
+}
+{ const _tidy = tidyTasks; tidyTasks = () => {
+  const v = PV.stVia; if (v && v.ids.length) tstore.tasks = tstore.tasks.filter(x => !v.ids.includes(x.id)); ripesca(); _tidy();
+  const l = v ? Object.keys(mancate).filter(k => k < v.k) : []; if (l.length) { for (const k of l) delete mancate[k]; writeStore(MANCATE_KEY, mancate); }
+}; }
+function chiediStorico() {
+  if (!haStorico()) return avvisa('Lo storico è già vuoto'); const box = el('div', 'chiusura-box'), z = el('div', 'chiusura-btn'); box.tabIndex = -1; box.autofocus = true; box.style.outline = 'none';
+  box.appendChild(el('h2', 'chiusura-tit', 'Cancellare tutto lo storico?')); box.appendChild(el('p', 'nt', 'Spunte, resoconti, pareri e task fatte dei giorni prima di oggi, su tutti gli apparecchi.'));
+  z.appendChild(bt('btn', 'Annulla', () => dlgV.close())); z.appendChild(bt('btn btn-via', 'Cancella', () => { const f = foto(); dlgV.close(); cancellaStorico(); annullabile('Storico cancellato', f); })); box.appendChild(z);
+  dlgV.textContent = ''; dlgV.appendChild(box); if (!dlgV.open) dlgV.showModal();
+}
+function chiaviImp(c) {
+  const leggi = () => { try { return JSON.parse(localStorage.getItem(CHIAVI_KEY)) || {}; } catch (e) { return {}; } };
+  const V = window.chiaviVere, tit = el('p', 'grp chvt', 'Chiavi'); c.appendChild(tit); if (V) { const s = el('em', null, gwStato()); s.id = 'chvStato'; tit.appendChild(s); }
+  for (const [id, nome, ph] of [['groq', 'Groq, non serve più', 'gsk_…'], ['anthropic', 'Anthropic', 'sk-ant-…'], ['github', 'GitHub', 'github_pat_…'], ['dati', 'Crittografia', 'DATA_KEY']]) {
+    if (!V && id !== 'anthropic') continue;
+    if (id === 'groq' && !(V ? V.leggi(id) : leggi()[id])) continue;
+    const r = el('div', 'imp chv'), q = el('input', 'campo'), b = bt('pb', 'Copia', async () => {
+      try { await navigator.clipboard.writeText(q.value); b.textContent = 'Copiata'; } catch (e) { q.type = 'text'; q.focus(); q.select(); let si = false; try { si = document.execCommand('copy'); } catch (e2) { /* si copia a mano */ } b.textContent = si ? 'Copiata' : 'Copia a mano'; }
+      setTimeout(() => { b.textContent = 'Copia'; q.type = 'password'; }, 2500);
+    });
+    q.type = 'password'; q.autocomplete = 'off'; q.spellcheck = false; q.placeholder = ph; q.value = (V ? V.leggi(id) : leggi()[id]) || ''; q.setAttribute('aria-label', 'Chiave ' + nome); b.hidden = !q.value;
+    if (V) { q.addEventListener('input', () => { b.hidden = !q.value.trim(); }); q.addEventListener('change', () => V.scrivi(id, q.value.trim())); } else q.addEventListener('input', () => { const x = leggi(), v = q.value.trim(); if (v) x[id] = v; else delete x[id]; localStorage.setItem(CHIAVI_KEY, JSON.stringify(x)); b.hidden = !v; });
+    r.appendChild(el('span', null, nome)); r.appendChild(q); r.appendChild(b); c.appendChild(r);
+  }
+  if (!V) c.appendChild(el('p', 'nt', 'Con la chiave capisce Claude, come nell\'app vera. Senza, capiscono le regole e non esce niente.'));
+}
+/* ---- quello che viene: si capisce a colpo d'occhio, numeri prima e parole dopo ---- */
+/* revPasso: 0 com'e' andata (si apre qui), 1 clienti, 2 procedura */
+let revPasso = 0, settAperto = null, procMod = false; const revAperti = {};
+function paintMod() { document.body.dataset.ora = PV.mod.ora || ''; paintTinta(); }
+function nuovoCliente(nome, mia) { const x = { id: 'c' + newId(), nome: maiu(nome) }; if (mia) x.mia = true; CLIENTI.push(x); tstore.clienti = CLIENTI.map(y => Object.assign({}, y)); }
+function togliCliente(id) {
+  CLIENTI.splice(CLIENTI.findIndex(x => x.id === id), 1); tstore.clienti = CLIENTI.map(y => Object.assign({}, y));
+  tstore.tasks = tstore.tasks.filter(t => !(t.evento && t.cliente === id)); for (const t of tstore.tasks) if (t.cliente === id) t.cliente = null;
+}
+function contoG(k) { const l = childrenOf(k).flat(), t = l.filter(e => e.task); return { task: t.length, a: t.filter(e => e.task.rank === 'A').length, ev: l.filter(e => !e.task && !e.mancata).length }; }
+function numeri(l) { const d = el('div', 'numeri'); for (const [n, t] of l) { const x = el('div', n ? '' : 'zero'); x.appendChild(el('b', null, String(n))); x.appendChild(el('span', null, t)); d.appendChild(x); } return d; }
+const rango = (r, id) => { const n = el('span', 'rank r' + r, r); if (id) n.dataset.rk = id; return n; };
+/* un tocco sulla lettera di una task, dovunque sia: A, B e C li' accanto, se ne tocca una e basta */
+const dlgR = (() => { const d = el('dialog', 'abcd'); d.setAttribute('aria-label', 'Importanza'); document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); return d; })();
+function scegliRank(n, x) {
+  dlgR.textContent = '';
+  for (const q of RANKS) { const b = bt(x.rank === q ? 'on' : '', '', () => { dlgR.close(); const y = findTask(x.id); if (!y || y.rank === q) return; y.rank = q; n.className = 'rank r' + q; n.textContent = q; touch(); saveLocal(); tutto(); }, null, 'Importanza ' + q); b.setAttribute('aria-pressed', x.rank === q); b.appendChild(el('span', 'rank r' + q, q)); dlgR.appendChild(b); }
+  /* con la matita accesa la lettera apriva anche cliente, sessione e orario: restano dietro i puntini */
+  const rk = n.closest('.rk'); if (rk) dlgR.appendChild(bt('', '⋯', () => { dlgR.close(); rk.click(); }, null, 'Cliente, sessione e orario'));
+  dlgR.showModal(); const r = n.getBoundingClientRect(), w = dlgR.offsetWidth, h = dlgR.offsetHeight; dlgR.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px'; dlgR.style.top = (r.top - h - 6 > 6 ? r.top - h - 6 : r.bottom + 6) + 'px';
+}
+document.addEventListener('click', ev => {
+  const n = ev.target.closest && ev.target.closest('.rank'); if (!n || n.closest('.abc,.abcd,.cms') || Date.now() - dragFinitoAlle < 500) return;
+  const li = n.closest('[data-task]'), x = findTask(n.dataset.rk || (li && li.dataset.task)); if (!x || x.evento) return; ev.stopPropagation(); ev.preventDefault(); scegliRank(n, x);
+}, true);
+/* un appuntamento scritto qui, non quelli di Google */
+function togliImpegno(id) { const e = PV.eventi.find(y => y.id === id); if (!e) return; const f = foto(); PV.eventi = PV.eventi.filter(y => y.id !== id); caricaEventi(); salvaTutto(); annullabile(e.title + ': tolto', f); }
+/* le sessioni di un giorno, con lo stile della checklist */
+function sessGiorno(k) {
+  const l = routineFor(k), ch = childrenOf(k), box = el('div', 'sess');
+  l.forEach((t, i) => {
+    /* qui si mettono le task: Golden Hour, G Work e gli impegni veri. Gli altri cambi stanno nella checklist e nell'elenco sotto il campo */
+    const D = PV.date[k] || {}, nuovo = (D.agg || []).some(x => x.id === t.id), camb = !nuovo && !!(D.cam || {})[t.id]; if (!lavoro(t) && !ch[i].length && !(nuovo && !t.linea && !notoB(t.t))) return;
+    const n = ch[i].filter(e => e.task).length, d = el('div', 'se' + (!lavoro(t) && nuovo && !t.linea && !notoB(t.t) ? ' blocco' : ch[i].length || !lavoro(t) ? '' : ' vuota')), r = el('div', 'pr');
+    r.appendChild(el('b', 'nq', lavoro(t) ? String(n) : '')); const pn = el('span', 'pnome', visto(k, t)); if (nuovo || camb) pn.appendChild(el('small', 'nuo', nuovo ? 'nuovo' : 'cambiato')); r.appendChild(pn); r.appendChild(el('span', 'ptime', orario(l, i)));
+    if (nuovo) r.appendChild(bt('tk', '×', () => { const f = foto(); togliV(k, t.id, 'g'); salvaEd(); annullabile(nomeTappa(t) + ': tolto ' + quandoP(k), f); }, null, 'Togli ' + nomeTappa(t)));
+    if (lavoro(t)) { const z = el('span', 'tks'); z.appendChild(bt('tk', '', () => apriCampo({ tipo: 'programma', k: k, id: t.id }), 'pi', 'Aggiungi una task a ' + nomeTappa(t))); z.prepend(bt('pb dpool', 'Dalla pool', () => openPesca(t.gws, k), null, 'Metti task dalla pool in ' + nomeTappa(t))); r.appendChild(z); }
+    d.appendChild(r); const u = el('ul', 'bul');
+    if (lavoro(t)) for (const x of inVista(k, t)) { const li = el('li'); li.appendChild(el('span', 'x', x)); u.appendChild(li); }
+    for (const e of inOrdine(ch[i], l, i)) {
+      const li = el('li', e.task ? 'tt' : 'ev'), o = e.task && oraDi(e.task, l, i); if (e.task) li.appendChild(rango(e.task.rank, e.task.id));
+      li.appendChild(el('span', 'x', e.task ? e.task.nome : e.mancata ? e.mancata.nome : e.title)); if (!e.task && !e.mancata) li.appendChild(el('b', 'ptime', txtB(e.txt.split('–')[0])));
+      if (o) li.appendChild(el('b', 'ptime', oraT(o)));
+      if (e.task) {
+        li.addEventListener('click', () => apriSotto(k, t.id));
+        const x = bt('tk canc', '×', ev => { ev.stopPropagation(); const f = foto(), y = findTask(e.task.id); if (!y) return; togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; salvaTutto(); annullabile('Eliminata: ' + y.nome, f); }, null, 'Elimina la task: ' + e.task.nome); li.appendChild(x);
+      }
+      const mio = !e.task && !e.mancata && PV.eventi.find(y => y.id === e.evId); if (mio) li.appendChild(bt('tk canc', '×', ev => { ev.stopPropagation(); togliImpegno(mio.id); }, null, 'Togli ' + mio.title));
+      u.appendChild(li);
+    }
+    if (u.childNodes.length) d.appendChild(u); box.appendChild(d);
+  });
+  return box;
+}
+/* La settimana: un campo per cambiare i punti della checklist, e sotto i cambi in vigore da oggi in poi. L'elenco non e' un
+   diario: si confrontano i giorni con la loro base, cosi' dice sempre com'e' davvero, anche se il cambio e' fatto con la matita */
+function cambiSett() {
+  const g = nuovoGiro({ tipo: 'centrale' }, ''), v = JSON.parse(g.f), o = oggiK(); v.p = normaPV(v.p);
+  for (const k in v.p.date) if (k >= o) for (const n of ['cam', 'via', 'agg']) delete v.p.date[k][n];
+  for (const n of ['med', 'giovedi']) for (const k in v.p[n] || {}) if (k >= o) delete v.p[n][k];
+  g.f = JSON.stringify(v); g.vicini = kPiu(o, AVANTI);      /* nelle due settimane che si programmano ogni giorno ha le sue righe; piu' avanti gli uguali stanno insieme */
+  return differenze(g).filter(x => x.k >= o && ['punto', 'riga', 'med', 'ver'].includes(x.tipo));
+}
+/* La Routine fissa la cambia solo l'editor. L'elenco dei suoi cambi (r136) non c'e' piu': la × sulle righe «tolto» rimetteva i punti
+   vecchi sopra quelli nuovi. Se nella settimana base ci sono punti uno sull'altro, da qui si rimette una copia online di prima */
+function sopraBase(w) {
+  let n = 0; for (let d = 0; d < 7; d++) { const l = w.sess.filter(x => x.day === d && !x.linea && x.a > x.da).sort((a, b) => a.da - b.da); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length && l[j].da < l[i].a; j++) n++; } return n;
+}
+const testoB = x => x.t + ' ' + oreP(x.da, x.linea ? x.da : x.a);
+function giorniB(l) { const m = new Map(); for (const x of l) { const k = testoB(x); m.set(k, (m.get(k) || new Set()).add(x.day)); } return [...m].map(([k, g]) => k + ' · ' + (g.size === 7 ? 'tutti i giorni' : [1, 2, 3, 4, 5, 6, 0].filter(d => g.has(d)).map(d => ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'][d]).join(', '))); }
+async function rimettiBase(b) {
+  if (!window.copieRoutine) return avvisa('Le copie sono online: serve l\'app vera'); const t0 = b.textContent; b.disabled = true; let r;
+  try { r = await copieRoutine(sopraBase, (n, t) => { b.textContent = 'Cerco la copia giusta… ' + n + ' di ' + t; }); } catch (e) { console.error(e); r = null; } b.disabled = false; b.textContent = t0;
+  if (!r || r.sopra >= sopraBase(settimana())) return avvisa(r === null ? 'Non riesco a leggere le copie online' : 'Non ho trovato una copia migliore');
+  const ora = settimana().sess, k = x => x.day + '|' + testoB(x), A = new Set(ora.map(k)), P = new Set(r.week.sess.map(k)), via = ora.filter(x => !P.has(k(x))), su = r.week.sess.filter(x => !A.has(k(x))), box = el('div', 'chiusura-box'), z = el('div', 'chiusura-btn');
+  box.appendChild(el('h2', 'chiusura-tit', 'Routine fissa di ' + r.quando)); for (const [t, l] of [['Toglie', giorniB(via)], ['Rimette', giorniB(su)]]) if (l.length) { box.appendChild(el('h3', null, t)); const u = el('ul', 'copb'); for (const x of l) u.appendChild(el('li', null, x)); box.appendChild(u); }
+  z.appendChild(bt('btn', 'Annulla', () => dlgA.close())); z.appendChild(bt('btn btn-ok', 'Rimetti così', () => { const f = foto(); tstore.routine.week = validWeek(copiaDi(r.week)) || tstore.routine.week; if (r.gioWC) PV.gioWC = copiaDi(r.gioWC); settimanaCambiata(); prCache = {}; dlgA.close(); salvaTutto(); annullabile('Routine fissa di ' + r.quando, f); })); box.appendChild(z);
+  dlgA.textContent = ''; dlgA.appendChild(box); dlgA.showModal();
+}
+/* un cambio a parole: [di cosa si parla, cosa e' cambiato] */
+function cambioP(x) {
+  const era = (/^era «(.*)»$/s.exec(x.nota || '') || [])[1];
+  if (x.tipo === 'base') return [x.nome, [x.segno === '+' ? 'nuovo, ' + x.ora : x.segno === '-' ? 'tolto, era ' + x.prima : x.prima ? x.ora + ', prima ' + x.prima : '', x.nota].filter(Boolean).join(' · ')];
+  if (x.tipo === 'riga') return [nomeP(x.k, x.p), x.segno === '+' ? 'aggiunto «' + x.nome + '»' : x.segno === '-' ? 'tolto «' + x.nome + '»' : '«' + era + '» diventa «' + x.nome + '»'];
+  if (x.tipo === 'med') return [nomeP(x.k, x.p) || 'Workout', x.nome]; if (x.tipo === 'ver') return ['Versione del giorno', x.nome];
+  if (x.segno === '+') return [x.nome, 'nuovo, ' + x.ora]; if (x.segno === '-') return [x.nome, 'tolto, era ' + x.prima];
+  return [x.nome, [era && 'prima si chiamava «' + era + '»', x.prima && x.ora + ', prima ' + x.prima].filter(Boolean).join(' · ')];
+}
+/* via tutti i cambi di quel giorno, insieme. Le task restano; quelle in una sessione che nella base non c'e' tornano nella pool */
+function ripristina(k) {
+  const f = foto(), d = PV.date[k]; if (!d) return; for (const n of ['cam', 'via', 'agg']) delete d[n]; if (!Object.keys(d).length) delete PV.date[k]; for (const id in PV.cop || {}) if (PV.cop[id].k === k) delete PV.cop[id];
+  salvaTutto(); annullabile(maiu(lungo(k)) + ': come nella Routine fissa', f);
+}
+const cambAp = new Set();      /* i giorni aperti, solo finche' l'app resta aperta */
+function campoSett(c) {
+  const id = '_sett', z = quadro('Aggiungi task o modifica la checklist', 'Aggiungi task o modifica i punti della checklist', () => {
+    const t = z.q.value.trim(); if (!t) return z.q.focus(); z.q.blur(); z.metti(''); mettiBz(id, ''); const x = Object.assign({ tipo: 'centrale', lista: true }, settAperto ? { k: settAperto } : {}), [a, par] = staccaPar(x, t);      /* col giorno aperto, quello che non dice il giorno va li' */
+    cm.coda.push({ t: a, par: par, c: x }); salvaB(); gira(); const q = document.querySelector('.csett textarea'); if (topo.matches && !dlgV.open && q) q.focus();
+  });
+  z.z.classList.add('csett'); z.metti(bozzeCl[id] || ''); z.q.dataset.scrive = 'bozza' + id; z.q.leggi = () => bozzeCl[id] || ''; z.q.addEventListener('input', () => mettiBz(id, z.q.value)); c.appendChild(z.z);
+  /* solo quello che per qualche giorno cambia la checklist rispetto alla Routine fissa */
+  const r = cambiSett(), sp = sopraBase(settimana());
+  if (sp > 5) { const q = el('div', 'spb'); q.appendChild(el('span', null, 'Nella Routine fissa ci sono punti uno sull\'altro')); const b = bt('pb', 'Rimetti com\'era prima', () => rimettiBase(b)); q.appendChild(b); c.appendChild(q); }
+  if (!r.length) return; const box = el('div', 'cambi');
+  const riga = x => {
+    const d = el('div', 'camb' + (x.segno === '-' ? ' via' : '')), p = el('p'), [n, t] = cambioP(x); p.appendChild(el('b', null, n)); p.appendChild(el('span', null, t + (x.giorni ? ' · ' + altriGiorni(x) : ''))); d.appendChild(p);
+    d.appendChild(bt('tk', '×', () => { const f = foto(); x.via(); salvaTutto(); annullabile('Tornato com\'era', f); }, null, (x.segno === '+' ? 'Cancella: ' : 'Annulla il cambio: ') + n + ', ' + t)); box.appendChild(d);
+  };
+  /* chiusi, un giorno per riga: un tocco li apre e li richiude */
+  for (const k of [...new Set(r.map(x => x.k))].sort()) {
+    const v = r.filter(x => x.k === k), ap = cambAp.has(k), h = bt('cgio', '', () => { if (ap) cambAp.delete(k); else cambAp.add(k); tutto(); }); h.setAttribute('aria-expanded', ap); h.appendChild(el('b', null, maiu(lungo(k)))); h.appendChild(el('span', null, v.length === 1 ? '1 cambio' : v.length + ' cambi')); h.appendChild(el('i', null, ap ? '▴' : '▾')); box.appendChild(h);
+    if (ap) for (const x of v) riga(x);
+  }
+  c.appendChild(box);
+}
+/* un impegno che sta in una sessione sola va nel suo quadretto; se ne tocca di piu', o e' fuori dalle sessioni, resta sotto il
+   giorno e si vede che e' particolare */
+function dentroUna(l, i, suoi, e) {
+  if (!suoi.includes(e)) return false; const da = minutesOf(e.txt.split('–')[0]), a = da + durataEv(e);
+  return !l.some((t, j) => j !== i && lavoro(t) && t.da < a && fineTappa(l, j) > da);
+}
+/* sette giorni per quattro sessioni: in ogni quadretto, quante task e quale impegno */
+function griglia(c) {
+  const gg = [1, 2, 3, 4, 5, 6, 7].map(n => kPiu(oggiK(), n)), tot = gg.map(contoG), z = el('div', 'gri');
+  c.appendChild(numeri([[tot.reduce((a, x) => a + x.task, 0), 'task'], [tot.reduce((a, x) => a + x.ev, 0), tot.reduce((a, x) => a + x.ev, 0) === 1 ? 'incontro' : 'incontri'], [tot.filter(x => !x.task).length, 'giorni senza task']]));
+  /* ogni giorno mostra le sue sessioni in fila, col nome dentro: dall'editor possono essere diverse da un giorno all'altro, e le
+     colonne fisse lasciavano dei buchi */
+  const breve = n => n.replace(/^G-?Work (?=Session)/i, '').replace(/^Golden Hour$/i, 'Golden').replace(/^Easiest G-?Work Session$/i, 'Easiest').replace(/ Sess(?:ion)?\.?$/i, '');
+  gg.forEach(k => {
+    const l = routineFor(k), ch = childrenOf(k), r = bt('gr' + (settAperto === k ? ' on' : ''), '', () => { settAperto = settAperto === k ? null : k; tutto(); }), ev = ch.flat().filter(e => !e.task && !e.mancata), messi = new Set(), w = el('span', 'gg');
+    r.setAttribute('aria-expanded', settAperto === k); r.dataset.k = k; w.appendChild(el('b', null, corto(k).split(' ')[0])); w.appendChild(document.createTextNode(' ' + +k.slice(8)));
+    /* solo se quel giorno ha dei cambi: lo rimette come nella Routine fissa */
+    let rip = null; if (aMano(k)) { const q = rip = el('span', 'rip', '↺'), fa = ev => { ev.stopPropagation(); ev.preventDefault(); ripristina(k); }; q.setAttribute('role', 'button'); q.tabIndex = 0; q.setAttribute('aria-label', 'Rimetti ' + lungo(k) + ' come nella Routine fissa'); q.title = 'Rimetti il giorno come nella Routine fissa'; q.addEventListener('click', fa); q.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') fa(ev); }); z.classList.add('conrip'); }
+    r.appendChild(w);
+    /* le sessioni, e gli impegni veri di quel giorno al loro posto: il video a Pavia si', la cena spostata no */
+    const nuovi = new Set(((PV.date[k] || {}).agg || []).filter(t => t.g == null && !t.linea && !notoB(t.t)).map(t => t.id)), mie = l.filter(t => lavoro(t) || nuovi.has(t.id)); r.style.setProperty('--col', 'minmax(0,1fr) '.repeat(Math.max(1, mie.length))); r.classList.toggle('fitta', mie.length > 4);
+    for (const T of mie) {
+      if (!lavoro(T)) { const q = el('span', 'gq gimp'), i = l.indexOf(T); q.appendChild(el('small', 'gn', oreP(T.da, fineTappa(l, i)))); q.appendChild(el('small', 'gi', nomeTappa(T))); r.appendChild(q); continue; }
+      const g = T.gws;
+      const i = l.findIndex(t => t.gws === g), n = i < 0 ? 0 : ch[i].filter(e => e.task).length, mio = i < 0 ? [] : ev.filter(e => dentroUna(l, i, ch[i], e)), q = el('span', 'gq' + (i < 0 ? ' manca' : n ? ' p' + Math.min(3, n) : '')); q.appendChild(el('small', 'gn', breve(nomeTappa(l[i])))); if (n || !mio.length) q.appendChild(el('span', 'gc', n ? String(n) : '·'));
+      for (const e of mio) { const s = el('small'); s.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); s.appendChild(document.createTextNode(' ' + e.title)); q.appendChild(s); messi.add(e); } r.appendChild(q);
+    }
+    if (rip) r.appendChild(rip);      /* in fondo a destra, lontano dal giorno e dalle sessioni: non si tocca per sbaglio */
+    z.appendChild(r);
+    for (const e of ev) if (!messi.has(e)) { const p = el('p', 'gev'); p.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); p.appendChild(document.createTextNode(' ' + e.title)); z.appendChild(p); }
+    if (settAperto === k) { const d = el('div', 'gap'); if (PV.ver[wdDi(k)]) { const q = el('div', 'vgr'); q.appendChild(tastoWC(k)); d.appendChild(q); } d.appendChild(sessGiorno(k)); d.appendChild(bt('apri', 'Vai al giorno ›', () => { chiudiTutto(); goTo(new Date(k + 'T00:00:00')); window.scrollTo(0, 0); })); z.appendChild(d); }
+  });
+  c.appendChild(z); 
+}
+/* La review e' sempre quella dell'ultima domenica: i sei giorni prima, da lunedi' a sabato. La domenica in corso non c'e';
+   quella di sette giorni prima si aggiunge con un tasto, e resta scritto in PV.revDom[lunedi'] */
+const revD = () => kPiu(oggiK(), -wdDi(oggiK())), revLun = () => kPiu(revD(), -6), revPrima = () => kPiu(revD(), -7);
+const conDom = () => { const d = PV.revDom[revLun()]; return d == null ? !!PV.pareri[revPrima()] : d; };
+const giorniRev = () => (conDom() ? [revPrima()] : []).concat([0, 1, 2, 3, 4, 5].map(n => kPiu(revLun(), n)));
+const gMese = k => +k.slice(8) + ' ' + MESI_IT[+k.slice(5, 7) - 1], tratto = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) : gMese(a)) + ' – ' + gMese(b);
+/* quello che in un giorno non e' andato: i punti (se quel giorno ho spuntato qualcosa), le task e gli appuntamenti */
+function mancatiDi(k) {
+  const punti = [], cose = []; for (const p of puntiDel(k)) {
+    if (!p.fatto && traccia(k)) punti.push(p);
+    for (const x of p.task) if (!x.fatto && !x.tolta) cose.push(x.nome);
+    for (const e of p.eventi) { const se = statoEv(e.evId); if (!se || se.s !== 'ok') cose.push(e.title + (se ? ' (saltato)' : '')); }
+  }
+  return { punti: punti, cose: cose };
+}
+/* com'e' andata: cosa penso della settimana, i suoi giorni uno per uno, e in fondo cosa e' saltato piu' spesso */
+function revAndata(c) {
+  const gg = giorniRev(), con = gg.filter(k => tally(k).total), M = new Map(gg.map(k => [k, mancatiDi(k)])), m = {}, t = [], prima = revPrima();
+  c.appendChild(campoPar('parx sett', 'Il mio parere sulla settimana ' + tratto(revLun(), revD()), 'Il mio parere sulla settimana', 'pareriS', revLun()));
+  const b = el('div', 'revn'); b.appendChild(el('b', null, con.filter(completo).length + '/' + (con.length || gg.length))); b.appendChild(el('span', null, 'giorni con tutta la checklist')); b.appendChild(el('em', null, tratto(gg[0], gg[gg.length - 1]))); c.appendChild(b);
+  if (!conDom()) c.appendChild(bt('pb revpiu', 'Aggiungi ' + lungo(prima), () => { PV.revDom[revLun()] = true; salvaPV(); tutto(); }));
+  for (const k of gg) c.appendChild(giornoRev(k, M.get(k), k === prima));
+  for (const k of gg) { for (const p of M.get(k).punti) { const n = nomeTappa(p.t); m[n] = (m[n] || 0) + 1; } for (const n of M.get(k).cose) { const v = t.find(y => y[0] === n), q = corto(k).split(' ')[0]; if (v) v[1] += ', ' + q; else t.push([n, q]); } }
+  const l = Object.entries(m).sort((x, y) => y[1] - x[1]);
+  c.appendChild(el('h3', null, 'Punti mancati')); if (!l.length) c.appendChild(el('p', 'nt', 'Nessuno'));
+  for (const [n, q] of l) { const r = el('div', 'manc'); r.appendChild(el('span', null, n)); const z = el('i'); z.style.width = q * 22 + 'px'; r.appendChild(z); r.appendChild(el('b', null, q === 1 ? '1 volta' : q + ' volte')); c.appendChild(r); }
+  c.appendChild(el('h3', null, 'Task non fatte')); if (!t.length) c.appendChild(el('p', 'nt', 'Nessuna'));
+  for (const [n, q] of t) { const r = el('div', 'manc'); r.appendChild(el('span', null, n)); r.appendChild(el('b', null, q)); c.appendChild(r); }
+}
+/* un giorno della review: il conto, quello che ho mancato e il mio parere. Un tocco sulla data e si apre, ora per ora */
+function giornoRev(k, x, dom) {
+  const ap = !!revAperti[k], apri = () => { revAperti[k] = !ap; tutto(); }, box = el('div', 'gio riq revg'), h = bt('giot', '', apri), r = el('div', 'revh'); box.dataset.k = k; h.setAttribute('aria-expanded', ap);
+  h.appendChild(el('span', null, lungo(k))); h.appendChild(el('em', null, (completo(k) ? '✓' : contoT(k)) + (ap ? '  ▴' : '  ▾'))); r.appendChild(h);
+  if (dom) r.appendChild(bt('tk', '×', () => { PV.revDom[revLun()] = false; salvaPV(); tutto(); }, null, 'Togli ' + lungo(k))); box.appendChild(r);
+  const v = x.punti.map(p => p.nome).concat(x.cose);
+  if (ap) box.appendChild(corpoGiorno(k)); else if (v.length) { const p = bt('revm', '', apri, null, 'Mancati: ' + v.join(', ')); for (const n of v.slice(0, v.length > 7 ? 6 : 7)) p.appendChild(el('span', null, '○ ' + n)); if (v.length > 7) p.appendChild(el('span', null, '+' + (v.length - 6))); box.appendChild(p); }
+  /* il tasto della storia sta a destra del parere; quelle collegate, sotto */
+  const pr = el('div', 'parr'), st = storieGiorno(k, true); pr.appendChild(campoPar('parx', 'Il mio parere di ' + lungo(k), 'Il mio parere', 'pareri', k)); pr.appendChild(st.querySelector('.stgp')); box.appendChild(pr); if (st.childNodes.length) box.appendChild(st); return box;
+}
+/* la procedura: i passi che faccio per la review. Con la matita si cambiano, uno per riga */
+const PASSI = ['Guardo quello che ho fatto nella settimana', 'Scrivo il parere sui giorni e sulla settimana', 'Controllo i clienti: task, visibilità, problemi', 'Organizzo la settimana dopo'];
+const passi = () => { const v = (PV.proc || '').split('\n').map(x => x.replace(/^\s*(?:\d+[.)]|[-•])\s*/, '').trim()).filter(Boolean); return v.length ? v : PASSI; };
+function revProcedura(c) {
+  const r = el('div', 'procr'), b = bt('tk', procMod ? '✓' : '', () => { procMod = !procMod; tutto(); if (procMod) { const x = $('pag').querySelector('textarea'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } } }, procMod ? null : 'pe', procMod ? 'Fine' : 'Cambia i passi');
+  if (procMod) r.appendChild(campoLibero('parx', 'I passi della review, uno per riga', 'Un passo per riga', 'proc', () => (PV.proc == null ? PASSI.join('\n') : PV.proc), v => { PV.proc = v; }));
+  else { const l = el('ol', 'proc'); for (const x of passi()) l.appendChild(el('li', null, x)); r.appendChild(l); }
+  r.appendChild(b); c.appendChild(r);
+}
+/* ---- tutte le sotto-task di un punto, in una bolla nella parte alta dello schermo, alta quanto serve:
+   una riga a testa, e la riga toccata mostra i suoi comandi ---- */
+/* la descrizione di una sessione di lavoro non e' una task: sta dietro un tasto in cima, chiuso ogni volta che si apre la
+   finestra. Con la matita si puo' anche scrivere */
+const descAperte = new Set();
+function rigaDescr(k, t, scrivi) {
+  const b = el('div', 'dsc'), ap = descAperte.has(k + t.id), x = righeN(t).filter(q => !inVista(k, t).includes(q)).join('\n');
+  const q = bt('dscb', 'Descrizione', () => { if (ap) descAperte.delete(k + t.id); else descAperte.add(k + t.id); tutto(); }); q.setAttribute('aria-expanded', ap); b.appendChild(q); if (!ap) return b;
+  if (!scrivi) { b.appendChild(el('p', 'dsct', x)); return b; }
+  const a = el('textarea', 'estx'); a.value = x; a.rows = 1; a.setAttribute('aria-label', 'Descrizione di ' + nomeTappa(t)); a.addEventListener('input', postoSotto); a.addEventListener('change', () => scrivi(a.value.split('\n').map(y => y.trim()).filter(Boolean))); b.appendChild(a); return b;
+}
+function apriSotto(k, id, mod) { chiudiSotto(); descAperte.clear(); stb = { k: k, id: id, mod: !!mod }; disSotto(); }
+function chiudiSotto() { Object.assign(vale, { k: '', v: 'g', n: 2 }); const f = document.activeElement; if (f && f.closest && f.closest('#stbv')) f.blur(); stb = null; const v = $('stbv'); if (v) v.remove(); }
+/* sul telefono un foglio appoggiato sopra il campo, sul PC in mezzo; sempre tutta dentro, anche con la tastiera aperta */
+function postoSotto() {
+  const b = document.querySelector('.stb'), q = window.visualViewport, pn = $('pnav'), nav = suPC.matches || !pn.offsetHeight ? 0 : innerHeight - pn.getBoundingClientRect().top + 6, h = (q ? q.height : innerHeight) - cmB.offsetHeight - nav, su = q ? q.offsetTop : 0; if (!b) return;
+  b.style.maxHeight = h - 20 + 'px'; b.style.top = su + Math.max(10, suPC.matches ? Math.round((h - b.offsetHeight) / 2) : h - b.offsetHeight - 6) + 'px';
+}
+if (window.visualViewport) for (const n of ['resize', 'scroll']) visualViewport.addEventListener(n, postoSotto);
+document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if ($('pmenu')) $('pmenu').remove(); else if (stb) chiudiSotto(); else if (pagina && $('pag').dataset.ed) chiudiPagina(); else if (modL && !pagina) matita(); });
+/* i comandi di una sotto-task: importanza, cliente, sessione, descrizione, orario. Nell'editor (ed0) l'ordine e la × ci sono gia' */
+function comandi(k, t, l, i, e, a, mie, salva, ed0) {
+    const x = e.task, o = PV.orari[x.id];
+    const g = el('div', 'srd'), sel = (lab, gruppi, val, fn) => { const s = el('select'); s.setAttribute('aria-label', lab); const met = (p, [v, n]) => { const q = el('option', null, n); q.value = v; q.selected = v === val; p.appendChild(q); }; for (const y of gruppi) if (y.g) { const q = el('optgroup'); q.label = y.g; y.v.forEach(z => met(q, z)); s.appendChild(q); } else met(s, y); s.addEventListener('change', () => fn(s.value)); return s; };
+    g.appendChild(sel('Importanza', ['A', 'B', 'C'].map(y => [y, y]), x.rank, v => { x.rank = v; salva(); }));
+    g.appendChild(sel('Cliente', [['', 'Nessun cliente']].concat(CLIENTI.filter(y => attivo(y) || y.mia || y.id === x.cliente).map(y => [y.id, y.nome])), x.cliente || '', v => { x.cliente = v || null; salva(); }));
+    const gg = [k].concat(giorniAv().filter(y => y !== k)).filter(y => y === k || canSchedule(y));
+    g.appendChild(sel('Sessione', [['', 'Pool, senza data']].concat(gg.map(y => ({ g: y === oggiK() ? 'Oggi' : lungo(y), v: sessioniDi(y).map(z => [y + '|' + z.g, z.nome]) }))), k + '|' + t.gws, v => {
+      const f = foto(), [kk, gn] = v.split('|'); setCheck(k, e.id, false); delete PV.ordine[x.id];
+      if (!v) { x.giorno = null; x.gws = null; } else if (kk === k) x.gws = gwsDi(x.gws).filter(y => y !== t.gws && y !== +gn).concat(+gn); else { x.giorno = kk; x.gws = [+gn]; }
+      a.ap = null; salva(); annullabile(v ? 'Spostata' : 'Rimessa nella pool', f);
+    }));
+    const u = el('div', 'srd due'), h = m => m == null ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'), mi = v => { const m = /^(\d+):(\d+)/.exec(v); return m ? +m[1] * 60 + +m[2] : null; };
+    const ora = (lab, v) => { const q = el('input'); q.type = 'time'; q.step = 300; q.value = h(v); q.setAttribute('aria-label', lab); q.addEventListener('change', () => { const s = mi(da.value), f = mi(al.value); if (s == null) delete PV.orari[x.id]; else PV.orari[x.id] = f != null && f > s ? { da: s, a: f } : { da: s }; salva(true); }); return q; }, da = ora('Dalle', o && o.da), al = ora('Alle', o && o.a);
+    u.appendChild(da); u.appendChild(el('span', null, '–')); u.appendChild(al); u.appendChild(el('span', 'sp'));
+    const p = mie.indexOf(e), sposta = q => () => { const y = mie.map(z => z.task.id); y.splice(p, 1); y.splice(p + q, 0, x.id); y.forEach((z, n) => { PV.ordine[z] = n; }); salva(); };
+    const su = bt('tk', '↑', sposta(-1), null, 'Più su'), giu = bt('tk', '↓', sposta(1), null, 'Più giù'), conOra = !!oraDi(x, l, i); su.disabled = conOra || p < 1; giu.disabled = conOra || p > mie.length - 2; if (!ed0) { u.appendChild(su); u.appendChild(giu); }
+    u.appendChild(bt('pb', 'Altro', () => openEditor(x.id)));
+    if (!ed0) u.appendChild(bt('tk', '×', () => { const f = foto(); togliSpunte(x); tstore.tasks = tstore.tasks.filter(y => y !== x); a.ap = null; salva(); annullabile('Eliminata', f); }, null, 'Elimina ' + x.nome));
+    /* la descrizione si salva mentre scrivi: chiudendo non si perde niente */
+    const ds = el('textarea', 'estx'); ds.rows = 1; ds.value = x.desc || ''; ds.placeholder = 'Descrizione'; ds.setAttribute('aria-label', 'Descrizione di ' + x.nome);
+    ds.addEventListener('input', () => { x.desc = ds.value.trim(); touch(); saveLocal(); if (stb) postoSotto(); }); ds.addEventListener('change', () => salva(true));
+    const w = el('div', 'srb'); w.appendChild(g); w.appendChild(ds); w.appendChild(u); return w;
+}
+/* il resoconto si scrive anche qui: quando finisci, le cose dette si spuntano da sole. Annulla toglie le spunte, il testo resta */
+const mettiRap = (k, id, v) => { const r = PV.rapporti[k] = PV.rapporti[k] || {}; if (v) r[id] = v; else delete r[id]; };
+function resoconto(k, t) {
+  const q = el('textarea', 'rap'), leggi = () => (PV.rapporti[k] || {})[t.id] || ''; q.rows = 1; q.value = leggi(); q.placeholder = 'Resoconto'; q.setAttribute('aria-label', 'Resoconto di ' + nomeTappa(t)); let era = leggi();
+  q.addEventListener('focus', () => { era = leggi(); });
+  q.addEventListener('input', () => { mettiRap(k, t.id, q.value.trim()); salvaPV(); postoSotto(); });
+  q.addEventListener('change', () => {
+    render(); const v = q.value.trim(), prima = era, nuovo = prima && v.startsWith(prima) ? v.slice(prima.length).trim() : v; era = v; if (!nuovo || v === prima || !conRap(t) || k > oggiK() || !isEditable(k)) return;
+    const manda = () => (occupato() ? setTimeout(manda, 300) : (cm.coda.push({ t: nuovo, c: { tipo: 'rapporto', k: k, id: t.id }, scritto: v, era: prima }), gira())); setTimeout(manda, 260);
+  }); return q;
+}
+function disSotto() {
+  const a = stb, k = a.k, l = routineFor(k), i = l.findIndex(t => t.id === a.id); if (i < 0) return chiudiSotto();
+  const t = l[i], c0 = dayChecks(k), puo = canSchedule(k) && lavoro(t), spunta = k <= oggiK() && isEditable(k), dx = el('span', 'tks');
+  if (puo && !a.mod) dx.appendChild(bt('pb', 'Dalla pool', () => openPesca(t.gws, k)));
+  if (puoEd(k)) { const m = bt('pb' + (a.mod ? ' si' : ''), a.mod ? 'Fatto' : 'Modifica', () => { a.mod = !a.mod; a.ap = null; tutto(); }); m.setAttribute('aria-pressed', !!a.mod); dx.appendChild(m); }
+  let v = $('stbv'); if (!v) { v = el('div'); v.id = 'stbv'; v.addEventListener('click', ev => { if (ev.target === v && stb && !(performance.now() - stb.ore < 400)) chiudiSotto(); });   /* il tocco che l'ha aperta dall'editor non la richiude */ document.body.appendChild(v); }
+  const vecchia = v.querySelector('.stc'), y0 = vecchia ? vecchia.scrollTop : 0, b0 = el('div', 'stb'), h0 = el('div', 'sth'), c = el('div', 'stc'), n0 = el('h2', null, visto(k, t)); b0.setAttribute('role', 'dialog'); b0.setAttribute('aria-label', visto(k, t));
+  n0.appendChild(el('small', null, (k === oggiK() ? '' : lungo(k) + ' · ') + orario(l, i))); dx.appendChild(bt('tk chiu', '×', chiudiSotto, null, 'Chiudi la bolla')); h0.appendChild(n0); h0.appendChild(dx); b0.appendChild(h0); b0.appendChild(c); v.textContent = ''; v.appendChild(b0);
+  if (a.mod) { c.appendChild(valePer(k)); c.appendChild(blocco(k, i, a, c)); if (allena(t) && k <= oggiK()) c.appendChild(resoconto(k, t)); postoSotto(); c.scrollTop = y0; return; }
+  const figli = inOrdine(childrenOf(k)[i], l, i), box = el('div', 'stv');
+  const salva = (muto) => { touch(); saveLocal(); salvaPV(); if (muto) { render(); paintDrawer(); } else tutto(); };
+  const cas = (key, nome) => { const on = !!c0[key], b = bt('scas' + (on ? ' si' : ''), '✓', () => { riconta(k, (ch, q) => q.id === t.id, () => setCheck(k, key, !on)); salva(); }, null, nome); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', on); b.disabled = !spunta; return b; };
+  if (descr(k, t)) c.appendChild(rigaDescr(k, t));
+  for (const r of inVista(k, t)) { const d = el('div', 'sr'); d.appendChild(cas(chiaveNota(t.id, r), r)); d.appendChild(el('span', 'sn', r)); box.appendChild(d); }
+  const mie = figli.filter(e => e.task);
+  for (const e of figli) {
+    const d = el('div', 'sr'); box.appendChild(d);
+    if (e.mancata) { d.appendChild(el('span', 'scas')); d.appendChild(el('span', 'sn', e.mancata.nome)); d.appendChild(el('span', 'sm', 'non fatta')); continue; }
+    if (!e.task) { const se = statoEv(e.evId); d.appendChild(el('span', 'scas' + (se && se.s === 'ok' ? ' si' : ''), '✓')); const n = bt('sn', e.title, () => { if (k <= oggiK()) foglioEsito({ ev: e.evId, nome: e.title, k: k }); }); d.appendChild(n); if (se && se.s === 'no') d.classList.add('salt'); d.appendChild(el('span', 'sm', se && se.s === 'no' ? 'saltato' : txtB(e.txt))); continue; }
+    const x = e.task, o = PV.orari[x.id], ap = a.ap === x.id; d.appendChild(cas(e.id, x.nome));
+    const apri = () => { a.ap = ap ? null : x.id; tutto(); };
+    if (!ap) {
+      const n = bt('sn', x.nome, apri); n.setAttribute('aria-expanded', false); if (c0[e.id]) d.classList.add('fatta'); d.appendChild(n);
+      const m = [clienteCorto(x.cliente), oraDi(x, l, i) && oraT(o)].filter(Boolean).join(' · '); if (m) d.appendChild(el('span', 'sm', m)); d.appendChild(rango(x.rank, x.id)); continue;
+    }
+    d.classList.add('ap'); const nm = el('input', 'sn'); nm.value = x.nome; nm.maxLength = 200; nm.setAttribute('aria-label', 'Nome'); nm.addEventListener('keydown', ev => { if (ev.key === 'Enter') nm.blur(); });
+    nm.addEventListener('change', () => { const v = nm.value.trim(); if (!v) { nm.value = x.nome; return; } x.nome = v; salva(true); }); d.appendChild(nm); d.appendChild(bt('tk', '▴', apri, null, 'Chiudi'));
+    box.appendChild(comandi(k, t, l, i, e, a, mie, salva, false));
+  }
+  if (puo) {
+    const d = el('div', 'sr nuova'), n = el('input', 'sn'); n.placeholder = 'Nuova sotto-task'; n.maxLength = 200; n.setAttribute('aria-label', 'Nuova sotto-task');
+    const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); doppie = []; if (giaC(v, k, t)) return avvisa(doppie[0]); tstore.tasks.push({ id: newId(), nome: maiu(v), desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() }); salva(); const q = document.querySelector('.stv .nuova input'); if (q) q.focus(); };
+    n.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ag(); } }); d.appendChild(n); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); box.appendChild(d);
+  }
+  c.appendChild(box); if (conRap(t) && k <= oggiK()) c.appendChild(resoconto(k, t));
+  postoSotto(); c.scrollTop = y0;
+}
+/* ---- l'editor a mano ----
+   Un punto si cambia nella sua bolla, con «Modifica»; tutta la giornata nell'editor sui giorni veri, piu' sotto.
+   Si scrive sul nome, si trascina dalla maniglia, si toglie con la ×. Orari, nomi e righe della routine valgono
+   solo per le date scelte: quel giorno, quella settimana, o quel giorno per N settimane. Da qui la base non si tocca
+   mai: quella si cambia solo nell'editor. Le task sono sempre di quel giorno. */
+const vale = { k: '', v: 'g', n: 2 };      /* riparte sempre da «solo quel giorno» */
+const quale = k => vale.k === k ? vale.v : 'g';
+/* le date che un cambio tocca: 'g' quel giorno, 'w' quella settimana (da oggi alla domenica), 'n' quel giorno per N settimane */
+function quando(k, v) {
+  if (v === 'n') return Array.from({ length: vale.n }, (_, i) => kPiu(k, 7 * i)); if (v !== 'w') return [k];
+  const lun = kPiu(k, -((wdDi(k) + 6) % 7)); return [0, 1, 2, 3, 4, 5, 6].map(i => kPiu(lun, i)).filter(d => d === k || d >= oggiK());
+}
+const conPunto = (k, id, v) => quando(k, v).filter(d => d === k || puntoDi(d, id));
+const idS = x => x.tid || x.id, wdDi = k => new Date(k + 'T00:00:00').getDay();
+const cambiaV = (k, id, c, v) => cambiaPunto(k, id, c, v), togliV = (k, id, v) => togliPunto(k, id, v);
+/* le righe: si cambia ogni giorno la sua lista, cosi' «Weekly Review» della domenica non sparisce */
+function cambiaRighe(k, id, fn, v) { for (const d of conPunto(k, id, v)) cambiaUno(d, id, { nota: fn(righeP(d, id)).join('\n') }); }
+function nuovoPunto(k, t, da, a, v) {
+  if (BASE(v)) return nuovoBase(k, { t: t, da: da, a: a }, v);
+  const id = newId(); for (const g of quando(k, v)) { const d = diData(g); (d.agg = d.agg || []).push({ id: id, da: da, a: a || da, t: t, g: null, linea: !(a > da), nota: '' }); }
+}
+/* un impegno detto a parole prende il suo posto. Solo in quel giorno: i
+   punti che ci stanno sotto si tolgono, quelli coperti in parte si accorciano, quello che lo contiene tutto resta. PV.cop si ricorda
+   com'erano: cancellando l'impegno tornano al loro posto */
+function incastra(k, t, da, a) {
+  const l = routineFor(k), d = diData(k), id = newId(), M = [], tk = [];
+  l.forEach((x, i) => {
+    const e = x.linea ? x.da : fineTappa(l, i); let c = null; if (x.linea ? x.da >= da && x.da < a : x.da >= da && e <= a) c = 'via'; else if (x.linea || e <= da || x.da >= a || (x.da < da && e > a)) return; else c = x.da < da ? { da: x.da, a: da, linea: false } : { da: a, a: e, linea: false };
+    if (c !== 'via' && c.a - c.da < 10) c = 'via'; const ag = (d.agg || []).find(y => y.id === x.id), m = { id: x.id, agg: ag ? copiaDi(ag) : null, cam: copiaDi((d.cam || {})[x.id] || null), via: c === 'via' };
+    if (c === 'via') { if (x.gws != null) for (const y of tstore.tasks) if (!y.evento && y.giorno === k && gwsDi(y.gws).includes(x.gws)) tk.push({ id: y.id, gws: copiaDi(y.gws) }); if (ag) d.agg = d.agg.filter(y => y !== ag); else (d.via = d.via || []).push(x.id); } else { cambiaUno(k, x.id, c); m.poi = c; } M.push(m);
+  });
+  (d.agg = d.agg || []).push({ id: id, da: da, a: a, t: t, g: null, linea: false, nota: '' }); if (M.length) (PV.cop = PV.cop || {})[id] = { k: k, l: M, tk: tk }; prCache = {};
+}
+/* un punto aggiunto col nome di una sessione e' una sessione vera, con le task. Il numero e' quello che ha negli
+   altri giorni; se quel giorno e' gia' preso, il primo libero */
+const NOMES = /(?<![a-zà-ú])(?:g\s*-?\s*work|golden\s*hours?)(?![a-zà-ú])/i;
+/* un punto aggiunto che nella routine c'e' gia' (Cena, Wing Chun) non e' un impegno nuovo: se quel giorno ce l'ha
+   si sposta il suo, se no prende colore e righe da quello degli altri giorni. Cosi' non finisce nella griglia della settimana */
+const baseDi = k => (haWC(k) ? PV.gioWC : settimana().sess).filter(x => x.day === wdDi(k)), notoB = t => { const n = norma(t); return settimana().sess.concat(PV.gioWC).find(x => norma(x.t) === n); };
+function puntiNoti() {
+  let si = false;
+  for (const k in PV.date) if (k >= oggiK()) {
+    const d = PV.date[k];
+    for (const x of (d.agg || []).slice()) {
+      if (x.linea) continue; const v = baseDi(k).filter(y => !y.linea && norma(y.t) === norma(x.t)), id = v.length === 1 && idS(v[0]);
+      if (id && !d.agg.some(y => y !== x && norma(y.t) === norma(x.t))) {
+        d.agg = d.agg.filter(y => y !== x); if (!d.agg.length) delete d.agg; if (d.via) { d.via = d.via.filter(y => y !== id); if (!d.via.length) delete d.via; }
+        const z = { da: x.da, a: x.a, linea: false }; if (v[0].da === x.da && v[0].a === x.a) { if (d.cam) { delete d.cam[id]; if (!Object.keys(d.cam).length) delete d.cam; } } else (d.cam = d.cam || {})[id] = z;
+        if (PV.cop) { delete PV.cop[x.id]; for (const o of Object.values(PV.cop)) if (o.k === k) o.l = o.l.filter(m => m.id !== id); } if (x.g != null && v[0].g != null && x.g !== v[0].g) for (const t of tstore.tasks) if (t.giorno === k && gwsDi(t.gws).includes(x.g)) t.gws = gwsDi(t.gws).map(q => (q === x.g ? v[0].g : q));
+        prCache = {}; si = true; continue;
+      }
+      const b = notoB(x.t); if (b && !x.cat && b.cat) { x.cat = b.cat; if (!x.nota && b.nota) x.nota = b.nota; prCache = {}; si = true; }
+    }
+    if (!Object.keys(d).length) delete PV.date[k];
+  }
+  return si;
+}
+function sessioniAgg() {
+  let si = puntiNoti(); const base = settimana().sess.concat(PV.gioWC).filter(x => x.g != null), n0 = t => norma(t).replace(/^\d+\s+/, '');
+  for (const k in PV.date) if (k >= oggiK()) for (const x of PV.date[k].agg || []) {
+    if (x.g != null || x.linea) continue; const b = base.find(y => norma(y.t) === norma(x.t)); if (!b && !NOMES.test(x.t)) continue;
+    const usati = new Set(routineFor(k).filter(lavoro).map(t => t.gws)); let g = b ? b.g : null; if (g == null || usati.has(g)) for (g = 4; usati.has(g) || (!b && base.some(y => y.g === g)); g++) if (g > 22) break; if (g > 23) continue;
+    x.g = g; if (b && !x.cat) x.cat = b.cat || ''; prCache = {}; si = true;
+  }
+  return si;
+}
+/* «mercoledì dalle 17:30 come lunedì»: da quell'ora in poi il giorno diventa uguale all'altro, con le stesse sessioni. `nomi` = quelli da
+   cambiare. Vale solo per quella data */
+const primoCambio = k => { const d = PV.date[k] || {}, ids = new Set(Object.keys(d.cam || {}).concat((d.agg || []).map(x => x.id))), v = routineFor(k).filter(t => ids.has(t.id)).map(t => t.da).concat(baseDi(k).filter(x => (d.via || []).includes(idS(x))).map(x => x.da), Object.keys(d.cam || {}).map(i => (baseDi(k).find(x => idS(x) === i) || { da: 1440 }).da)); return v.length ? Math.min(...v) : null; };
+function comeGiorno(k, da, dal, nomi) {
+  const src = routineFor(da), l = routineFor(k), wd = wdDi(k), nella = id => (haWC(k) ? PV.gioWC : settimana().sess).some(x => x.day === wd && idS(x) === id), d = diData(k), presi = src.map((t, i) => ({ t: t, fine: fineTappa(src, i) })).filter(o => o.t.da >= dal);
+  l.forEach((t, i) => { const e = t.linea ? t.da : fineTappa(l, i); if (t.da >= dal) { if ((d.agg || []).some(x => x.id === t.id)) d.agg = d.agg.filter(x => x.id !== t.id); else if (!(d.via || []).includes(t.id)) (d.via = d.via || []).push(t.id); } else if (e > dal) cambiaUno(k, t.id, { da: t.da, a: dal, linea: false }); });
+  prCache = {}; const ora = new Set(routineFor(k).map(t => t.id));
+  for (const { t, fine } of presi) {
+    const nu = Object.entries(nomi || {}).find(([v]) => norma(v) === norma(nomeTappa(t)) || norma(v) === norma(visto(da, t))), nome = nu ? nu[1] : nomeTappa(t), campi = { da: t.da, a: t.linea ? t.da : fine, linea: !!t.linea };
+    if (nella(t.id) && !ora.has(t.id)) { d.via = (d.via || []).filter(x => x !== t.id); if (!d.via.length) delete d.via; const z = (d.cam = d.cam || {})[t.id] = campi, b = (haWC(k) ? PV.gioWC : settimana().sess).find(x => x.day === wd && idS(x) === t.id); if (nome !== b.t) z.t = nome; }
+    else (d.agg = d.agg || []).push(Object.assign({ id: ora.has(t.id) ? newId() : t.id, t: nome, g: t.gws == null ? null : t.gws, cat: t.cat || '', nota: righeP(da, t.id).join('\n') }, campi));
+  }
+  prCache = {};
+}
+/* tolto l'impegno, da qualunque parte, quello che aveva coperto torna com'era; non se intanto l'ho cambiato io */
+function scopri() {
+  sessioniAgg();
+  for (const id in PV.cop || {}) {
+    const o = PV.cop[id]; if (o.k < oggiK()) { delete PV.cop[id]; continue; } const d = diData(o.k); if ((d.agg || []).some(x => x.id === id)) continue; delete PV.cop[id];
+    for (const m of o.l) {
+      if (m.via) { if (m.agg) { if (!(d.agg || []).some(x => x.id === m.id)) (d.agg = d.agg || []).push(m.agg); } else { d.via = (d.via || []).filter(x => x !== m.id); if (!d.via.length) delete d.via; } continue; }
+      const z = m.agg ? (d.agg || []).find(x => x.id === m.id) : (d.cam || {})[m.id]; if (!z || z.da !== m.poi.da || z.a !== m.poi.a) continue;
+      if (m.agg) Object.assign(z, { da: m.agg.da, a: m.agg.a, linea: m.agg.linea }); else if (m.cam) d.cam[m.id] = m.cam; else { delete d.cam[m.id]; if (!Object.keys(d.cam).length) delete d.cam; }
+    }
+    prCache = {}; for (const y of o.tk) { const x = findTask(y.id); if (x && !x.giorno && !x.fatta) { x.giorno = o.k; x.gws = y.gws; } }
+    if (!Object.keys(d).length) delete PV.date[o.k];
+  }
+}
+/* le task di una sessione tolta tornano nella pool, non spariscono */
+function inPool() { for (const x of tstore.tasks) if (!x.evento && x.giorno && x.giorno >= oggiK() && x.gws != null && !gwsDi(x.gws).some(g => routineFor(x.giorno).some(t => t.gws === g))) { togliSpunte(x); x.giorno = null; x.gws = null; } }
+/* salva; con «zitto» non ridisegna l'editor, cosi' non si perde il tocco dopo una scritta */
+function salvaEd(zitto) {
+  scopri(); prCache = {}; settimanaCambiata(); inPool(); touch(); saveLocal(); salvaPV(); if (!zitto) return tutto(); if (modL) modL.zitto = true; render(); if (modL) modL.zitto = false; paintDrawer();
+}
+const piuGiorni = k => { const g = lungo(k).split(' ')[0]; return g === 'sabato' ? 'sabati' : g === 'domenica' ? 'domeniche' : g; };
+/* un punto fatto a mano sta solo nel suo giorno: scelta «Questa settimana» o «Più mercoledì» si copia subito anche li' */
+function estendi(k) {
+  const id = stb && stb.k === k && stb.id, a = id && ((PV.date[k] || {}).agg || []).find(x => x.id === id), v = quale(k); if (!a || v === 'g' || tuttiB().some(x => idS(x) === id)) return false;
+  const f = foto(), gg = quando(k, v), va = gg.filter(d => d !== k && !puntoDi(d, id) && !(a.g != null && routineFor(d).some(x => x.gws === a.g))), via = v === 'n' ? Object.keys(PV.date).filter(d => d > gg[gg.length - 1] && wdDi(d) === wdDi(k) && (PV.date[d].agg || []).some(x => x.id === id)) : []; if (!va.length && !via.length) return false;
+  for (const d of va) (diData(d).agg = diData(d).agg || []).push(Object.assign({}, a)); for (const d of via) PV.date[d].agg = PV.date[d].agg.filter(x => x.id !== id);
+  salvaEd(); annullabile(nomeP(k, id) + ': ' + gg.filter(d => puntoDi(d, id)).length + ' giorni', f); return true;
+}
+function valePer(k) {
+  const box = el('div'), z = el('div', 'vale'), io = quale(k), n = [['g', k === oggiK() ? 'Solo oggi' : 'Solo ' + corto(k)]]; z.setAttribute('role', 'group'); z.setAttribute('aria-label', 'Il cambio vale');
+  if (quando(k, 'w').length > 1) n.push(['w', kPiu(k, -((wdDi(k) + 6) % 7)) <= oggiK() ? 'Questa settimana' : 'Quella settimana']); n.push(['n', 'Più ' + piuGiorni(k)]);
+  for (const [v, t] of n) { const b = bt(io === v ? 'on' : '', t, () => { Object.assign(vale, { k: k, v: v }); if (!estendi(k)) tutto(); }); b.setAttribute('aria-pressed', io === v); z.appendChild(b); } box.appendChild(z);
+  if (io === 'n') {
+    const r = el('div', 'volte'), piu = q => () => { vale.n = Math.max(2, Math.min(26, vale.n + q)); if (!estendi(k)) tutto(); }; r.appendChild(bt('tk', '−', piu(-1), null, 'Una settimana in meno')); r.appendChild(el('b', null, vale.n + ' settimane')); r.appendChild(bt('tk', '+', piu(1), null, 'Una settimana in più'));
+    r.appendChild(el('span', null, 'fino a ' + corto(kPiu(k, 7 * (vale.n - 1))))); box.appendChild(r);
+  }
+  return box;
+}
+/* trascinare: la riga segue il dito, una linea dice dove va a finire. «dove(y)» da' [contenitore, elemento dopo] */
+function maniglia(riga, rad, dove, fine, prima) {
+  const h = bt('man', '≡', null, null, 'Trascina'); h.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); h.addEventListener('pointerdown', e => {
+    if (e.button || tirando) return; e.preventDefault(); tirando = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (prima) prima(true); const qui = el('div', 'quii'), y0 = e.clientY, r0 = riga.getBoundingClientRect(); if (prima) rad.scrollTop += r0.top + 18 - y0;
+    const s0 = rad.scrollTop, off = prima ? riga.getBoundingClientRect().top + 18 - y0 : 0; let y = y0, d = null, vivo = true; riga.classList.add('tira');
+    const segui = () => { riga.style.transform = 'translateY(' + (y - y0 - off + rad.scrollTop - s0) + 'px)'; d = dove(y); if (d) d[0].insertBefore(qui, d[1]); else qui.remove(); };
+    const giro = () => { if (!vivo) return; const q = rad.getBoundingClientRect(), v = y < q.top + 44 ? -7 : y > q.bottom - 44 ? 7 : 0; if (v) { const p = rad.scrollTop; rad.scrollTop += v; if (rad.scrollTop !== p) segui(); } requestAnimationFrame(giro); };
+    const muovi = ev => { if (ev.pointerId !== e.pointerId) return; y = ev.clientY; segui(); };
+    const via = ev => { if (ev.pointerId !== e.pointerId) return; vivo = false; for (const [n, f] of [['pointermove', muovi], ['pointerup', via], ['pointercancel', via]]) document.removeEventListener(n, f); tirando = false; riga.classList.remove('tira'); riga.style.transform = ''; if (prima) prima(false); const buono = ev.type === 'pointerup' && d && Math.abs(y - y0) > 4; if (buono) fine(d[0], qui); qui.remove(); if (rimandato) { rimandato = false; if (!buono) tutto(); } };
+    for (const [n, f] of [['pointermove', muovi], ['pointerup', via], ['pointercancel', via]]) document.addEventListener(n, f); giro();
+  }); return h;
+}
+const dopoY = (l, y, meno) => l.filter(x => x !== meno).find(x => { const q = x.getBoundingClientRect(); return y < q.top + q.height / 2; }) || null;
+const oreV = m => m == null ? '' : pad(Math.floor(m / 60)) + ':' + pad(m % 60), minV = v => { const m = /^(\d+):(\d+)/.exec(v); return m ? +m[1] * 60 + +m[2] : null; };
+/* l'orario si legge sempre in 24 ore, anche col telefono in inglese: il campo vero sta sopra, trasparente */
+function oraE(lab, m) {
+  const w = el('span', 'eo'), b = el('b'), q = el('input'), dis = () => { b.textContent = q.value || '–'; }; q.type = 'time'; q.step = 300; q.value = oreV(m); q.setAttribute('aria-label', lab);
+  for (const n of ['input', 'change']) q.addEventListener(n, dis); q.addEventListener('click', () => { try { q.showPicker(); } catch (e) {} }); dis(); w.appendChild(b); w.appendChild(q); w.campo = q; w.dis = dis; return w;
+}
+function campoE(cls, val, lab, fn) {
+  const i = el('input', cls); i.value = val; i.maxLength = 200; i.setAttribute('aria-label', lab); let era = val;
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); }); i.addEventListener('change', () => { const v = i.value.trim(); if (!v) { i.value = era; return; } fn(v, era); era = v; }); return i;
+}
+function blocco(k, i, st, rad) {
+  const l = routineFor(k), t = l[i], b = el('div', 'eb'), h = el('div', 'eh'), z = el('div', 'elis'), v = () => quale(k), n = nomeTappa(t); b._t = t;
+  h.appendChild(campoE('en', n, 'Nome del punto', x => { cambiaV(k, t.id, { t: maiu(x) }, v()); salvaEd(true); }));
+  const ora = (lab, m) => { const w = oraE(lab + ' ' + n, m), q = w.campo; q.addEventListener('change', () => {
+    const s = minV(da.value); let e = minV(al.value); if (s == null) { da.value = oreV(t.da); wa.dis(); return; } if (q === da && !t.linea && e != null && e <= s) e = Math.min(1439, s + fineTappa(l, i) - t.da); if (e != null && e <= s) e = null;
+    cambiaV(k, t.id, { da: s, a: e || s, linea: !e }, v()); salvaEd(true); setTimeout(() => { if ($('stbv') || pagina || modL) tutto(); }, 260); }); return w; };
+  const wa = ora('Inizio', t.da), wb = ora('Fine', t.linea ? null : fineTappa(l, i)), da = wa.campo, al = wb.campo; h.appendChild(wa); h.appendChild(wb);
+  h.appendChild(bt('tk', '×', () => { const f = foto(), q = v(); togliV(k, t.id, q); if (stb) chiudiSotto(); salvaEd(); annullabile(n + ': tolto ' + dettoP(k, q), f); }, null, 'Togli il punto ' + n)); b.appendChild(h);
+  if (descr(k, t)) b.appendChild(rigaDescr(k, t, r => { cambiaRighe(k, t.id, () => r, v()); salvaEd(true); }));
+  const voci = (lavoro(t) ? [] : righeP(k, t.id)).map(x => ({ r: x })).concat(inOrdine(childrenOf(k)[i], l, i).filter(e => !e.mancata).map(e => (e.task ? { x: e.task, key: e.id, e: e } : { ev: e })));
+  for (const o of voci) {
+    const d = el('div', 'er'); d._o = o; z.appendChild(d);
+    if (o.ev && PV.eventi.some(y => y.id === o.ev.evId)) { rigaEv(d, o.ev.evId, k); continue; }
+    if (o.ev) { d.appendChild(el('span', 'man')); d.appendChild(el('span', 'en', o.ev.title)); d.appendChild(el('span', 'sm', txtB(o.ev.txt))); continue; }
+    d.appendChild(maniglia(d, rad, y => {
+      /* una task sta solo in una sessione; una riga solo nelle routine */
+      const bb = [...rad.querySelectorAll('.eb')].filter(q => o.x ? lavoro(q._t) : !allena(q._t) && !lavoro(q._t)), c = bb.find(q => { const g = q.getBoundingClientRect(); return y >= g.top && y <= g.bottom; }) || bb.map(q => { const g = q.getBoundingClientRect(); return [Math.min(Math.abs(y - g.top), Math.abs(y - g.bottom)), q]; }).sort((p, q) => p[0] - q[0]).map(q => q[1])[0]; if (!c) return null;
+      const e = c.querySelector('.elis'); return [e, dopoY([...e.querySelectorAll('.er')], y, d) || e.querySelector('.agg')];
+    }, (c, qui) => {
+      const t2 = c.parentElement._t, f = foto(), prima = []; for (let p = c.firstChild; p && p !== qui; p = p.nextSibling) if (p !== d && p._o) prima.push(p._o); const vv = v();
+      if (o.x) {
+        const y = [...c.querySelectorAll('.er')].filter(q => q !== d && q._o && q._o.x).map(q => q._o.x.id); y.splice(prima.filter(q => q.x).length, 0, o.x.id);
+        if (t2.id !== t.id) { setCheck(k, o.key, false); o.x.gws = gwsDi(o.x.gws).filter(g => g !== t.gws && g !== t2.gws).concat(t2.gws); } y.forEach((q, m) => { PV.ordine[q] = m; });
+      } else {
+        const pr = prima.filter(q => q.r).map(q => q.r).pop(), metti = r => { r = r.filter(q => q !== o.r); r.splice(pr == null ? 0 : (r.indexOf(pr) + 1 || r.length), 0, o.r); return r; };
+        if (t2.id !== t.id) cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), vv); cambiaRighe(k, t2.id, metti, vv);
+      }
+      salvaEd(); annullabile('Spostata', f);
+    }));
+    d.appendChild(campoE('en', o.x ? o.x.nome : o.r, 'Nome', (x, era) => {
+      if (o.x) o.x.nome = x; else { cambiaRighe(k, t.id, r => r.map(q => (q === era ? x : q)), v()); if (dayChecks(k)[chiaveNota(t.id, era)]) { setCheck(k, chiaveNota(t.id, era), false); setCheck(k, chiaveNota(t.id, x), true); } o.r = x; } salvaEd(true); }));
+    if (o.x && clienteCorto(o.x.cliente)) d.appendChild(el('span', 'sm', clienteCorto(o.x.cliente)));
+    if (o.x) { const q = bt('rk', '', () => { st.ap = st.ap === o.x.id ? null : o.x.id; tutto(); }, null, 'Importanza, cliente, sessione e orario di ' + o.x.nome); q.setAttribute('aria-expanded', st.ap === o.x.id); q.appendChild(rango(o.x.rank, o.x.id)); d.appendChild(q); }
+    d.appendChild(bt('tk', '×', () => { const f = foto(); if (o.x) { togliSpunte(o.x); tstore.tasks = tstore.tasks.filter(y => y !== o.x); } else cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), v()); salvaEd(); annullabile('Tolta', f); }, null, 'Togli ' + (o.x ? o.x.nome : o.r)));
+    if (o.x && st.ap === o.x.id) z.appendChild(comandi(k, t, l, i, o.e, st, [o.e], salvaEd, true));
+  }
+  if (!allena(t) && !(lavoro(t) && !canSchedule(k)) && !(st === modL && !lavoro(t) && !voci.length)) {
+    /* in una sessione e' una task, una per ogni giorno scelto; altrove una riga della routine */
+    const d = el('div', 'er agg'), q = el('input', 'en'); q.placeholder = 'Aggiungi'; q.maxLength = 200; q.setAttribute('aria-label', 'Aggiungi in ' + n);
+    const ag = () => { const x = q.value.trim(); if (!x) return q.focus(); doppie = []; if (lavoro(t)) { for (const g of conPunto(k, t.id, v())) if (!giaC(x, g, puntoDi(g, t.id) || t)) tstore.tasks.push({ id: newId(), nome: maiu(x), desc: '', rank: 'A', cliente: null, giorno: g, gws: [t.gws], creata: new Date().toISOString() }); } else cambiaRighe(k, t.id, r => r.concat(maiu(x)), v()); if (doppie.length) avvisa(doppie[0]); q.blur(); salvaEd(); const m = [...document.querySelectorAll((stb ? '.stb' : '#list') + ' .eb')].find(y => y._t.id === t.id), m1 = m && m.querySelector('.agg input'); if (m1) m1.focus(); };
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ag(); } }); d.appendChild(el('span', 'man')); d.appendChild(q); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); z.appendChild(d);
+  }
+  b.appendChild(z); return b;
+}
+/* ---- la matita, in fondo di fianco ad «Apri tutto» ----
+   Una sola per tutta la checklist. Un tocco e ogni punto del giorno si cambia li' dov'e': nome, orari,
+   sotto-task, ordine, via, nuovo. Ogni cambio si salva da solo; «Fatto» torna alle spunte. In alto si sceglie per quali giorni vale:
+   la Routine fissa non si tocca. */
+let modL = null;
+const scriveIn = l => { const a = document.activeElement; return !!a && l.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'time')); };
+/* chi scorre: sul telefono la pagina, sul PC la colonna. Il trascinamento ne ha bisogno per scorrere ai bordi */
+const scorreL = () => { const l = $('list'); return /auto|scroll/.test(getComputedStyle(l).overflowY) && l.scrollHeight > l.clientHeight + 1 ? l : document.scrollingElement; };
+const radL = { querySelectorAll: q => $('list').querySelectorAll(q), get scrollTop() { return scorreL().scrollTop; }, set scrollTop(v) { scorreL().scrollTop = v; }, getBoundingClientRect: () => ({ top: $('top').getBoundingClientRect().bottom, bottom: cmB.getBoundingClientRect().top }) };
+/* c'e' solo nei giorni che si possono cambiare: oggi e quelli dopo */
+function paintMat() { const b = $('mat'); if (!b) return; b.hidden = fissa || !puoEd(viewKey); fondoL.classList.toggle('si', !!modL); if (b.classList.contains('si') === !!modL && b.childNodes.length) return; b.classList.toggle('si', !!modL); b.innerHTML = modL ? 'Fatto' : ico('pe'); b.setAttribute('aria-label', modL ? 'Fatto, torna alle spunte' : 'Modifica la checklist'); }
+function matita() {
+  /* resta sotto gli occhi il punto che stava guardando */
+  const l = $('list'), su = radL.getBoundingClientRect().top, p = [...l.querySelectorAll('[data-tappa]')].find(x => x.getBoundingClientRect().bottom > su + 12), y = p && p.getBoundingClientRect().top, fermo = scorreL().scrollTop < 4;
+  if (l.contains(document.activeElement)) document.activeElement.blur(); chiudiSotto(); descAperte.clear(); Object.assign(vale, { k: '', v: 'g', n: 2 });
+  modL = modL ? null : { k: viewKey, ap: null }; render(); const q = p && l.querySelector('[data-tappa="' + CSS.escape(p.dataset.tappa) + '"]'); if (q && !fermo) radL.scrollTop += q.getBoundingClientRect().top - y; else if (fermo) radL.scrollTop = 0;
+}
+function giornataMod(k, l, g, list) {
+  if (modL.k !== k) modL = { k: k, ap: null }; modL.dopo = false;
+  const h = el('li', 'edv'); h.appendChild(valePer(k)); list.appendChild(h);
+  l.forEach((t, i) => {
+    const li = el('li', 'edp'), b = blocco(k, i, modL, radL), v = visto(k, t); li.dataset.tappa = t.id; if (norma(v) !== norma(nomeTappa(t))) b.querySelector('.eh').after(el('p', 'edn', v));
+    li.appendChild(b); list.appendChild(li); rows.push({ t: t, el: li, evs: g[i] });
+  });
+  /* un punto nuovo: nome e ora. Senza la fine e' una riga con la sola ora, come «Lavarsi i denti» */
+  const n = modL.nuovo = modL.nuovo || { t: '', da: null, a: null }, li = el('li', 'edp nuovo'), d = el('div', 'eh'), q = el('input', 'en'), wa = oraE('Inizio del nuovo punto', n.da), wb = oraE('Fine del nuovo punto', n.a);
+  q.placeholder = 'Nuovo punto'; q.maxLength = 200; q.value = n.t; q.setAttribute('aria-label', 'Nuovo punto'); q.addEventListener('input', () => { n.t = q.value; }); wa.campo.addEventListener('change', () => { n.da = minV(wa.campo.value); }); wb.campo.addEventListener('change', () => { n.a = minV(wb.campo.value); });
+  const ag = () => {
+    const x = maiu(q.value.trim()); if (!x) return q.focus(); if (n.da == null) { avvisa('A che ora?'); q.blur(); try { wa.campo.showPicker(); } catch (e) { wa.campo.focus(); } return; }
+    const f = foto(), v = quale(k), da = n.da, a = n.a > n.da ? n.a : null; q.blur(); nuovoPunto(k, x, da, a, v); modL.nuovo = null; salvaEd(); annullabile(x + ', ' + (a ? oraDa(da) + '–' + oraDa(a) : oraDa(da)), f);
+  };
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ag(); } }); for (const x of [q, wa, wb, bt('tk', '', ag, 'pi', 'Aggiungi il punto')]) d.appendChild(x); li.appendChild(d); list.appendChild(li);
+}
+/* ---- doppio tocco su un nome nella checklist: si cambia li'. Vale solo per quel giorno; Invio o un tocco
+   fuori salva, Esc lascia com'era. Il primo tocco fa quello di sempre, il secondo lo disfa e apre il nome ---- */
+{
+  let ult = { q: '', ora: 0 }; const L = $('list');
+  const cosa = n => {
+    if (fissa || modL || !puoEd(viewKey) || !n.closest) return null; const p = n.closest('.pt[data-tappa]'); if (!p) return null; const id = p.dataset.tappa, t = puntoDi(viewKey, id); if (!t) return null;
+    const pn = n.closest('.pnome'); if (pn) return { q: 'p' + id, n: pn, val: nomeTappa(t), lab: 'Nome del punto', t: t, salva: v => cambiaV(viewKey, id, { t: v }, 'g') };
+    const x = n.closest('.x'), li = x && x.closest('li[data-cosa]'); if (!li) return null; const q = li.dataset.cosa, y = findTask(q), e = PV.eventi.find(z => z.id === q);
+    if (y) return y.evento ? null : { q: 't' + q, n: x, val: y.nome, lab: 'Nome della task', salva: v => { for (const z of serieDi(q)) z.nome = v; } };
+    if (e) return { q: 'e' + q, n: x, val: e.title, lab: 'Nome dell\'appuntamento', salva: v => { e.title = v; caricaEventi(); } };
+    return righeP(viewKey, id).includes(q) ? { q: 'r' + id + q, n: x, val: q, lab: 'Riga', salva: v => cambiaRighe(viewKey, id, r => r.map(z => (z === q ? v : z)), 'g') } : null;
+  };
+  const scrivi = o => {
+    const i = el('input', 'rinomina'); i.value = o.val; i.maxLength = 200; i.setAttribute('aria-label', o.lab); let fatto = false;
+    const chiudi = si => { if (fatto) return; fatto = true; const v = maiu(i.value.trim()); i.remove(); if (!si || !v || v === o.val) return render(); const f = foto(), k = viewKey; o.salva(v); salvaTutto(); render(); annullabile('Ora si chiama «' + v + '»' + (o.t ? ', solo ' + quandoP(k) : ''), f); };
+    i.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); chiudi(true); } else if (ev.key === 'Escape') { ev.preventDefault(); chiudi(false); } }); i.addEventListener('blur', () => chiudi(true)); i.addEventListener('click', ev => ev.stopPropagation());
+    o.n.textContent = ''; o.n.appendChild(i); i.focus(); i.select();
+  };
+  L.addEventListener('click', ev => {
+    if (ev.target.closest && ev.target.closest('.rinomina')) return; const o = cosa(ev.target), ora = performance.now(); if (!o) { ult.q = ''; return; }
+    if (o.q !== ult.q || ora - ult.ora > 420) { ult = { q: o.q, ora: ora, aperti: JSON.stringify([aperti, PV.chiusi, [...lette]]) }; return; }
+    ev.stopPropagation(); ev.preventDefault(); const q = ult; ult = { q: '', ora: 0 };
+    if (o.t && infoDi(o.t, viewKey)) return avvisa('Qui si legge la dieta: si cambia da Workout, Dieta');
+    /* quello che il primo tocco ha aperto o chiuso torna com'era */
+    if (JSON.stringify([aperti, PV.chiusi, [...lette]]) !== q.aperti) { const [a, ch, le] = JSON.parse(q.aperti); aperti = a; PV.chiusi = ch; lette.clear(); for (const z of le) lette.add(z); salvaPV(); render(); }
+    const sel = o.q[0] === 'p' ? L.querySelector('.pt[data-tappa="' + CSS.escape(o.q.slice(1)) + '"] .pnome') : [...L.querySelectorAll('li[data-cosa]')].find(z => z.dataset.cosa === (o.q[0] === 'r' ? o.val : o.q.slice(1))); o.n = o.q[0] === 'p' ? sel : sel && sel.querySelector('.x'); if (o.n) scrivi(o);
+  }, true);
+}
+$('list').addEventListener('focusout', () => setTimeout(() => { if (modL && modL.dopo && !scriveIn($('list'))) tutto(); }, 300));
+/* un appuntamento: nome, inizio, fine, via */
+const inizioFine = (k, s, e) => ({ start: k + 'T' + oreV(s), end: k + 'T' + oreV(e > s ? e : Math.min(1439, s + 60)) });
+function rigaEv(d, id, k) {
+  const y = PV.eventi.find(q => q.id === id), wa = oraE('Inizio di ' + y.title, minV(y.start.slice(11))), wb = oraE('Fine di ' + y.title, minV(y.end.slice(11))); d.classList.add('app');
+  const ora = q => () => { const s = minV(wa.campo.value); let e = minV(wb.campo.value); if (s == null) { wa.campo.value = y.start.slice(11, 16); wa.dis(); return; } if (q === wa && e != null && e <= s) e = s + minV(y.end.slice(11)) - minV(y.start.slice(11)); Object.assign(y, inizioFine(k, s, Math.min(1439, e))); caricaEventi(); salvaEd(true); setTimeout(() => { if ($('stbv') || pagina || modL) tutto(); }, 260); };
+  wa.campo.addEventListener('change', ora(wa)); wb.campo.addEventListener('change', ora(wb));
+  d.appendChild(el('span', 'man')); d.appendChild(campoE('en', y.title, 'Nome dell\'appuntamento', v => { y.title = v; caricaEventi(); salvaEd(true); })); d.appendChild(wa); d.appendChild(wb);
+  d.appendChild(bt('tk', '×', () => { const f = foto(); PV.eventi = PV.eventi.filter(q => q !== y); caricaEventi(); salvaEd(); annullabile('Appuntamento tolto', f); }, null, 'Togli ' + y.title));
+}
+/* ---- l'editor sui giorni veri ----
+   Si apre toccando l'orario di un punto. E' la stessa pagina dell'editor (routine-week.html), con le date al posto della
+   settimana di base: quello che si sposta vale solo per quel giorno, e da li' si allarga ad altri giorni con un tocco.
+   La Routine fissa resta l'editor blu, e ora e' una pagina come le altre: il campo in basso si vede e scrive nella base. */
+let ED = { lun: lunediDi(oggiK()), k: oggiK(), id: null }, altriG = null;
+const SETT_AV = 8, giornoEd = () => ED.k, giorniEd = () => [0, 1, 2, 3, 4, 5, 6].map(n => kPiu(ED.lun, n));
+function apriGiorni(k, id) { chiudiSotto(); ED = { lun: lunediDi(k), k: k, id: id || null }; chiudiTutto(); vai('modifica'); }
+/* la pagina con la cornice: si crea una volta, poi si ridisegna da sola quando cambia qualcosa */
+function cornice(tipo, tit) {
+  let p = $('pag'); if (p && p.dataset.ed === tipo) return; if (p) p.remove();
+  p = el('section', 'pag edi'); p.id = 'pag'; p.dataset.ed = tipo; p.setAttribute('aria-label', tit); const f = el('iframe', 'rtframe'); f.title = tit;
+  if (window.PROVA) f.srcdoc = tipo === 'date' ? PROVA_R.replace('<head>', '<head><script>window.DATE_ED=1<\/script>') : PROVA_R; else f.src = 'routine-week.html' + (tipo === 'date' ? '?date=1' : '');
+  p.appendChild(f); document.body.appendChild(p);
+}
+PAGINE.modifica = () => { cornice('date', 'Modifica i giorni'); for (const fn of dateAscolta) { try { fn(); } catch (e) { dateAscolta.delete(fn); } } };
+PAGINE.fissa = () => cornice('fissa', 'Routine fissa');
+window.apriRoutine = fuoco => { rtFuoco = fuoco || { day: view.getDay(), sid: null }; const v = vedeDopo; if (pagina) chiudiPagina(); vedeDopo = v; vai('fissa'); };
+window.RoutineWeek.chiudi = () => { if (pagina && pagina.n === 'fissa') { chiudiPagina(); rtFuoco = null; render(); } };
+const dateAscolta = new Set(), spezzaId = q => { const i = q.indexOf('|'); return [q.slice(0, i), q.slice(i + 1)]; }, oreP = (da, a) => (a > da ? oraB(da) + '–' + oraB(a) : oraB(da));
+const puoEd = k => k >= oggiK();
+/* un punto passa a un altro giorno, con le sue task se e' una sessione */
+function portaPunto(k, id, kk, da, a) {
+  const l = routineFor(k), t = l.find(x => x.id === id), d = diData(kk), la = routineFor(kk), nu = la.some(x => x.id === id) ? newId() : id; let g = t.gws; if (g != null && la.some(x => x.gws === g)) { g = 0; while (la.some(x => x.gws === g)) g++; }
+  const mie = g == null ? [] : tstore.tasks.filter(x => x.giorno === k && !x.evento && gwsDi(x.gws).includes(t.gws)), base = settimana().sess.concat(PV.gioWC).find(x => idS(x) === id) || (diData(k).agg || []).find(x => x.id === id) || {};
+  (d.agg = d.agg || []).push({ id: nu, da: da, a: a, t: nomeTappa(t), g: g, linea: !!t.linea, nota: righeP(k, id).join('\n'), cat: base.cat || '' }); prCache = {};
+  if (t.pasto) d.agg[d.agg.length - 1].pasto = t.pasto; for (const x of mie) { togliSpunte(x); x.giorno = kk; x.gws = [g]; const o = PV.orari[x.id]; if (o) { o.da += da - t.da; if (o.a) o.a += da - t.da; } }
+  togliPunto(k, id, 'g'); return nu;
+}
+/* dopo uno spostamento: dove vale, «Altri giorni» e Annulla */
+function dopoEd(t, f, altri) {
+  salvaEd(); annullabile(t, f); if (altri) $('undo').querySelector('.undob').before(bt('undob undoa', 'Altri giorni', () => { nascondiUndo(); apriAltri(altri, f); }));
+}
+{ const _m = mostraUndo; mostraUndo = (t, f) => { const x = document.querySelector('#undo .undoa'); if (x) x.remove(); _m(t, f); }; }
+window.RoutineDate = {
+  tema: window.RoutineWeek.tema, tinta: () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+  get: () => ({ cats: settimana().cats, settings: settimana().settings, k: ED.k, id: ED.id, prima: ED.lun > lunediDi(oggiK()), dopo: ED.lun < kPiu(lunediDi(oggiK()), 7 * SETT_AV),
+    giorni: giorniEd().map(k => { const l = routineFor(k), ch = childrenOf(k), c = dayChecks(k), v = window.RoutineWeek.versioneDi(k);
+      return { k: k, num: +k.slice(8), mese: fGc.format(new Date(k + 'T00:00:00')).split(' ')[2], oggi: k === oggiK(), puo: puoEd(k), ver: v, mano: aMano(k) > 0, sess: l.map((t, i) => ({ id: t.id, da: t.da, a: t.linea ? t.da : fineTappa(l, i), t: visto(k, t), linea: !!t.linea, col: t.col || 0,
+        cose: inOrdine(ch[i], l, i).filter(e => !e.mancata).map(e => (e.task ? { t: e.task.nome, fatta: !!c[e.id] } : { t: txtB(e.txt.split('–')[0]) + ' ' + e.title, ev: true })) })) }; }) }),
+  giorno: k => { ED.k = k; ED.id = null; disCampo(); }, settimana: n => { ED.lun = kPiu(ED.lun, 7 * n); ED.k = kPiu(ED.k, 7 * n); if (ED.lun <= oggiK() && oggiK() < kPiu(ED.lun, 7) && ED.k < oggiK()) ED.k = oggiK(); disCampo(); },
+  versione: (k, si) => { const f = foto(); window.RoutineWeek.scegli(k, si); annullabile(maiu(lungo(k)) + ': ' + (si ? PV.ver[wdDi(k)].nome : 'base'), f); },
+  base: k => { const f = foto(); for (const n of ['cam', 'via', 'agg']) delete diData(k)[n]; dopoEd('Tornata alla base', f); },
+  sposta: (q, kk, da, a) => { const [k, id] = spezzaId(q), t = puntoDi(k, id); if (!t || !puoEd(k) || !puoEd(kk)) return tutto(); const f = foto(), n = visto(k, t); if (kk === k) cambiaUno(k, id, { da: da, a: a, linea: !!t.linea }); else portaPunto(k, id, kk, da, a);
+    ED.k = kk; dopoEd((kk === k ? '' : quandoP(kk) + ' ') + oreP(da, a) + ', ' + n, f, kk === k && { k: k, id: id, da: da, a: a, n: n }); },
+  crea: (k, da, a) => { if (!puoEd(k)) return; const f = foto(), id = newId(); ED.k = k; diData(k).agg = (diData(k).agg || []).concat({ id: id, da: da, a: a, t: a > da ? 'Nuovo punto' : 'Nuova linea', g: null, linea: !(a > da), nota: '' }); dopoEd('Aggiunto, ' + oreP(da, a), f); scriviNome(k, id); },
+  /* il + in alto: nel primo posto libero di quel giorno, poi si trascina dove serve */
+  nuovo: (k, cosa) => { if (!puoEd(k)) k = oggiK(); const ora = new Date(), l = routineFor(k), dal = k === oggiK() ? Math.min(22, ora.getHours() + 1) * 60 : 480, pieno = m => l.some((t, i) => !t.linea && t.da < m + 60 && fineTappa(l, i) > m), liberi = Array.from({ length: 95 }, (_, i) => i * 15).filter(m => m >= dal && m <= 1380 && !pieno(m)), h = liberi.length ? liberi[0] : dal; if (cosa !== 'ev') return window.RoutineDate.crea(k, h, cosa === 'linea' ? h : h + 60);
+    const f = foto(), id = newId(); ED.k = k; PV.eventi.push(Object.assign({ k: k, id: id, title: 'Nuovo appuntamento' }, inizioFine(k, h, h + 60))); caricaEventi(); dopoEd('Appuntamento, ' + oreP(h, h + 60), f); const i = childrenOf(k).findIndex(l => l.some(e => e.evId === id)); if (i >= 0) scriviNome(k, routineFor(k)[i].id, 'Nuovo appuntamento'); },
+  togli: q => { const [k, id] = spezzaId(q), t = puntoDi(k, id); if (!t || !puoEd(k)) return; const f = foto(); togliPunto(k, id, 'g'); dopoEd(visto(k, t) + ': tolto ' + quandoP(k), f); },
+  apri: q => { const [k, id] = spezzaId(q); apriSotto(k, id, puoEd(k)); if (stb) stb.ore = performance.now(); },
+  chiudi: () => chiudiPagina(), ascolta: (fn, on) => { if (on === false) dateAscolta.delete(fn); else dateAscolta.add(fn); }
+};
+/* appena creato si scrive il nome: il testo e' gia' scelto, basta scrivere */
+function scriviNome(k, id, nome) { apriSotto(k, id, true); if (stb) stb.ore = performance.now(); const v = [...document.querySelectorAll('#stbv input.en')].find(x => !nome || x.value === nome); if (v) { v.focus(); v.select(); } }
+/* lo stesso cambio su altri giorni: si tocca e vale subito, Annulla riporta tutto com'era prima dello spostamento */
+function apriAltri(o, f) {
+  const lun = lunediDi(o.k), gg = [0, 1, 2, 3, 4, 5, 6].map(n => kPiu(lun, n)).filter(k => puoEd(k) && puntoDi(k, o.id)), su = new Set([o.k]), t0 = puntoDi(o.k, o.id), dopoF = foto(); let volte = 1;
+  const applica_ = () => { statoDa(dopoF); const date = [...su].flatMap(k => Array.from({ length: volte }, (_, n) => kPiu(k, 7 * n))).filter(k => k !== o.k);
+    for (const k of date) if (puntoDi(k, o.id)) cambiaUno(k, o.id, { da: o.da, a: o.a, linea: !!t0.linea }); salvaEd(); };
+  const dis = () => {
+    dlgV.textContent = ''; const b = el('div', 'chiusura-box altrig'), h = el('div', 'rie-t'); h.appendChild(el('h2', null, o.n)); h.appendChild(el('span', 'ptime', oreP(o.da, o.a))); b.appendChild(h);
+    const z = el('div', 'altg'); for (const k of gg) { const c = bt('chip' + (su.has(k) ? ' on' : ''), corto(k).replace(/ \S+$/, ''), () => { if (k !== o.k) { if (su.has(k)) su.delete(k); else su.add(k); applica_(); dis(); } }); c.setAttribute('aria-pressed', su.has(k)); z.appendChild(c); } b.appendChild(z);
+    const tutta = gg.every(k => su.has(k)), y = el('div', 'altg due'); if (gg.length > 1) y.appendChild(bt('chip' + (tutta ? ' on' : ''), 'Tutta la settimana', () => { if (tutta) { su.clear(); su.add(o.k); } else gg.forEach(k => su.add(k)); applica_(); dis(); }));
+    const m = bt('chip' + (volte > 1 ? ' on' : ''), su.size > 1 ? 'Più settimane' : 'Più ' + piuGiorni(o.k), () => { volte = volte > 1 ? 1 : 2; applica_(); dis(); }); y.appendChild(m); b.appendChild(y);
+    if (volte > 1) { const r = el('div', 'volte'), piu = q => () => { volte = Math.max(2, Math.min(26, volte + q)); applica_(); dis(); }; r.appendChild(bt('tk', '−', piu(-1), null, 'Una settimana in meno')); r.appendChild(el('b', null, volte + ' settimane')); r.appendChild(bt('tk', '+', piu(1), null, 'Una settimana in più')); r.appendChild(el('span', null, 'fino a ' + corto(kPiu([...su].sort().pop(), 7 * (volte - 1))))); b.appendChild(r); }
+    const w = el('div', 'chiusura-btn'), chiudi = fn => () => { dlgV.oncancel = null; dlgV.close(); fn(); }, fatto = chiudi(() => annullabile(o.n + ', ' + oreP(o.da, o.a) + (su.size * volte > 1 ? ', ' + su.size * volte + ' giorni' : ''), f)); dlgV.oncancel = fatto;
+    w.appendChild(bt('btn', 'Annulla', chiudi(() => rimetti(f)))); w.appendChild(bt('btn btn-ok', 'Fatto', fatto)); b.appendChild(w); dlgV.appendChild(b);
+  };
+  dis(); dlgV.showModal();
+}
+for (const n of ['editor', 'pesca']) $(n).addEventListener('close', () => { if (stb || revCli || pagina) tutto(); });
+/* tre gruppi: i miei, quelli in stand-by (PV.fermi: vecchi, per ora non pagano) e quelli che segue Gabriele
+   (PV.spenti: tolti dalla bolla «Miei»), che nell'app non si vedono. Un cliente nuovo e' mio da solo. Task e dati restano sempre */
+const mioCl = x => !x.mia && !PV.spenti[x.id], attivo = x => mioCl(x) && !PV.fermi[x.id];
+const mettiFermo = (id, via) => { delete PV.spenti[id]; if (via) PV.fermi[id] = 1; else delete PV.fermi[id]; };
+/* dove si sceglie un cliente ci sono i miei e le mie attivita'; quello gia' scelto resta scritto */
+window.clienteVisto = c => c.mia || attivo(c) || !!(ed && ed.cliente === c.id);
+{ const _gc = gruppiCliente; gruppiCliente = (l, mie) => _gc(l, mie).filter(o => mie || o.tasks.length || attivo(CLIENTI.find(x => x.id === o.g.k))); }      /* chi ha ancora task da fare si vede lo stesso, se no si perdono */
+function standby(c, scrivi) {
+  const v = CLIENTI.filter(mioCl), giu = v.filter(x => PV.fermi[x.id]), su = v.filter(attivo), sposta = (x, via) => { const f = foto(); mettiFermo(x.id, via); salvaPV(); scrivi(); annullabile(x.nome + (via ? ' in stand-by' : ' di nuovo attivo'), f); };
+  const h = el('div', 'sbt'); h.appendChild(el('h3', null, 'In stand-by')); if (su.length) h.appendChild(bt('pb', 'Sposta qui un cliente', () => apriFoglio('Sposta in stand-by', su.map(x => ({ k: x.id, lab: x.nome })), id => { const x = CLIENTI.find(y => y.id === id); if (x) sposta(x, true); }))); c.appendChild(h);
+  for (const x of giu) { const r = el('div', 'cli fermo'); r.dataset.cl = x.id; r.appendChild(el('span', 'nomes', x.nome)); if (x.tag) r.appendChild(el('span', 'sm', x.tag)); r.appendChild(bt('pb', 'Riattiva', () => sposta(x, false), null, 'Riattiva ' + x.nome)); c.appendChild(r); }
+  const r = el('div', 'cli nuovo'), n = el('input'); n.placeholder = 'Nuovo in stand-by'; n.maxLength = 60; n.setAttribute('aria-label', 'Nuovo cliente in stand-by');
+  const ag = () => { const t = n.value.trim(); if (!t) return n.focus(); nuovoCliente(t, false); mettiFermo(CLIENTI[CLIENTI.length - 1].id, true); salvaPV(); scrivi(); };
+  n.addEventListener('keydown', e => { if (e.key === 'Enter') ag(); }); r.appendChild(n); r.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi in stand-by')); c.appendChild(r);
+}
+const dlgA = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'attivi'; document.body.appendChild(d); d.addEventListener('close', () => tutto()); return d; })();
+function scegliAttivi() {
+  const box = el('div', 'chiusura-box'), h = el('div', 'rtit'), n = el('b'), ul = el('ul', 'vaz rvoci'), v = CLIENTI.filter(x => !x.mia && (PV.spenti[x.id] || !PV.fermi[x.id])); h.appendChild(el('h2', 'chiusura-tit', 'Clienti gestiti da me')); h.appendChild(n); box.appendChild(h);
+  const conta = () => { n.textContent = v.filter(attivo).length + ' su ' + v.length; };
+  for (const x of v) {
+    const li = el('li'), b = bt('rv', '', () => { if (attivo(x)) PV.spenti[x.id] = 1; else delete PV.spenti[x.id]; salvaPV(); dis(); }); b.setAttribute('role', 'checkbox'); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, x.nome));
+    const dis = () => { li.className = attivo(x) ? 'si' : ''; b.setAttribute('aria-checked', attivo(x)); conta(); }; dis(); li.appendChild(b); ul.appendChild(li);
+  }
+  box.appendChild(ul); const z = el('div', 'chiusura-btn'); z.appendChild(bt('btn btn-ok', 'Fine', () => dlgA.close())); box.appendChild(z); dlgA.textContent = ''; dlgA.appendChild(box); dlgA.showModal();
+}
+/* ---- il piano di due settimane di ogni cliente ----
+   PV.piani[cliente] = [{ id, dal, ob, cose: [{ id, t, ok, task }], vis, visT, visQ, prob, probT }]. Un piano va fino al prossimo
+   venerdi' del report ai clienti: da li' diventa «le scorse due settimane» e se ne apre uno nuovo. `vis` e `visT` sono il Check
+   visibilita' e la situazione che ci ho scritto, `visQ` quando. L'obiettivo non si chiede piu': quelli gia' scritti restano. */
+const giorniTra = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
+const finePiano = dal => kPiu('2026-12-25', 14 * Math.max(1, Math.floor(giorniTra('2026-12-25', dal) / 14) + 1));
+const pianiDi = id => PV.piani[id] || [];
+const pianoOra = id => pianiDi(id).find(p => finePiano(p.dal) > oggiK()) || null;
+const pianoPrima = id => pianiDi(id).filter(p => finePiano(p.dal) <= oggiK()).pop() || null;
+function apriPiano(id) { let p = pianoOra(id); if (!p) { p = { id: 'p' + finePiano(oggiK()), dal: oggiK(), ob: '', cose: [] }; (PV.piani[id] = pianiDi(id)).push(p); } return p; }
+/* il giorno in cui la task di una cosa e' andata in archivio: per id, o per nome in quelle archiviate prima della r127 */
+const archiviata = x => Object.keys(archivio).find(k => archivio[k].some(y => (y.id ? y.id === x.task : y.nome === x.t)));
+/* fatta: lo dico io; se non l'ho detto, vale la spunta della task che ne ho tirato fuori */
+function cosaFatta(x) {
+  if (x.ok != null) return x.ok; if (!x.task) return false; const t = findTask(x.task);
+  return t ? fattaMenu(t) || !!(t.giorno && taskFatta(t, dayChecks(t.giorno))) : !!archiviata(x);
+}
+/* una cosa del piano la cui task e' stata cancellata non c'e' piu' */
+const viva = x => !x.task || !!taskDi(x) || cosaFatta(x);
+/* il nome e il giorno di adesso: la task si cambia anche dalla pagina Task */
+const nomeCosa = x => { const t = taskDi(x); if (t) return t.nome; const k = x.task && archiviata(x), y = k && archivio[k].find(z => z.id === x.task); return (y && y.nome) || x.t; };
+const quandoCosa = x => { const t = taskDi(x); return t ? (fattaMenu(t) ? dayKey(new Date(t.fatta)) : t.giorno || null) : (cosaFatta(x) && archiviata(x)) || null; };
+/* passata a un altro cliente, o cancellata: non e' piu' fra le sue */
+const coseVive = (p, cid) => (p ? p.cose : []).filter(x => viva(x) && (!taskDi(x) || taskDi(x).cliente === cid));
+/* un problema e' anche una task del cliente, «Risolvere: …», importanza A. Spuntata la task, il problema e'
+   risolto. probK = la task, probQ = quando l'ho scritto, probS = i problemi chiusi: [{ id, t, q, f }]. Si leggono in Storico › Clienti */
+const RISOLVI = 'Risolvere: ', probTask = p => (p && p.probK ? { task: p.probK, t: RISOLVI + (p.probT || '') } : null);
+const probOn = p => !!(p && p.prob) && !(p.probK && cosaFatta(probTask(p)));
+function taskProb(cid) {
+  const p = apriPiano(cid), t = (p.probT || '').trim(); if (!p.prob || !t) return false; if (!p.probQ) p.probQ = oggiK();
+  const k = p.probK && taskDi(probTask(p)); if (k) { if (k.nome === RISOLVI + t) return false; k.nome = RISOLVI + t; } else { if (p.probK && cosaFatta(probTask(p))) return false; cosaCl(cid, RISOLVI + t, { rank: 'A' }); p.probK = p.cose[p.cose.length - 1].task; for (const x of p.cose) { const y = taskDi(x); if (y && y.nome === RISOLVI + t) p.probK = y.id; } }
+  const x = p.cose.find(y => y.task === p.probK); if (x) x.t = RISOLVI + t; touch(); saveLocal(); return true;
+}
+/* il problema non c'e' piu': resta nello storico, e la sua task ancora da fare se ne va */
+function chiudiProb(p) {
+  const x = probTask(p), fatta = x && cosaFatta(x);
+  if ((p.probT || '').trim()) (p.probS = p.probS || []).push({ id: newId(), t: p.probT.trim(), q: p.probQ || '', f: (fatta && quandoCosa(x)) || oggiK() });
+  if (x && !fatta) { const y = findTask(p.probK); if (y) togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z.id !== p.probK); p.cose = p.cose.filter(z => z.task !== p.probK); touch(); saveLocal(); }
+  p.prob = false; delete p.probT; delete p.probK; delete p.probQ;
+}
+function mettiProb(cid, t) { const p = apriPiano(cid); if (p.prob && !probOn(p)) chiudiProb(p); p.prob = true; if (t) p.probT = t; taskProb(cid); }
+/* il giorno in cui una cosa e' stata scritta: sta nel suo id */
+const natoIl = id => { const n = parseInt(String(id).slice(1, 9), 36); return n > 1.6e12 && n < 4e12 ? dayKey(new Date(n)) : ''; };
+/* le task scritte qui per il cliente, fino al prossimo report, piu' quelle date dalla review di prima, anche se il report e' gia' passato. Quelle create altrove restano fuori: sono roba in piu'.
+   */
+function taskCliente(cid) {
+  const da = kPiu(giorniRev()[0], -1), v = coseVive(pianoPrima(cid), cid).filter(x => natoIl(x.id) >= da).concat(coseVive(pianoOra(cid), cid)).map(x => ({ nome: nomeCosa(x), k: quandoCosa(x), on: cosaFatta(x), cosa: x }));
+  return v.map((x, i) => [x, i]).sort(([a, i], [b, j]) => (a.k || '9') < (b.k || '9') ? -1 : (a.k || '9') > (b.k || '9') ? 1 : i - j).map(x => x[0]);
+}
+function testoReport(cl) {
+  const p = pianoPrima(cl.id), o = pianoOra(cl.id) || { cose: [] }, r = [cl.nome], punti = l => l.map(x => '- ' + nomeCosa(x)), aPar = q => x => !q.probK || x.task !== q.probK;      /* il problema aperto si dice in fondo, non due volte */
+  if (p) { const si = p.cose.filter(cosaFatta), no = p.cose.filter(x => !cosaFatta(x)).filter(aPar(p)); r.push('', 'Ultime due settimane' + (p.ob ? ': ' + p.ob : '')); if (si.length) r.push('Fatto:', ...punti(si)); if (no.length) r.push('Non fatto:', ...punti(no)); }
+  const v = coseVive(o, cl.id).filter(x => !probOn(o) || aPar(o)(x)); if (o.ob || v.length) r.push('', 'Prossime due settimane' + (o.ob ? ': ' + o.ob : ''), ...punti(v));
+  /* il giorno del report si apre un periodo nuovo: finche' non riscrivo visibilita' o problema valgono quelli del periodo appena chiuso */
+  const V = o.vis || o.visT || !p ? o : p, B = probOn(o) ? o : probOn(p) ? p : null;
+  r.push('', 'Check visibilità: ' + (V.vis || V.visT ? 'fatto' : 'da fare')); if (V.visT) r.push(V.visT.trim()); if (B) r.push('Problema' + (B.probT ? ': ' + B.probT : ''));
+  return r.join('\n');
+}
+function copia(t) {
+  const vecchio = () => { const a = el('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } finally { a.remove(); } };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).catch(vecchio); else vecchio();
+}
+/* le task di un cliente che sto scrivendo e non ho ancora mandato: restano su questo apparecchio */
+const BOZZEK = window.PROVA ? 'prova-bozze-cl' : 'gwgab-bozze-cl-v1', bozzeCl = readStore(BOZZEK);
+const mettiBz = (id, t) => { if (t.trim()) bozzeCl[id] = t; else delete bozzeCl[id]; writeStore(BOZZEK, bozzeCl); };
+let revCli = null, visAp = null; const tclAp = {};
+const campoTask = () => document.querySelector('.rc.ap .cmr textarea');
+/* una riga, una task: passa dal campo in basso, cosi' il giorno e la sessione si capiscono come nel resto dell'app */
+function mandaCl(cl, q) {
+  const t = q.q.value.trim(); if (!t) return q.q.focus(); q.q.blur(); q.metti(''); mettiBz(cl.id, '');
+  cm.coda.push({ t: t, c: { tipo: 'piano', id: cl.id, nome: cl.nome, solo: true } }); salvaB(); gira();
+  if (topo.matches && !dlgV.open && campoTask()) campoTask().focus();
+}
+function elencoCl(d, cl, v) {
+  const gr = (t, l) => {
+    if (!l.length) return; const h = el('p', 'tclh', t), u = el('ul', 'tcl'), id = cl.id + t, quante = l.length > 10 && !tclAp[id] ? 8 : l.length; h.appendChild(el('b', null, ' ' + l.length)); d.appendChild(h);
+    for (const x of l.slice(0, quante)) {
+      const li = el('li', x.on ? 'si' : ''), tk = taskDi(x.cosa), r = tk ? bt('tclr', '', () => openEditor(tk.id), null, 'Cambia: ' + x.nome) : el('div', 'tclr'); r.appendChild(el('i', null, x.on ? '✓' : '○')); r.appendChild(el('span', null, x.nome)); li.appendChild(r);   /* un tocco apre la stessa finestra della pagina Task */
+      /* scritta prima che ogni cosa da fare diventasse una task: si mette nella pool con un tocco */
+      if (!x.cosa.task && !x.on) li.appendChild(bt('pb', '+ task', () => { const f = foto(); x.cosa.task = newId(); tstore.tasks.push({ id: x.cosa.task, nome: x.nome, desc: '', rank: 'A', cliente: cl.id, giorno: null, gws: null, creata: new Date().toISOString() }); touch(); saveLocal(); salvaPV(); tutto(); annullabile('Task nella pool', f); }, null, 'Metti nella pool: ' + x.nome));
+      else if (x.k || !x.on) r.appendChild(el('b', null, x.k ? corto(x.k) : 'pool'));
+      /* A, B e C sempre li' accanto: si tocca quella giusta */
+      if (tk && !x.on) { const g = el('span', 'abc'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Importanza di ' + x.nome); for (const q of RANKS) { const su = tk.rank === q, b = bt(su ? 'on' : '', '', () => { if (tk.rank === q) return; tk.rank = q; touch(); saveLocal(); tutto(); }, null, 'Importanza ' + q); b.setAttribute('aria-pressed', su); b.appendChild(su ? rango(q) : el('i', null, q)); g.appendChild(b); } li.appendChild(g); }
+      u.appendChild(li);
+    }
+    d.appendChild(u); if (quante < l.length) d.appendChild(bt('pb tclp', 'Altre ' + (l.length - quante), () => { tclAp[id] = true; tutto(); }));
+  };
+  gr('Fatte', v.filter(x => x.on)); gr('Da fare', v.filter(x => !x.on));
+}
+function revClienti(c) {
+  const tc = CLIENTI.filter(x => !x.mia && (PV.spenti[x.id] || !PV.fermi[x.id])), sc = bt('pb scegli', 'Scegli i clienti', scegliAttivi); sc.appendChild(el('b', null, tc.filter(attivo).length + '/' + tc.length));
+  const v = CLIENTI.filter(attivo); if (!v.length) c.appendChild(el('p', 'nt', 'Nessun cliente attivo'));
+  for (const cl of v) {
+    const ap = revCli === cl.id, p = pianoPrima(cl.id), o = pianoOra(cl.id), T = taskCliente(cl.id), su = T.length ? T.filter(x => x.on).length + ' su ' + T.length : '', box = el('div', 'rc' + (ap ? ' ap' : '')), h = bt('rcl', '', () => { revCli = ap ? null : cl.id; visAp = null; tutto(); }); box.dataset.cl = cl.id;
+    h.setAttribute('aria-expanded', ap); h.appendChild(el('span', 'pnome', cl.nome));
+    if (probOn(o) || probOn(p)) h.appendChild(el('span', 'rcp', 'problema'));
+    if (o && o.vis) h.appendChild(el('span', 'rcv', 'visibilità ✓'));
+    if (su) h.appendChild(el('span', 'rcn', su)); h.appendChild(el('em', null, ap ? '▴' : '▾')); box.appendChild(h); c.appendChild(box);
+    if (!ap) continue;
+    const d = el('div', 'rcd'), tit = (t, q) => { const x = el('p', 'rct'); x.appendChild(el('b', null, t)); if (q) x.appendChild(el('span', null, q)); d.appendChild(x); return x; }, salva = () => salvaPV(), q = o || { ob: '', cose: [], dal: oggiK() };
+    /* il campo unico: le task fino al prossimo report */
+    tit('Task fino a ' + lungo(finePiano(q.dal))); const z = quadro('Scrivi le task', 'Le task di ' + cl.nome, () => mandaCl(cl, z)); z.metti(bozzeCl[cl.id] || ''); z.q.dataset.scrive = 'bozza' + cl.id; z.q.leggi = () => bozzeCl[cl.id] || ''; z.q.addEventListener('input', () => mettiBz(cl.id, z.q.value)); d.appendChild(z.z);
+    /* l'obiettivo scritto prima che si togliesse il suo campo: si legge, e si puo' togliere */
+    if (q.ob) { const r = el('div', 'rcob'); r.appendChild(el('span', null, 'Obiettivo: ' + q.ob)); r.appendChild(bt('tk', '×', () => { const f = foto(); q.ob = ''; salva(); tutto(); annullabile('Obiettivo tolto', f); }, null, 'Togli l\'obiettivo')); d.appendChild(r); }
+    if (T.length) elencoCl(d, cl, T);
+    const due = el('div', 'rcs'), sp = (t, k, cls, dopo) => { const su = k === 'prob' ? probOn(q) : !!q[k], b = bt('chk ' + cls + (su ? ' si' : ''), '', () => { const f = foto(), y = apriPiano(cl.id); if (k === 'prob') { const c = (y.probT || '').trim(); if (su) { chiudiProb(y); if (c) { salva(); tutto(); return annullabile('Problema risolto', f); } } else mettiProb(cl.id); salva(); tutto(); const n = document.querySelector('.rc.ap input.rcob'); if (n) n.focus(); return; } y[k] = !y[k]; if (dopo) dopo(y); salva(); tutto(); if (dopo && y[k]) fuocoVis(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', su); b.appendChild(el('i', null, k === 'prob' ? '!' : '✓')); b.appendChild(el('span', null, t)); due.appendChild(b); };
+    /* Check visibilita': si tocca e si scrive la situazione. Finito di scrivere e' testo della pagina, cosi' Claude lo legge aprendo l'app */
+    const fuocoVis = () => { const x = document.querySelector('.rc.ap .visx'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } };
+    sp('Check visibilità', 'vis', '', y => { visAp = y.vis ? cl.id : null; }); sp('C\'è un problema', 'prob', 'ros'); d.appendChild(due);
+    if (visAp === cl.id || (q.vis && !q.visT)) {
+      const x = campoLibero('parx visx', 'La situazione della visibilità di ' + cl.nome, 'Com\'è la visibilità', 'visT' + cl.id, () => (pianoOra(cl.id) || {}).visT || '', v => { const y = apriPiano(cl.id); tieniVis(y); if (v) { y.visT = v; y.visQ = oggiK(); } else { delete y.visT; delete y.visQ; } }), s = el('p', 'solol', q.visT || '');
+      x.addEventListener('input', () => { s.textContent = x.value; }); x.addEventListener('blur', () => { if (document.hasFocus()) { visAp = null; fermo = true; } }); d.appendChild(x); d.appendChild(s);
+    } else if (q.visT) { const w = bt('vist', '', () => { visAp = cl.id; tutto(); fuocoVis(); }); w.appendChild(el('small', null, 'Visibilità' + (q.visQ ? ' · ' + lungo(q.visQ) : ''))); w.appendChild(el('p', null, q.visT)); d.appendChild(w); }
+    if (probOn(q)) { const i = el('input', 'rcob'); i.value = q.probT || ''; i.placeholder = 'Quale problema'; i.maxLength = 160; i.setAttribute('aria-label', 'Quale problema'); i.dataset.scrive = 'probT' + cl.id; i.leggi = () => (pianoOra(cl.id) || {}).probT || ''; i.addEventListener('input', () => { const v = i.value; apriPiano(cl.id).probT = v; mano.set('probT' + cl.id, { n: ++manoN, fai: () => { apriPiano(cl.id).probT = v; } }); salva(); }); i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); });
+      /* finito di scrivere entra fra le task; si ridisegna un attimo dopo, per non spostare quello che si sta toccando */
+      i.addEventListener('change', () => { if (taskProb(cl.id)) { salva(); setTimeout(tutto, 260); } }); d.appendChild(i);
+      if ((q.probT || '').trim() && !(q.probK && taskDi(probTask(q)))) d.appendChild(bt('pb rcpt', 'Metti fra le task', () => { taskProb(cl.id); salva(); tutto(); })); }
+    /* il periodo gia' chiuso: serve per il report da copiare */
+    if (p) {
+      tit('Scorse due settimane', dCorta(p.dal) + ' – ' + dCorta(finePiano(p.dal))); if (p.ob) d.appendChild(el('p', 'rco', p.ob));
+      const u = el('ul', 'rvoci piani'); for (const x of p.cose.filter(y => !T.some(z => z.cosa === y))) { const li = el('li', cosaFatta(x) ? 'si' : ''), b = bt('rv', '', () => { x.ok = !cosaFatta(x); salva(); tutto(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', cosaFatta(x)); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, nomeCosa(x))); if (cosaFatta(x) && quandoCosa(x)) b.appendChild(el('em', null, corto(quandoCosa(x)))); li.appendChild(b); u.appendChild(li); } d.appendChild(u); if (p.visT) d.appendChild(el('p', 'rco', 'Visibilità: ' + p.visT));
+      if (probOn(p)) { const r = el('div', 'rcob'); r.appendChild(el('span', null, 'Problema' + (p.probT ? ': ' + p.probT : ''))); r.appendChild(bt('tk', '×', () => { const f = foto(); chiudiProb(p); salva(); tutto(); annullabile('Problema risolto', f); }, null, 'Togli il problema')); d.appendChild(r); }      /* risolto: non va piu' nel report */
+    }
+    if (p || q.ob || q.cose.length || q.vis || q.prob) d.appendChild(bt('pb rcc', 'Copia il report', e => { copia(testoReport(cl)); e.currentTarget.textContent = 'Copiato ✓'; }));
+    box.appendChild(d);
+  }
+  c.appendChild(sc);   /* in basso a destra, sotto l'ultimo cliente */
+}
+/* il foglio dopo un appuntamento: fatto o saltato, quanto e' durato e com'e' andato */
+function foglioEsito(ctx) {
+  const e = childrenOf(ctx.k).flat().find(x => x.evId === ctx.ev), se = statoEv(ctx.ev), a = { s: se ? se.s : null, min: (se && se.min) || (e ? durataEv(e) : 0) || 30 };
+  const box = el('div', 'chiusura-box'), h = el('div', 'rtit'), due = el('div', 'esdue'), du = el('div', 'esdur'), ok = bt('btn btn-ok', 'Conferma', () => {
+    const f = foto(); ricontaEv(ctx.k, ctx.ev, () => { PV.evst[ctx.ev] = a.s === 'ok' ? { s: 'ok', min: a.min } : { s: 'no' }; }); const w = q.value.trim(); if (w) PV.esiti[ctx.ev] = w; else delete PV.esiti[ctx.ev]; salvaTutto(); dlgV.close(); annullabile(a.s === 'ok' ? 'Esito salvato' : 'Segnato saltato', f);
+  });
+  box.tabIndex = -1; box.autofocus = true; box.style.outline = 'none';
+  h.appendChild(el('h2', 'chiusura-tit', e ? e.title : ctx.nome)); if (e) h.appendChild(el('b', null, txtB(e.txt))); box.appendChild(h);
+  const q = el('textarea', 'estx'); q.rows = 1; q.placeholder = 'Com\'è andato'; q.setAttribute('aria-label', 'Com\'è andato'); q.value = PV.esiti[ctx.ev] || '';
+  const n = el('b'), passo = q => () => { a.min = Math.max(5, Math.min(600, (Math.round(a.min / 5) + q) * 5)); dis(); };
+  const f = bt('esb', 'Fatto', () => { a.s = 'ok'; dis(); }), s = bt('esb no', 'Saltato', () => { a.s = 'no'; dis(); }); due.appendChild(f); due.appendChild(s); due.appendChild(du); box.appendChild(due);
+  du.appendChild(bt('tk', '−', passo(-1), null, 'Meno')); du.appendChild(n); du.appendChild(bt('tk', '+', passo(1), null, 'Più'));
+  const dis = () => { f.classList.toggle('on', a.s === 'ok'); s.classList.toggle('on', a.s === 'no'); f.setAttribute('aria-pressed', a.s === 'ok'); s.setAttribute('aria-pressed', a.s === 'no'); du.style.visibility = a.s === 'ok' ? '' : 'hidden'; n.textContent = durataP(a.min); ok.disabled = !a.s; }; dis();
+  box.appendChild(q); const z = el('div', 'chiusura-btn'); z.appendChild(bt('btn', 'Annulla', () => dlgV.close())); z.appendChild(ok); box.appendChild(z); dlgV.textContent = ''; dlgV.appendChild(box); if (!dlgV.open) dlgV.showModal();
+}
+/* Una cosa da fare di un cliente e' subito una task, col cliente gia' messo: con giorno e sessione se ci sono, se no nella pool.
+   Se quella task c'e' gia', si collega a quella */
+function cosaCl(cid, nome, o) {
+  o = o || {}; const gia = tstore.tasks.find(y => !y.evento && y.cliente === cid && !fattaMenu(y) && norma(y.nome) === norma(nome)), id = gia ? gia.id : newId();
+  if (gia && o.k && gia.giorno === o.k && gwsDi(gia.gws).includes(o.gws)) giaC(gia.nome, o.k, routineFor(o.k).find(t => t.gws === o.gws), cid);
+  if (gia) { if (o.rank) gia.rank = o.rank; if (o.k) { togliSpunte(gia); gia.giorno = o.k; gia.gws = [o.gws]; } }
+  else tstore.tasks.push({ id: id, nome: nome, desc: o.desc || '', rank: o.rank || 'A', cliente: cid, giorno: o.k || null, gws: o.k ? [o.gws] : null, creata: new Date().toISOString() });
+  if (o.k && o.ore) PV.orari[id] = o.ore; const p = apriPiano(cid); if (!p.cose.some(x => x.task === id)) p.cose.push({ id: newId(), t: nome, task: id });
+}
+/* la situazione della visibilita', in fondo a quella che c'e' gia' */
+/* riscritta un'altra settimana, quella di prima resta nello storico: visS = [{ id, t, q }] */
+function tieniVis(p) { if (p.visT && p.visQ && lunediDi(p.visQ) !== lunediDi(oggiK())) { (p.visS = p.visS || []).push({ id: newId(), t: p.visT, q: p.visQ }); p.visQ = oggiK(); } }
+function mettiVis(cid, t) { const p = apriPiano(cid); p.vis = true; if (!t) return; tieniVis(p); p.visT = [(p.visT || '').trim(), t].filter(Boolean).join('\n'); p.visQ = oggiK(); }
+const taskDi = x => (x.task && findTask(x.task)) || null;
+function togliCosa(q, x) { q.cose = q.cose.filter(y => y !== x); const t = taskDi(x); if (t && !cosaFatta(x)) { togliSpunte(t); tstore.tasks = tstore.tasks.filter(y => y !== t); delete PV.orari[t.id]; } }
+/* «scrivere tre post, lunedì nella Golden Hour, importanza A» */
+function azCosa(v, cid) {
+  const c = CLIENTI.find(x => x.id === cid), a = { sel: null }; let k = null, id = null, ore = null, rank = null, desc = '', m;
+  if ((m = /[,\s]*(?:con )?(?:importanza|priorit[aà]|rank)\s+([abc])\b/i.exec(v))) { rank = m[1].toUpperCase(); v = v.replace(m[0], ' '); }
+  const g = giornoIn(v); if (g) { k = g.k; v = v.replace(g.m, ' '); } const P = puntiIn(v, k || oggiK()).filter(p => { const t = puntoDi(k || oggiK(), p.id); return t && lavoro(t); })[0]; if (P) { id = P.id; v = v.replace(P.m, ' '); k = k || oggiK(); }
+  if (k && !canSchedule(k)) { desc = 'Per ' + lungo(k); k = id = null; } if (k && id && (ore = oreIn(v))) { v = v.replace(ore.m, ' '); ore = ore.a > ore.da ? { da: ore.da, a: ore.a } : { da: ore.da }; }
+  const nome = pul(v.replace(/\s+/g, ' ').replace(/\s+(?:di|per|entro|il|la)\s*$/i, '')); if (!nome) return null;
+  a.txt = c.nome + ': ' + nome + (rank ? ' · importanza ' + rank : '') + (k ? ' → ' + (id ? nomeP(k, id) + ', ' : '') + quandoP(k) + (id ? '' : ', in quale punto?') : ' → nella pool');
+  if (k && !id) a.scelte = routineFor(k).filter(lavoro).map(t => [nomeTappa(t), t.id]);
+  a.fai = () => { const t = k && puntoDi(k, a.scelte ? a.sel : id); cosaCl(cid, nome, { rank: rank, desc: desc, ore: ore, k: t ? k : null, gws: t ? t.gws : null }); }; return a;
+}
+/* «l'obiettivo e' X. Devo fare A, B e C» */
+function azPianoCl(t, ctx) {
+  /* dal campo delle task: se va a capo, ogni riga e' una task com'e' scritta. Una riga col solo giorno vale per quelle sotto */
+  if (ctx.solo && /\n/.test(t)) {
+    const out = []; let testa = ''; for (const r of t.split('\n')) {
+      const x = r.replace(/^\s*(?:[-–•*]|\d+[.)])\s+/, '').trim(), g = giornoIn(x); if (!x) continue;
+      if (g && soloQuando(x.replace(g.m, ' '))) { testa = ' ' + x.replace(/[\s:,.]+$/, ''); continue; }
+      const a = azCosa(maiu(x) + (g ? '' : testa), ctx.id); if (a) out.push(a);
+    }
+    return out;
+  }
+  /* dentro un cliente, «programma per …» puo' nominarne un altro */
+  const alt = /^(?:(?:ecco|fai|crea|segna|scrivi|nuovo)\s+)?(?:il\s+|un\s+)?(?:programma|piano)\s+(?:per|di|del|della|dello)\s+(?:il\s+)?(?:cliente\s+)?([^:,.;\n]{2,60})\s*:\s*/i.exec(t);
+  if (alt && !giornoIn(alt[1])) { const c = trovaCl(alt[1]), r = t.slice(alt[0].length); if (c) return azPianoCl(r, { id: c.id, nome: c.nome }); const a = { txt: 'Non trovo il cliente «' + alt[1].trim() + '». Il programma di chi?', sel: null, frase: t, scelte: CLIENTI.filter(attivo).map(x => [x.nome, x.id]), fai: () => { for (const y of azPianoCl(r, { id: a.sel })) if (pronta(y)) y.fai(); } }; return [a]; }
+  const m = /\b(?:l'|il\s+)?obiettivo(?:\s+(?:è|e'|sarà)(?:\s+(?:di|che))?)?[\s,:]+(.+?)(?=[.;\n]|,?\s+(?:e\s+)?(?:poi\s+)?(?:devo|dobbiamo|da fare|faccio|farò)\b|,\s*(?:e\s+)?(?:poi\s+)?(?:(?:entro|per)\s+)?(?:oggi|domani|dopodomani|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica|[a-zà-ú]{2,}(?:are|ere|ire|urre|orre|arre))(?![a-zà-ú])|$)/i.exec(t), out = [];
+  if (m) { const o = maiu(m[1].trim()); out.push({ txt: 'Obiettivo: ' + o, fai: () => { apriPiano(ctx.id).ob = o; } }); t = t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length); }
+  t = t.replace(/\b(?:devo|dobbiamo|bisogna)\s+(?:fare\s+)?|\bda fare\b[\s:]*|\bcose\s*:|\b(?:faccio|farò)\b/gi, ' ');
+  /* il giorno, la sessione e l'importanza dopo una virgola restano con la loro cosa */
+  const D = '(?:(?:per|di|entro)\\s+)?(?:oggi|domani|dopodomani|' + GG.join('|') + ')§?', S = '(?:(?:nell[ao]|nel|in)\\s+)?(?:' + ALIAS.slice(0, 4).map(a => a[1]).join('|') + ')', I = '(?:con\\s+)?(?:importanza|priorit[aà])\\s+[abc]';
+  const cod = new RegExp('\\s*,\\s*(?=(?:' + D + '|' + S + '|' + I + ')(?:\\s*,?\\s*(?:' + D + '|' + S + '|' + I + '|all[ea]\\s+\\d[\\d:.]*))*\\s*(?:[,.;\\n]|\\s+e\\s|$))', 'gi');
+  /* le parole di chi pensa ad alta voce non sono task */
+  const VUOTA = /^\W*(?:e|ma|poi|allora|dunque|ok|ecco|e+h+m*|a+h+|o+h+|m+h*|be+h|s[iì]|no|anzi|niente|vediamo|cos'altro|(?:che\s+)?cosa\s+c'era|dicevo|basta)(?:[\s,]+(?:s[iì]|no|ecco|poi|allora))*\W*$/i;
+  for (const x of voci(t.replace(cod, ' '))) { if (VUOTA.test(x)) continue; const a = azCosa(maiu(x.replace(/^(?:i|il|lo|gli|un|uno)\s+|^l'/i, '')), ctx.id); if (a) out.push(a); }
+  return out;
+}
+function disegnaWidget(w, primo) {
+  const y = w.scrollTop, k = oggiK(), l = routineFor(k), a = adesso(), c = dayChecks(k); w.textContent = '';
+  l.forEach((t, i) => {
+    const q = t.id === a, b = el('div', (q ? 'qui' : '') + (c[t.id] ? ' fatto' : '')), r = el('div', 'wr');
+    r.appendChild(casella(k, t)); const wn = el('span', 'wn', visto(k, t)), wo = el('span', 'ptime', q ? orario(l, i) : oraB(t.da)); r.appendChild(wn); (q ? wn : r).appendChild(wo); b.appendChild(r);
+    if (q) { const s = sotto(k, i, true); if (s.childNodes.length) b.appendChild(s); }
+    w.appendChild(b);
+  });
+  if (primo) setTimeout(() => { const q = w.querySelector('.qui'); if (q) w.scrollTop = q.offsetTop - w.offsetTop - 60; }); else w.scrollTop = y;
+}
+function leggiFile(f, come, fn) { const r = new FileReader(); r.onload = () => fn(r.result); r[come](f); }
+/* ---- una storia si collega a un giorno, dalla Weekly Review: s.gg = { giorno: 1 }. Si legge anche nello
+   Storico di quel giorno. Aperta da li', «indietro» torna dov'ero ---- */
+let stRit = null;
+const storieDi = k => PV.storie.filter(s => s.gg && s.gg[k]), nomeSt = s => s.titolo || (s.testo || '').trim().split('\n')[0].slice(0, 60) || 'Senza titolo';
+function apriStoriaDa(id) { const q = document.querySelector('#pag .pagc'); stRit = { id: id, n: pagina.n, y: q ? q.scrollTop : 0 }; vai('storia', id); }
+function tornaDaStoria() { const r = stRit; stRit = null; if (!r) return vai('storie'); vai(r.n); setTimeout(() => { const q = document.querySelector('#pag .pagc'); if (q) q.scrollTop = r.y; }); }
+function storieGiorno(k, cambia) {
+  const l = storieDi(k); if (!l.length && !cambia) return null; const z = el('div', 'stg');
+  for (const s of l) {
+    const r = el('div', 'stgr'), b = bt('stgn', '', () => apriStoriaDa(s.id), null, 'Apri la storia: ' + nomeSt(s)); b.appendChild(el('small', null, 'Storia')); b.appendChild(el('span', null, nomeSt(s))); r.appendChild(b);
+    if (cambia) r.appendChild(bt('tk', '×', () => { const f = foto(); delete s.gg[k]; if (!Object.keys(s.gg).length) delete s.gg; salvaPV(); tutto(); annullabile('Storia scollegata', f); }, null, 'Scollega la storia: ' + nomeSt(s))); z.appendChild(r);
+  }
+  if (cambia) z.appendChild(bt('stgp', '+ Storia', ev => {
+    /* prima una nuova, poi quelle scritte piu' vicino a quel giorno */
+    const lon = s => Math.abs(giorniTra(s.q || k, k)), v = PV.storie.filter(s => !(s.gg && s.gg[k])).sort((a, b) => lon(a) - lon(b)); if (!v.length) return nuovaStoria('', 'scritta', null, k);
+    dlgTend.classList.add('lunga');      /* prima di aprirla: cosi' si mette accanto al tasto */
+    apriFoglio('Collega una storia', [{ k: 'nuova', lab: 'Scrivi una storia nuova' }].concat(v.map(s => ({ k: s.id, lab: nomeSt(s) }))), id => {
+      if (id === 'nuova') return nuovaStoria('', 'scritta', null, k); const s = PV.storie.find(x => x.id === id); if (!s) return; const f = foto(); (s.gg = s.gg || {})[k] = 1; salvaPV(); tutto(); annullabile('Storia collegata a ' + lungo(k), f); });
+    dlgTend.addEventListener('close', () => dlgTend.classList.remove('lunga'), { once: true });
+  }, null, 'Collega una storia a ' + lungo(k)));
+  return z;
+}
+function nuovaStoria(testo, da, img, k) {
+  const s = { id: newId(), titolo: titoloDa(testo), testo: testo, da: da, q: oggiK(), proposto: !!testo }; if (img) s.img = img; if (k) s.gg = { [k]: 1 };
+  PV.storie.unshift(s); salvaPV(); if (k) apriStoriaDa(s.id); else vai('storia', s.id); if (k) $('pag').querySelector('.commento').focus(); if (testo) controllaStoria(s.id);
+}
+/* Claude guarda solo parole, punteggiatura e senso, e propone il titolo se non l'hai scritto tu. Senza chiave non succede niente */
+const storieIn = new Set();
+async function controllaStoria(id) {
+  const di = () => PV.storie.find(x => x.id === id), s = di(), V = window.VoceIA, qui = () => pagina && pagina.n === 'storia' && pagina.a === id; if (!s || storieIn.has(id) || !(V && V.pronta && V.pronta()) || s.testo.trim().length < 40 || s.testo.length > 40000 || s.visto === s.testo) return;
+  const t0 = s.testo; storieIn.add(id); if (qui() && !occupato()) tutto(); const r = await V.storia(t0).catch(() => ({ ko: 'la risposta non è valida' }));
+  while (occupato()) await new Promise(ok => setTimeout(ok, 300)); storieIn.delete(id); const z = di(); if (!z) return; if (z.testo !== t0) return controllaStoria(id);
+  if (r.ko) { if (qui()) { tutto(); dire('Storia salvata, ma non controllata: ' + r.ko, { male: true, nome: 'Riprova', fa: () => { dire(''); controllaStoria(id); } }); } return; }
+  z.visto = r.testo; if (r.testo !== t0) { z.orig = t0; z.testo = r.testo; delete z.com; } if (r.titolo && (z.proposto || !z.titolo)) { z.titolo = r.titolo; z.proposto = false; } salvaPV();   /* un titolo solo: se poi aggiungi qualcosa resta quello */ if (qui()) tutto();
+}
+/* spunti per il titolo, presi solo dalle parole della storia */
+function spuntiTitolo(t) {
+  const fr = (t || '').split(/[.\n!?]+/).map(x => x.trim()).filter(x => x.split(/\s+/).length > 2), out = [], taglia = f => maiu(f.split(/,/)[0].split(/\s+/).slice(0, 7).join(' ').replace(/(?:\s+(?:e|di|a|da|in|con|su|per|il|lo|la|i|gli|le|un|una|che|del|della|al|alla|era))+$/i, ''));
+  if (!fr.length) return out;
+  out.push(taglia(fr[0])); if (fr.length > 1) out.push(taglia(fr[fr.length - 1])); if (fr.length > 2) out.push(taglia(fr.slice(1, -1).sort((a, b) => b.length - a.length)[0]));
+  const m = /\b((?:l'|(?:il|lo|la|i|gli|le|un|una)\s+)[a-zà-ú]{4,}(?:\s+(?:di|del|della|al|alla|dei|delle)\s+[a-zà-ú]{3,})?)/gi, n = [...new Set((t.match(m) || []).map(x => x.toLowerCase()))].sort((a, b) => b.length - a.length);
+  for (const x of n.slice(0, 2)) out.push(maiu(x));
+  const nomi = [...new Set((t.match(/[a-zà-ú,]\s+([A-ZÀ-Ú][a-zà-ú]{2,})/g) || []).map(x => x.replace(/^.\s+/, '')))].slice(0, 2); if (nomi.length) out.push(nomi.join(' e '));
+  return [...new Set(out)].filter(x => x.length > 3).slice(0, 5);
+}
+const titoloDa = t => maiu((t || '').trim().split(/[.\n!?]/)[0].split(/\s+/).slice(0, 6).join(' ').replace(/(?:[\s,]+(?:e|di|a|da|in|con|su|per|il|lo|la|i|gli|le|un|una|che|del|della|al|alla|ma|non))+$/i, ''));
+
+/* ------------------------------------------------------ capire una frase --- */
+const norma = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').replace(/[^a-z0-9:]+/g, ' ').trim();
+const maiu = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const GG = ['domenica', 'luned[iì]', 'marted[iì]', 'mercoled[iì]', 'gioved[iì]', 'venerd[iì]', 'sabato'];
+const VUOTE = new Set('una uno gli per con del dei della delle nel nella dal dalla sul sulla che non poi questo questa quello cosa fare fatto ho task'.split(' '));
+const parole = s => norma(s).split(' ').filter(x => x.length > 2 && !VUOTE.has(x) && !/^\d+$/.test(x)).map(x => x.length > 4 ? x.slice(0, -1) : x);
+function simile(nome, frase) { const a = parole(nome), b = new Set(parole(frase)); return a.length ? a.filter(x => b.has(x)).length / a.length : 0; }
+let settDopo = false;                    /* «la settimana prossima: lunedì…»: i giorni detti sono quelli di quella settimana */
+const UNGIORNO = '(?:(?:il|per|di|la)\\s+)?(?:oggi|domani|dopodomani|' + GG.join('|') + ')(?![a-zà-ú])';
+/* «lunedì …, martedì …»: ogni giorno detto comincia un pezzo nuovo. «lunedì, martedì e giovedì …» invece e' un elenco di giorni */
+function aGiorni(s) {
+  if (!new RegExp(UNGIORNO, 'i').test(s)) return s;
+  const R = new RegExp('(?:\\s*[.,;:\\n]+\\s*(?:(?:e|poi|mentre|invece)\\s+)*|\\s+(?:e\\s+)?(?:poi|mentre)\\s+|\\s+e\\s+)(?=' + UNGIORNO + ')', 'gi'), fineG = new RegExp(UNGIORNO + '\\s*$', 'i'), G0 = new RegExp('^' + UNGIORNO, 'i'); let m, da = 0, out = '';
+  while ((m = R.exec(s))) {
+    const sx = s.slice(da, m.index).trim(), dx = s.slice(m.index + m[0].length); if (!sx || SOLO_GG.test(sx) || SOLO_GG.test(dx.trim())) continue;
+    const pezzo = dx.split(/[,.;:\n]/)[0], verbo = new RegExp(UNGIORNO + PARTE + '?\\s+(?:aggiungi|inserisci|metti|togli|elimina|cancella|sposta|cambia|segna|salta|rimetti|niente|senza)(?![a-zà-ú])', 'i').exec(dx);
+    /* «lunedì e giovedì nella golden hour» e' un elenco di giorni; «…, venerdì nella golden hour» dice quando fare la cosa di prima */
+    if (!(verbo && !verbo.index)) { if (/^\s+e\s+$/i.test(m[0]) && fineG.test(sx)) continue; if (!new RegExp(UNGIORNO, 'i').test(sx) && (soloQuando(sx) || soloQuando(pezzo.replace(G0, '')))) continue; }
+    out += s.slice(da, m.index) + '\n'; da = m.index + m[0].length;
+  }
+  return out + s.slice(da);
+}
+const PARTE = '(?:\\s+(?:(?:di|al|nel|la)\\s+)?(?:mattin[ao]|pomeriggio|sera))';
+/* resta qualcosa oltre a punto, ora e importanza? */
+const soloQuando = x => { RIP.lastIndex = 0; let y = ' ' + x.replace(RIP, ' '); const o = oreIn(y); if (o) y = y.replace(o.m, ' '); return !y.replace(/(?:con\s+)?(?:importanza|priorit[aà])\s+[abc]\b/gi, ' ').replace(new RegExp(PARTE, 'gi'), ' ').replace(/(?<![a-zà-ú])(?:e|poi|nell[ao]|nel|in|per|la|il|di)(?![a-zà-ú])/gi, ' ').replace(/[\s,:.;]+/g, ''); };
+/* come si parla: «stasera», «domani mattina», «domani e venerdì», «nella seconda» */
+const giornoN = n => new Intl.DateTimeFormat('it-IT', { weekday: 'long' }).format(new Date(kPiu(oggiK(), n) + 'T12:00:00'));
+function comeParla(s) {
+  s = s.replace(/(?<![a-zà-ú])(?:stamattina|stamani|questa mattina)(?![a-zà-ú])/gi, 'oggi mattina').replace(/(?<![a-zà-ú])(?:stasera|questa sera)(?![a-zà-ú])/gi, 'oggi sera').replace(/(?<![a-zà-ú])questo pomeriggio(?![a-zà-ú])/gi, 'oggi pomeriggio').replace(/(?<![a-zà-ú])domattina(?![a-zà-ú])/gi, 'domani mattina');
+  const V = '(oggi|domani|dopodomani)', T = '(?:oggi|domani|dopodomani|' + GG.join('|') + ')(?![a-zà-ú])', nome = w => giornoN(['oggi', 'domani', 'dopodomani'].indexOf(w.toLowerCase()));
+  if (!settDopo) s = s.replace(new RegExp('(?<![a-zà-ú])' + V + '(?=\\s*(?:,|e|,\\s*e)\\s*' + T + ')', 'gi'), nome).replace(new RegExp('(?<=(?:' + GG.join('|') + ')\\s*(?:,|e)\\s*)' + V + '(?![a-zà-ú])', 'gi'), nome);
+  if (/\bsession/i.test(s)) s = s.replace(/\bnella\s+(prima|seconda|terza|quarta)(?=\s*(?:[,:.;]|$)|\s+(?!session|g[- ]?work|settimana|parte|volta|met[aà])[a-zà-ú])/gi, 'nella $1 sessione');
+  return s;
+}
+/* i giorni detti in fila vanno avanti nel tempo: di mercoledi', «lunedì …, martedì …, mercoledì …» finisce al mercoledi' dopo. § = una settimana piu' avanti */
+function inFila(s) {
+  if (settDopo || /(?<![a-zà-ú])(?:ogni|tutt[ie]|sempre|da ora in poi|settiman[ae])(?![a-zà-ú])|\bper\s+(?:\d|due|tre|quattro)/i.test(s)) return s; let pk = '', po = -1;
+  return s.replace(new RegExp('(?<![a-zà-ú])(?:oggi|domani|dopodomani|' + GG.join('|') + ')(?![a-zà-ú])', 'gi'), w => { const g = giornoIn(w), o = (new Date(g.k + 'T12:00:00').getDay() + 6) % 7; let k = g.k, z = w; if (g.wd != null && pk && k < pk && o >= po) { k = kPiu(k, 7); z += '§'; } pk = k; po = o; return z; });
+}
+/* ogni pezzo dopo i giorni: la parte del giorno diventa la sua sessione, se ce n'e' una sola; «… e venerdì alle 20» parla della cosa di prima */
+function pezziGiorno(s) {
+  const l = s.split('\n'), DP = new RegExp('(' + UNGIORNO + ')\\s+(?:(?:di|al|nel|la)\\s+)?(mattin[ao]|pomeriggio|sera)(?![a-zà-ú])', 'i');
+  for (let i = 0; i < l.length; i++) {
+    let x = l[i], m = DP.exec(x);
+    if (m) {
+      const q = /^m/i.test(m[2]) ? 0 : /^p/i.test(m[2]) ? 1 : 2, senza = x.slice(0, m.index) + m[1] + x.slice(m.index + m[0].length), g = giornoIn(m[1]); let y = senza;
+      if (q) y = y.replace(/(\b(?:dall|all)[ea]\s+(?:ore\s+)?)(\d{1,2})(?!\d)/gi, (z, a, h) => (+h >= (q === 1 ? 1 : 5) && +h < 12 ? a + (+h + 12) : z));
+      /* conta solo la cosa detta li': «martedì mattina la call, nella sessione 2 il sito» */
+      const v = y.slice(m.index), a = v.split(/[,;]/), z = y.slice(0, m.index) + (a[1] && soloQuando(a[1]) ? v : a[0]);
+      if (g && !oreIn(z) && !puntiIn(z, g.k).length && !/\b(?:workout|allenamento)\b/i.test(z)) { const c = routineFor(g.k).filter(t => lavoro(t) && (t.da < 780 ? 0 : t.da < 1140 ? 1 : 2) === q); if (c.length === 1) y = x.slice(0, m.index) + m[1] + ' nella ' + ({ golden: 'golden hour', s2: 'sessione 2', s3: 'sessione 3', s4: 'quarta sessione' }[c[0].id] || nomeTappa(c[0])) + x.slice(m.index + m[0].length); }
+      x = y;
+    }
+    const g = i && giornoIn(x), r = g && x.replace(g.m, ' ').trim(), o = r && oreIn(r);
+    if (o && !r.replace(o.m, '').replace(/[\s,.]+/g, '')) { const p = l[i - 1], h = giornoIn(p), P = puntiIn(p, h ? h.k : oggiK()).pop(), w = /\b(?:workout|allenamento)\b/i.exec(p), e = !P && !w && /\b(?:incontro|appuntamento|call|chiamata|riunione)\b/i.test(p) && [h && h.m, (oreIn(p) || {}).m].filter(Boolean).reduce((a, b) => a.replace(b, ' '), p).trim(); const cosa = P ? P.m : w ? w[0] : e; if (cosa) x = g.m.trim() + ' ' + cosa + ' ' + r; }
+    l[i] = x;
+  }
+  return l.join('\n');
+}
+/* via l'intestazione: «il programma di domani:», «la settimana prossima:» */
+function senzaTesta(s) {
+  const g = new RegExp(UNGIORNO, 'i').test(s); let m;
+  if (g && (m = /^(?:(?:allora|ecco|ok|guarda|senti)[\s,]+)*(?:(?:il\s+|un\s+)?(?:programma|piano)\s+)?(?:(?:di|del|della|per|la)\s+)*(settimana prossima|prossima settimana|questa settimana|settimana)\s*[:,.;\n]*\s*/i.exec(s)) && m[0].length < s.length) { settDopo = /prossima/i.test(m[1]); return s.slice(m[0].length); }
+  if (g && (m = /\b(?:(?:del)?la\s+)?(?:settimana prossima|prossima settimana)\b/i.exec(s))) { settDopo = true; return s.replace(m[0], ' '); }
+  return s.replace(new RegExp('^(?:(?:allora|ecco|ok|guarda|senti)[\\s,]+)*(?:il\\s+|un\\s+)?(?:programma|piano)\\s+(?:(?:di|del|della|per|dei)\\s+)?(?=' + UNGIORNO + ')', 'i'), '');
+}
+const MESI_ = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+function giornoIn(s) {
+  let m;
+  /* la data scritta, col nome del giorno o senza: «giovedì 31 dicembre». Vale la prima che viene, anche l'anno dopo */
+  if ((m = new RegExp('(?<![a-zà-ú\\d])(?:(?:per|di|entro)\\s+)?(?:il\\s+)?(?:(?:' + GG.join('|') + ')§?\\s+)?(\\d{1,2}|primo)\\s+(' + MESI_.join('|') + ')(?![a-zà-ú])', 'i').exec(s))) {
+    const g = /primo/i.test(m[1]) ? 1 : +m[1], me = MESI_.indexOf(m[2].toLowerCase()), t0 = today(), d = new Date(t0.getFullYear(), me, g); if (d.getMonth() === me && g) { if (giorniTra(dayKey(d), oggiK()) > 31) d.setFullYear(d.getFullYear() + 1); return { k: dayKey(d), m: m[0] }; }
+  }
+  if ((m = /\bdopodomani\b/i.exec(s))) return { k: kPiu(oggiK(), 2), m: m[0] };
+  if ((m = /\b(per |di )?domani\b/i.exec(s))) return { k: kPiu(oggiK(), 1), m: m[0] };
+  if ((m = /\b(per |di )?oggi\b/i.exec(s))) return { k: oggiK(), m: m[0] };
+  if ((m = /\b(di )?ieri\b/i.exec(s))) return { k: kPiu(oggiK(), -1), m: m[0] };
+  for (let i = 0; i < 7; i++) if ((m = new RegExp('(^|[\\s,])(per |di |al |ogni )?(' + GG[i] + ')(?![a-zà-ú])( prossim[ao])?(§)?', 'i').exec(s)))
+    return { k: settDopo ? kPiu(lunediDi(oggiK()), 7 + (i + 6) % 7) : kPiu(oggiK(), (i - today().getDay() + 7) % 7 + (m[5] ? 7 : 0)), m: m[0], wd: i };
+  return null;
+}
+const minu = (h, m, x, pom) => { let n = +h * 60 + (m ? +m : x && /mezz/i.test(x) ? 30 : x && /quarto/i.test(x) ? 15 : 0); return pom && n < 420 ? n + 720 : n; };
+const ORA = '(\\d{1,2})(?:[:.](\\d{2}))?( e mezz[ao]| e un quarto)?';
+function oreIn(s) {
+  let m = new RegExp('\\bdall[ea]\\s+' + ORA + '\\s*(?:fino\\s+)?all[ea]\\s+' + ORA, 'i').exec(s);
+  if (m) return { da: minu(m[1], m[2], m[3], true), a: minu(m[4], m[5], m[6], true), m: m[0] };
+  m = new RegExp('\\b(?:all[ea]|ore)\\s+(?:ore\\s+)?' + ORA, 'i').exec(s);
+  return m && +m[1] < 24 ? { da: minu(m[1], m[2], m[3], true), m: m[0] } : null;
+}
+const ALIAS = [['golden', 'golden\\s*hours?|prima\\s+session[ei](?![a-zà-ú])(?!\\s+del\\s+pomeriggio)|prima\\s+g[- ]?work\\s+session\\w*|g[- ]?work\\s+session\\w*\\s+(?:1|uno)\\b'], ['s2', 'seconda\\s+(?:g[- ]?(?:work\\s+)?)?session\\w*(?:\\s+work)?|(?:g[- ]?work\\s+)?session\\w*\\s+(?:2|due)\\b|prima (?:sessione )?del pomeriggio'],
+  ['s3', 'terza\\s+(?:g[- ]?(?:work\\s+)?)?session\\w*(?:\\s+work)?|(?:g[- ]?work\\s+)?session\\w*\\s+(?:3|tre)\\b'], ['s4', 'easiest(?:\\s+g(?:[- ]?work)?)?(?:\\s+session\\w*)?(?:\\s+work)?|quarta sessione|sessione (?:pi[uù] )?facile'],
+  ['mattina', 'routine (?:mattutina|del mattino)|morning routine'], ['sera', 'evening routine|routine (?:serale|della sera)'], ['wo1', 'primo workout'], ['wo2', 'secondo workout'],
+  ['pranzo', 'pranzo'], ['merenda', 'merenda'], ['wc', 'wing\\s*ch[uo]n'], ['denti', 'lavar\\w* i denti|i denti'], ['immondizia', 'immondizia'], ['cena', 'cena']];
+const RIP = new RegExp('(?:\\b(?:nell[ao]|nel|nell\'|in|all[ao]|al|dall[ao]|dal|per|l[ao]|il|i)\\s+)?\\b(' + ALIAS.map(a => a[1]).join('|') + ')', 'ig');
+function puntiIn(s, k) {
+  const out = []; let m; RIP.lastIndex = 0;
+  while ((m = RIP.exec(s))) out.push({ id: ALIAS.find(a => new RegExp('^(?:' + a[1] + ')$', 'i').test(m[1]))[0], i: m.index, f: m.index + m[0].length, m: m[0] });
+  for (const t of routineFor(k)) { const n = nomeTappa(t); if (!out.some(o => o.id === t.id) && !ALIAS.some(a => a[0] === t.id) && n.length > 3) { const j = s.toLowerCase().indexOf(n.toLowerCase()); if (j >= 0) out.push({ id: t.id, i: j, f: j + n.length, m: n }); } }
+  return out.sort((a, b) => a.i - b.i);
+}
+const PRE = /^(?:[\s,:;.\-]|(?:e|poi|allora|guarda|ok|devo|voglio|metti(?:ci)?|mettimi|inserisci|aggiungi|segna|fare|faccio|ci|la|le|una|queste|questa|quest'altra|task|come task|che|di)(?=[\s,:]|$))+/i;
+const pul = s => maiu(s.replace(/§/g, '').replace(PRE, '').replace(/[\s,;:.]+$/, '').replace(/\s+(e|poi|e poi|in|nel|nella|per)$/i, '').trim());
+const gia = x => { const q = parole(x); return !!q.length && tstore.tasks.some(t => { const n = parole(t.nome); return n.length === q.length && n.every(y => q.includes(y)); }); };
+function voci(s) {
+  return s.split(/\s*[,;\n]\s*|\.\s+|\s+e poi\s+|\s+poi\s+|\s+e\s+(?=\d|[a-zà-ú]+(?:are|ere|ire|arci|armi)\b|(?:la|il|le|i|un|una)\s)/i)
+    .reduce((a, x, i, l) => a.concat((i === l.length - 1 && l.length > 1) || x.split(/\s+e\s+/).some(gia) ? x.split(/\s+e\s+/) : [x]), []).map(pul).filter(x => x.length > 1);
+}
+const nomeP = (k, id) => { const t = puntoDi(k, id); return t ? nomeTappa(t) : ''; };
+const dettoP = (k, v) => v === 'w' ? 'per la settimana' : v === 'n' ? 'per ' + vale.n + ' settimane' : quandoP(k);
+const quandoP = k => k === oggiK() ? 'oggi' : k === kPiu(oggiK(), 1) ? 'domani' : lungo(k);
+const ko = t => ({ ko: true, txt: t });
+/* il giorno come lo capisce giornoIn: serve a rimettere nel campo una frase che vale ancora lo stesso giorno */
+const giornoF = k => { const n = giorniTra(oggiK(), k), g = lungo(k).split(' ')[0]; return n === 0 ? 'oggi' : n === 1 ? 'domani' : n === -1 ? 'ieri' : n > 1 && n < 7 ? g : lungo(k); };
+const fraseTask = (nome, k, rank, cl, ore) => (k ? giornoF(k) + ' ' : '') + nome + (ore ? (ore.a ? ' dalle ' + oraDa(ore.da) + ' alle ' + oraDa(ore.a) : ' alle ' + oraDa(ore.da)) : '') + (rank ? ' importanza ' + rank : '') + (cl ? ' cliente ' + cl.nome : '');
+/* la sessione di lavoro in cui cade quell'ora */
+const sessAlle = (k, o) => { const l = routineFor(k); return l.find((y, j) => lavoro(y) && y.da <= o.da && o.da < fineTappa(l, j) && (!o.a || o.a <= fineTappa(l, j))); };
+/* la stessa task nella stessa sessione dello stesso giorno non si mette due volte. Lo stesso nome per due clienti diversi sono due task */
+let doppie = [];
+function giaC(nome, k, t, cl) {
+  const x = k && t && tstore.tasks.find(y => !y.evento && y.giorno === k && gwsDi(y.gws).includes(t.gws) && norma(y.nome) === norma(nome) && !(cl && y.cliente && y.cliente !== cl)); if (!x) return null;
+  doppie.push(x.nome + ': c\'è già in ' + nomeTappa(t) + (k === oggiK() ? '' : ', ' + quandoP(k))); return x;
+}
+
+/* una task: quello che non e' detto non si inventa. Se manca il punto, lo chiede. */
+function azTask(nome, k, id, rank) {
+  const m = /[,\s]*(?:con )?(?:importanza|priorit[aà]|rank)\s+([abc])\b/i.exec(nome);
+  if (m) { rank = m[1].toUpperCase(); nome = nome.replace(m[0], ''); }
+  /* «client work dalle 14 alle 15:30»: l'orario vale solo dentro una sessione */
+  let ore = null, senzaS = ''; if (k && !id && canSchedule(k)) { const o = oreIn(nome), s = o && sessAlle(k, o); if (s) id = s.id; else if (o) senzaS = oraDa(o.da); }   /* detta solo l'ora: la sessione e' quella */
+  const P0 = k && id && puntoDi(k, id);
+  if (P0 && lavoro(P0) && (ore = oreIn(nome))) { const i = routineFor(k).indexOf(P0), f = fineTappa(routineFor(k), i); if (ore.da >= 720 && ore.da - 720 >= P0.da && ore.da >= f) { ore.da -= 720; if (ore.a > 720) ore.a -= 720; } nome = nome.replace(ore.m, ' ').replace(/\s+/g, ' ');
+    if (ore.da < P0.da || ore.da >= f || (ore.a && ore.a > f)) return ko('«' + pul(nome) + '»: ' + oraT(ore) + ' è fuori da ' + nomeTappa(P0) + ' (' + orario(routineFor(k), i) + ')');
+    const x = tstore.tasks.find(y => y.giorno === k && gwsDi(y.gws).indexOf(P0.gws) >= 0 && norma(y.nome) === norma(pul(nome))), o = ore.a > ore.da ? { da: ore.da, a: ore.a } : { da: ore.da };
+    if (x) return { txt: 'Orario: ' + x.nome + ' · ' + oraT(o), fai: () => { PV.orari[x.id] = o; } }; ore = o; }
+  const cl = /\bcliente\b/i.test(nome) && CLIENTI.filter(x => norma(nome).includes('cliente ' + norma(x.nome))).sort((x, y) => y.nome.length - x.nome.length)[0];
+  if (cl) nome = nome.replace(new RegExp('[,\\s]*(?:per |del |di )?(?:il )?cliente\\s+' + cl.nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
+  nome = pul(nome); if (!nome) return null;
+  if (k && !cl && eReport(nome)) { const r = azReport(k, id, ore); if (r) return r; }
+  const a = { txt: 'Task: ' + nome + (rank ? ' · importanza ' + rank : '') + (cl ? ' · ' + cl.nome : '') + (ore ? ' · ' + oraT(ore) : ''), sel: null };
+  if (k && !canSchedule(k)) return fuori(nome, k);
+  if (k && id && puntoDi(k, id) && lavoro(puntoDi(k, id))) a.txt += ' → ' + nomeP(k, id) + ', ' + quandoP(k);
+  else if (k) { a.txt += ' → ' + quandoP(k) + (senzaS ? ': alle ' + senzaS + ' non c\'è una sessione' : '') + ', in quale punto?'; a.torna = fraseTask(nome, k, rank, cl); a.kk = k; a.scelte = routineFor(k).filter(lavoro).map(t => [nomeTappa(t), t.id]); }
+  else a.txt += ' → nella pool, senza data';
+  a.fai = () => { const p = k && puntoDi(k, a.scelte ? a.sel : id); if (giaC(nome, k, p, cl && cl.id)) return;
+    const nid = newId(); if (ore) PV.orari[nid] = ore;
+    tstore.tasks.push({ id: nid, nome: nome, desc: '', rank: rank || 'A', cliente: cl ? cl.id : null, giorno: p ? k : null, gws: p ? [p.gws] : null, creata: new Date().toISOString() }); };
+  return a;
+}
+const conOre = s => s.replace(/\b(\d{1,2}) e mezz[ao]\b/gi, '$1:30').replace(/\b(\d{1,2}) e un quarto\b/gi, '$1:15')
+  .replace(/(all[ea]\s+\d{1,2}(?:[:.]\d{2})?)\s+e\s+(?=[a-zà-ú])/gi, '$1, ').replace(/\s+e\s+(?=dall[ea]\s+\d)/gi, ', ');
+function elencoTask(s, k0, id0) {
+  s = conOre(s);
+  s = s.replace(/\s*,\s*(?=(?:con |per il |del )?(?:importanza|priorit[aà]|rank|cliente)\b)/gi, ' ');
+  const g = giornoIn(s), k = g ? g.k : k0; if (g) s = s.replace(g.m, ' ');
+  { const nc = CLIENTI.map(x => x.nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '-', U = '(?:(?:con |di )?(?:importanza|priorit[aà]|rank)\\s+[abc]|(?:per (?:il )?|del )?cliente\\s+(?:' + nc + '))', cd = new RegExp('[\\s,]+' + U + '(?:[\\s,]+' + U + ')?[\\s.]*$', 'i').exec(s), q = cd && puntiIn(s.slice(0, cd.index), k).pop(); if (q && q.i > 0 && !pul(s.slice(q.f, cd.index)) && pul(s.slice(0, q.i))) s = s.slice(0, q.i).replace(/[\s,]+$/, '') + ' ' + cd[0].replace(/^[\s,]+/, '') + ' ' + s.slice(q.i, cd.index); }
+  const p = puntiIn(s, k).filter(x => { const t = puntoDi(k, x.id); return t && lavoro(t); }), out = [];
+  const met = (t, id) => { for (const v of voci(t)) { const a = azTask(v, k, id); if (a) out.push(a); } };
+  if (!p.length) met(s, id0);
+  /* «nella golden hour X» oppure «X nella golden hour» */
+  else if (pul(s.slice(0, p[0].i)) && !pul(s.slice(p[p.length - 1].f))) { let da = 0; for (const x of p) { met(s.slice(da, x.i), x.id); da = x.f; } }
+  else { met(s.slice(0, p[0].i), id0); p.forEach((x, i) => met(s.slice(x.f, i + 1 < p.length ? p[i + 1].i : s.length), x.id)); }
+  return out;
+}
+
+/* cambi alla checklist: solo quel giorno, quella settimana, per N settimane, o sempre (la Routine fissa) */
+const PERSEMPRE = /\b(sempre|da ora in poi|d'ora in poi|da l[iì] a seguire|da qui in poi|tutti i giorni|ogni giorno|ogni|(?:nella |alla )?(?:routine )?fiss[ao]|nella base)\b/i;
+const NUMS = { due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8 }, TEMPO = /\b(?:solo )?(?:per )?(?:tutta )?questa settimana\b|\bper (?:le prossime )?(\d{1,2}|due|tre|quattro|cinque|sei|sette|otto) settimane\b/i;
+let inBase = false;                      /* si scrive dall'editor della Routine fissa: li' un cambio vale sempre, se non dice altro */
+const CONGG = new RegExp('(?:^|[^a-zà-ú])(?:' + GG.join('|') + ')(?![a-zà-ú])', 'i');
+let soloSett = false, baseNo = false;      /* baseNo: scritto fuori dall'editor: la Routine fissa non si tocca mai */
+function azCambio(txt, k, detto, frase, fn, vv) {
+  const a = { txt: txt, sel: null }, m = TEMPO.exec(frase); let n = 0; const sc = modL && !pagina && modL.k === k && !(detto && giornoIn(frase)) ? quale(k) : '', uno = lungo(k).split(' ')[0], blocca = baseNo && !inBase; n = m && m[1] ? Math.max(2, Math.min(26, NUMS[m[1].toLowerCase()] || +m[1])) : sc === 'n' ? vale.n : 0;
+  let v = vv || (m ? (n ? 'n' : 'w') : PERSEMPRE.test(frase) ? (/\b(?:tutti i giorni|ogni giorno)\b/i.test(frase) ? 't' : CONGG.test(frase) ? 'o' : 's') : inBase ? (/\b(?:oggi|domani|dopodomani)\b/i.test(frase) ? 'g' : CONGG.test(frase) ? 'o' : 's') : sc || (detto ? 'g' : ''));   /* con la matita aperta vale quello scelto in alto */
+  /* «sempre» e «tutti i giorni» valgono questa settimana, «ogni martedì» quattro settimane: la base resta com'e' */
+  if (blocca && BASE(v)) { n = v === 'o' ? 4 : 0; v = v === 'o' ? 'n' : 'w'; }
+  if (v) a.txt += ' · ' + ({ g: 'solo ' + quandoP(k), n: 'per ' + n + ' settimane', w: 'questa settimana', s: 'sempre', t: 'tutti i giorni', o: 'ogni ' + uno })[v];
+  else a.scelte = [['Solo ' + quandoP(k), 'g'], ['Questa settimana', 'w']].concat([2, 3, 4].map(q => [q + ' ' + piuGiorni(k), 'n' + q]), blocca ? [] : [['Ogni ' + uno, 'o'], ['Sempre', 's']]);
+  a.fai = () => { const x = v || a.sel, era = vale.n; if (x[0] === 'n') vale.n = n || +x.slice(1); try { fn(x[0]); } finally { vale.n = era; } prCache = {}; };
+  return a;
+}
+const diData = k => PV.date[k] = PV.date[k] || {};
+function togliPunto(k, id, v) {
+  if (BASE(v)) return togliBase(k, id, v);
+  for (const g of conPunto(k, id, v)) { const d = diData(g); if ((d.agg || []).some(x => x.id === id)) d.agg = d.agg.filter(x => x.id !== id); else (d.via = d.via || []).push(id); }
+}
+function cambiaUno(k, id, c) {
+  const d = diData(k), a = (d.agg || []).find(x => x.id === id); if (a) Object.assign(a, c); else { d.cam = d.cam || {}; d.cam[id] = Object.assign(d.cam[id] || {}, c); }
+}
+/* le righe cambiate in un giorno si riportano sugli altri senza perdere quelle che ha solo quel giorno */
+function cambiaPunto(k, id, c, v) {
+  if (BASE(v)) return cambiaBase(k, id, c, v);
+  const era = c.nota != null ? righeP(k, id) : null, ora = era && c.nota.split('\n').filter(Boolean), via = era && era.filter(r => !ora.includes(r)), nuove = era && ora.filter(r => !era.includes(r));
+  for (const d of conPunto(k, id, v)) {
+    if (!era || d === k) { cambiaUno(d, id, c); continue; }
+    const r = righeP(d, id); let i = 0; const q = r.map(x => via.includes(x) ? nuove[i++] : x).filter(x => x != null); cambiaUno(d, id, Object.assign({}, c, { nota: q.concat(nuove.slice(i).filter(x => !q.includes(x))).join('\n') }));
+  }
+}
+/* ---- «sempre»: il cambio va nella Routine fissa. 's' dove il punto era uguale a quello di quel giorno, 't' tutti i giorni,
+   'o' ogni quel giorno della settimana. Vale anche per la seconda versione; un cambio a mano di oggi o dei giorni dopo lascia
+   il posto alla base ---- */
+const BASE = v => v === 's' || v === 'o' || v === 't', righeB = x => (x.nota || '').split('\n').filter(Boolean);
+const tuttiB = () => settimanaDaScrivere().sess.concat(PV.gioWC), dopoOggi = (id, gg, fn) => { for (const d in PV.date) if (d >= oggiK() && gg.has(wdDi(d))) fn(PV.date[d], d); };
+function fineBase() { const w = settimanaDaScrivere(); tstore.routine.week = validWeek(w) || w; settimanaCambiata(); prCache = {}; }
+function nuovoBase(k, o, v, id) {
+  id = id || newId(); const gg = v === 'o' ? [wdDi(k)] : [0, 1, 2, 3, 4, 5, 6], a = o.a > o.da ? o.a : o.da; PV.dal[id] = PV.dal[id] || oggiK();
+  const nu = d => ({ id: newId(), tid: id, day: d, da: o.da, a: a, t: o.t, cat: '', nota: o.nota || '', linea: a === o.da, group: gg.length > 1 ? 'g-' + id : '', g: null });
+  for (const d of gg) { settimanaDaScrivere().sess.push(nu(d)); if (PV.ver[d]) PV.gioWC.push(nu(d)); } fineBase();
+}
+function cambiaBase(k, id, c, v) {
+  const l0 = routineFor(k), i = l0.findIndex(x => x.id === id), t = l0[i], wd = wdDi(k); if (!t) return;
+  const du = t.linea ? 0 : fineTappa(l0, i) - t.da, era = c.nota != null ? righeP(k, id) : null, ora = era && c.nota.split('\n').filter(Boolean), via = era && era.filter(r => !ora.includes(r)), nuove = era && ora.filter(r => !era.includes(r));
+  const l = tuttiB().filter(x => idS(x) === id && (v !== 'o' || x.day === wd));
+  if (!l.length) {                       /* un punto che stava solo in quel giorno entra nella base */
+    const g = (diData(k).agg || []).find(x => x.id === id); if (!g) return; const o = Object.assign({}, g, c);
+    for (const d in PV.date) if (d >= oggiK() && PV.date[d].agg) PV.date[d].agg = PV.date[d].agg.filter(x => x.id !== id); return nuovoBase(k, o, v, id);
+  }
+  const io = l.find(x => x.day === wd && PV.gioWC.includes(x) === haWC(k)) || l.find(x => x.day === wd) || l[0], da0 = io.da, a0 = io.a, tempo = c.da != null || c.a != null, sua = c.da != null && du > 0 && c.a - c.da === du, toccati = new Set();
+  for (const x of l) {
+    if (tempo && (v !== 's' || (x.da === da0 && (c.da != null || x.a === a0)))) {
+      const d = x.a - x.da; toccati.add(x.day);
+      if (c.da != null) { x.da = c.da; if (c.linea || !(c.a > c.da)) { x.linea = true; x.a = c.da; } else { x.a = sua && !x.linea ? Math.min(1439, c.da + d) : c.a; x.linea = false; } } else if (c.a > x.da) { x.a = c.a; x.linea = false; }
+    }
+    if (c.t) { x.t = c.t; toccati.add(x.day); }
+    if (era) { let n = 0; const r = righeB(x).map(q => (via.includes(q) ? nuove[n++] : q)).filter(q => q != null); x.nota = r.concat(nuove.slice(n).filter(q => !r.includes(q))).join('\n'); toccati.add(x.day); }
+  }
+  dopoOggi(id, toccati, d => { const y = d.cam && d.cam[id]; if (!y) return; for (const n of ['t', 'nota']) if (c[n] != null) delete y[n]; if (tempo) for (const n of ['da', 'a', 'linea']) delete y[n]; if (!Object.keys(y).length) delete d.cam[id]; });
+  fineBase();
+}
+function togliBase(k, id, v) {
+  const wd = wdDi(k), via = x => !(idS(x) === id && (v !== 'o' || x.day === wd)), w = settimanaDaScrivere(); w.sess = w.sess.filter(via); PV.gioWC = PV.gioWC.filter(via);
+  dopoOggi(id, new Set(v === 'o' ? [wd] : [0, 1, 2, 3, 4, 5, 6]), d => { if (d.cam) delete d.cam[id]; if (d.agg) d.agg = d.agg.filter(x => x.id !== id); }); fineBase();
+}
+/* la nota scritta nella routine, senza la riga del report che si aggiunge da sola */
+const righeP = (k, id) => (puntoDi(k, id).nota || '').split('\n').filter(x => x && !(x === REPORT && repRiga(k)));
+
+const SOLO_GG = new RegExp('^(?:(?:e|il|la|di|per|ogni|sempre|da ora in poi|d\'ora in poi|tutti i giorni|questa settimana|,|' + GG.join('|') + ')§?\\s*)+$', 'i');
+/* «…, cena alle 21», «… e niente workout», «… e incontro con Mario alle 15»: parlano d'altro, sono un pezzo a parte */
+const PUNTOORA = '(?:(?:la|il)\\s+)?(?:' + ALIAS.map(a => a[1]).join('|') + ')\\s+(?:dall|all)[ea]\\s+\\d', EVORA = '(?:un\\s+)?(?:incontro|appuntamento|call|riunione)(?![a-zà-ú])[^,;.\\n]*?\\sall[ea]\\s+\\d', NIENTE = '(?:niente|senza)\\s';
+const ALTRO = new RegExp('(?:\\s*,\\s*(?:e\\s+)?|\\s+e\\s+)(?=' + PUNTOORA + '|' + EVORA + '|' + NIENTE + ')', 'gi');
+function spezza(s) {
+  s = s.replace(ALTRO, '\n');
+  /* «nella golden hour metti X»: il punto e il verbo restano insieme */
+  s = s.replace(new RegExp('(' + RIP.source + ')\\s+(?:metti(?:ci)?|aggiungi|inserisci)\\s+', 'ig'), '$1: ');
+  return s.split(/[;\n]+|\.\s+|(?<!\b(?:la|una|le))[,\s]+(?:e\s+)?(?:poi\s+)?(?=(?:aggiungi|inserisci|metti|togli|elimina|cancella|sposta|cambia|modifica|sostituisci|segna(?:mi)?|rimuovi|salta|rinomina|spunta|rimetti|riporta)\s)/i).map(x => x.trim().replace(/[.,]$/, '')).filter(x => x && !/^(e|poi|ok|guarda)$/i.test(x))
+    /* «lunedì e giovedì» da solo va col pezzo dopo */
+    .reduce((a, x) => { if (a.length && (SOLO_GG.test(a[a.length - 1]) || /^(?:nell[ao]|per l[ao])\s+preparazione\b/i.test(a[a.length - 1]))) a[a.length - 1] += ' ' + x; else a.push(x); return a; }, []);
+}
+const VERBO = /^(?:e\s+|poi\s+|ok\s+|guarda\s+|allora\s+)*/i;
+const NG = '((?:luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabat[oi]|domenic(?:a|he))(?![a-zà-ú])§?)';
+const piani = s => s.replace(new RegExp('\\bper\\s+(?:i\\s+|le\\s+)?(?:prossim[ie]\\s+)?(\\d{1,2}|due|tre|quattro|cinque|sei|sette|otto)\\s+' + NG, 'gi'), '$2 per $1 settimane').replace(new RegExp('\\b(?:tutt[ie]\\s+)?(?:i|le)\\s+' + NG, 'gi'), 'ogni $1').replace(/(ogni\s+)?\bsabati\b/gi, 'ogni sabato').replace(/(ogni\s+)?\bdomeniche\b/gi, 'ogni domenica');
+/* «lunedì e giovedì sposta il workout alle 13»: un cambio per ogni giorno detto */
+const PIUGG = new RegExp('((?:(?:il|di|al|ogni|per|la)\\s+)*)' + NG + '(?:\\s*(?:,|e)\\s*(?:(?:il|di|al|ogni|la)\\s+)?' + NG + ')+', 'i');
+const RESTO = /(?<![a-zà-ú])(?:l[aeo]|il|i|gli|l'|è|e'|va|a|da|e|si\s+fa|facci(?:o|amo)|fai|fammi|comincia|inizia|parte|metti(?:l[ao]|mi)?|sposta(?:l[ao])?|anticipa|posticipa|solo|per|poi|ora|invece|voglio|sarà)(?![a-zà-ú])/gi;
+/* una cosa da fare: comincia con un verbo all'infinito */
+const COSA = /^(?:devo |dobbiamo |bisogna |ricordami di |ricordarmi di |ricordati di )?[a-zà-ú]{2,}(?:[aei]re|[aei]r(?:si|mi|lo|la|li|le|gli|ci)|rre)(?![a-zà-ú?])/i, RICORDA = /^(?:bisogna|ricordami di|ricordarmi di|ricordati di)\s+/i;
+function capisci(frase, ctx) { const era = inBase; inBase = !!ctx.base; try { return capisci_(piani(frase), ctx); } finally { inBase = era; } }
+/* il primo giorno, da oggi, in cui c'e' quel punto */
+const dovE = id => [0, 1, 2, 3, 4, 5, 6].map(n => kPiu(oggiK(), n)).find(d => puntoDi(d, id));
+const nonCe = (k, p) => { const d = dovE(p.id), n = maiu(p.m.replace(/^(?:(?:nell[ao]|nel|in|all[ao]|al|dall[ao]|dal|per|l[ao]|il|i)\s+|(?:nell|all|dall|l)'\s*)/i, '')); return ko(n + (d ? ': ' + quandoP(k) + ' non c\'è. C\'è ' + quandoP(d) : ': non c\'è nella tua routine')); };
+function capisci_(frase, ctx) {
+  const out = []; let kD = ctx.k || null, detto = !!ctx.k && ctx.tipo !== 'punto', tolti = [], parole_ = '';
+  out.push = (...v) => { for (const a of v) if ((a.ko || a.scelte) && !a.torna) a.torna = parole_; return Array.prototype.push.apply(out, v); };   /* le parole di un dubbio, col loro giorno */
+  const pezzi = spezza(frase); for (let q = 0; q < pezzi.length; q++) {
+    let s = pezzi[q]; parole_ = s.replace(/§/g, ''); if (!ctx.solo) { const p = azApp(s, ctx); if (p) { out.push(...[].concat(p)); continue; } }
+    { const p = !(/wing\s*ch[uo]n/i.test(s) && ctx.tipo !== 'workout') && azPiano(s, ctx); if (p) { out.push(p); continue; } }
+    { const m = PIUGG.exec(s); if (m) { pezzi.splice(q + 1, 0, ...m[0].match(new RegExp(NG, 'gi')).map(d => s.replace(m[0], (m[1] || '') + d))); continue; } }
+    const s0 = s, g = giornoIn(s); if (g) { kD = g.k; detto = true; s = s.replace(g.m, ' ').replace(/^[\s,]+/, '').trim(); } else if (kD && detto && kD !== ctx.k) parole_ = giornoF(kD) + ' ' + parole_;
+    /* «sempre» e «questa settimana» valgono per il pezzo in cui sono detti; se quel pezzo non dice quando, per tutta la frase */
+    const cosa = TEMPO.test(s0) || PERSEMPRE.test(s0) || g ? s0 : frase, c = s.replace(VERBO, '').replace(/^(?:sempre|da ora in poi|d'ora in poi|da qui in poi|tutti i giorni|ogni giorno|(?:per )?(?:tutta )?questa settimana|ogni)(?=[\s,])[\s,:]*/i, ''), ore = oreIn(c); let k = kD || oggiK(), P = puntiIn(c, k), m;
+    if (!c) continue;
+    if (/\breport\b/i.test(c) && !ctx.solo && !inBase) { const r = P.filter(p => puntoDi(k, p.id)).reduce((a, p) => a.replace(p.m, ' '), ore ? c.replace(ore.m, ' ') : c).replace(/\s+(?:(?:lo|li)\s+(?:faccio|mando|preparo)|a|al|per)\s*$/i, ' ').replace(/[\s,.:]+/g, ' ').trim(), a = eReport(r) || ((g || ore || P.length) && REPDI.test(r)) ? azReport(g || (detto && kD) ? k : null, (P.find(p => puntoDi(k, p.id)) || {}).id, ore) : null; if (a) { out.push(a); continue; } }
+    /* la Routine fissa: se il punto oggi non c'e' si guarda il primo giorno che ce l'ha */
+    if (!g && (inBase || PERSEMPRE.test(cosa))) { if (!P.length) { const j = [1, 2, 3, 4, 5, 6].map(n => kPiu(oggiK(), n)).find(d => puntiIn(c, d).length); if (j) { k = j; P = puntiIn(c, k); } } if (P.length && !P.some(p => puntoDi(k, p.id))) k = dovE(P[0].id) || k; }
+    if (!P.length && (m = /(?:\b(?:il|al|nel)\s+|\bl')?\b(?:workout|allenamento)\b/i.exec(c)) && (ore || /^(?:togli|elimina|cancella|rimuovi|salta|sposta|anticipa|posticipa|niente|senza|non)\b/i.test(c)) && !(ctx.tipo === 'workout' && ctx.solo)) { const w = routineFor(k).filter(t => t.slot != null && t.id !== 'wc');
+      if (w.length === 1) P = [{ id: w[0].id, i: m.index, f: m.index + m[0].length, m: m[0] }]; else if (w.length) { const a = { txt: 'Quale workout?', sel: null, scelte: w.map(t => [nomeTappa(t), t.id]) }, z = ALIAS.find(x => x[0] === w[0].id) && c; a.fai = () => { for (const y of capisci_(z.replace(m[0], a.sel === w[0].id ? 'il primo workout' : 'il secondo workout'), Object.assign({}, ctx, { k: k, tipo: 'centrale' }))) if (pronta(y)) y.fai(); }; out.push(a); continue; } }
+    /* giovedi': wing chun si' o no */
+    if (/wing\s*ch[uo]n/i.test(c) && new Date(k + 'T00:00:00').getDay() === 4 && PV.ver[4] && !/^(sposta|aggiungi)/i.test(c)) {
+      const si = !/\b(non|no|niente|senza|togli|elimina|salta)\b/i.test(c);
+      out.push({ txt: lungo(k) + ': ' + (si ? 'con' : 'senza') + ' Wing Chun', fai: () => giovediWC(k, si) }); continue;
+    }
+    /* calendario */
+    if (/\b(incontro|appuntamento|chiamata|call|riunione|visita)\b/i.test(c) && (/^(aggiungi|segna|metti|inserisci|ho|c'è)/i.test(c) || ore) && !/\btask\b/i.test(c)) {
+      const t = pul((ore ? c.replace(ore.m, ' ') : c).replace(/\b(sul|nel|al) calendario\b/i, ' ').replace(/\s+/g, ' '));
+      if (!detto) { out.push(ko('«' + t + '»: che giorno?')); continue; }
+      if (!ore) { out.push(ko('«' + t + '»: a che ora?')); continue; }
+      const f = ore.a || ore.da + 60, h = n => pad(Math.floor(n / 60)) + ':' + pad(n % 60);
+      out.push({ txt: 'Calendario: ' + t + ', ' + quandoP(k) + ' alle ' + oraDa(ore.da) + (ore.a ? '' : ' (durata non detta: un\'ora)'), fai: () => { PV.eventi.push({ k: k, id: newId(), title: t, start: k + 'T' + h(ore.da), end: k + 'T' + h(Math.min(1439, f)) }); caricaEventi(); } }); continue;
+    }
+    /* sono a una cena per tutto questo tempo */
+    if ((m = /\b(?:che )?(?:sono|sar[oò]|vado|sto)\s+(?:a|al|alla|in|ad|da|fuori)?\s*(.+)/i.exec(c)) && !/^(sposta|cambia)/i.test(c)) {
+      const t = pul((ore ? m[1].replace(ore.m, '') : m[1]).replace(/\bper tutto (?:questo|quel) tempo\b.*/i, '').replace(/^un[ao]?\s+/i, ''));
+      let da, a; if (ore) { da = ore.da; a = ore.a || da + 60; } else if (tolti.length) { const l = routineFor(k), x = tolti.map(i => l.findIndex(z => z.id === i)); da = Math.min(...x.map(i => l[i].da)); a = Math.max(...x.map(i => fineTappa(l, i))); }
+      if (da == null) { out.push(ko('«' + t + '»: da che ora a che ora?')); continue; }
+      out.push(azCambio('Nuovo punto: ' + t + ', ' + oraDa(da) + '–' + oraDa(a), k, true, '', () => { const d = diData(k); (d.agg = d.agg || []).push({ id: newId(), da: da, a: a, t: t, g: null, linea: false }); })); continue;
+    }
+    /* workout: riga di una scheda */
+    const wk = azWorkout(c, ctx); if (wk) { out.push(wk); continue; }
+    if (ctx.solo) { out.push(ko('Non ho trovato l\'esercizio o la scheda: «' + c + '»')); continue; }
+    /* «domani alle 15 chiamare Mario»: prima l'ora, poi la cosa da fare */
+    if (ore && !P.length && !/\?$/.test(s0)) {
+      const v = conOre(c).split(/(?:,\s*(?:e\s+|poi\s+)*|\s+e\s+(?:poi\s+)?)(?=(?:all[ea]|dall[ea]|ore)\s+(?:ore\s+)?\d)/i).map(x => { const o = oreIn(x), r = o && x.trim().startsWith(o.m) ? x.replace(o.m, ' ').replace(/^[\s,:]+/, '').trim() : ''; return COSA.test(r) ? [r.replace(RICORDA, ''), o] : null; });
+      if (v.every(Boolean)) { for (const [r, o] of v) { const a = detto ? azTask(r + ' ' + o.m.trim(), k, null) : ko('«' + maiu(r) + '» alle ' + oraDa(o.da) + ': che giorno?'); if (a) out.push(a); } continue; }
+    }
+    /* cambi al punto aperto (o nominato): ora, durata, nome, via */
+    const qui = ctx.tipo === 'punto' && !P.length ? ctx.id : P.length === 1 && puntoDi(k, P[0].id) ? P[0].id : null;
+    if (qui && puntoDi(k, qui)) {
+      const l = routineFor(k), i = l.findIndex(x => x.id === qui), n = nomeP(k, qui), du = l[i].linea ? 0 : fineTappa(l, i) - l[i].da;
+      /* «la cena alle 21», «golden hour dalle 8 alle 11» */
+      if (P.length === 1 && ore && !/[a-zà-ú0-9]/i.test(c.replace(P[0].m, ' ').replace(ore.m, ' ').replace(TEMPO, ' ').replace(PERSEMPRE, ' ').replace(RESTO, ' '))) { out.push(azCambio(n + (ore.a ? ' ' + oraDa(ore.da) + '–' + oraDa(ore.a) : ' alle ' + oraDa(ore.da)), k, detto, cosa, f => cambiaPunto(k, qui, { da: ore.da, a: ore.a || ore.da + du }, f))); continue; }
+      if ((m = new RegExp('^(?!dall)(?:.*?\\b)?(?:fino|finisc\\w*|allunga\\w*|accorcia\\w*)\\b.*?\\ball[ea]\\s+' + ORA, 'i').exec(c)) && !l[i].linea) {
+        const a = minu(m[1], m[2], m[3], true); out.push(a > l[i].da ? azCambio(n + ' fino alle ' + oraDa(a), k, detto, cosa, f => cambiaPunto(k, qui, { a: a }, f)) : ko(n + ' comincia alle ' + oraDa(l[i].da) + ': non può finire alle ' + oraDa(a))); continue;
+      }
+      if (ctx.tipo === 'punto' && !P.length && ore && /^(?:sposta\w*|metti\w*|fall[oa]|dall|all|ore|inizia|comincia)/i.test(c)) { out.push(azCambio(n + (ore.a ? ' ' + oraDa(ore.da) + '–' + oraDa(ore.a) : ' alle ' + oraDa(ore.da)), k, detto, cosa, f => cambiaPunto(k, qui, { da: ore.da, a: ore.a || ore.da + du }, f))); continue; }
+      if (ctx.tipo === 'punto' && !P.length && /^(?:(?:togli|elimina|salta)(?:l[oa])?(?: (?:questo|il) punto)?|non (?:si fa|l[oa] faccio|c'è))$/i.test(c)) { out.push(azCambio('Tolgo il punto ' + n, k, detto, cosa, f => togliPunto(k, qui, f))); continue; }
+      if (ctx.tipo === 'punto' && (m = /^(?:chiamal[oa]|rinominal[oa](?: in)?|cambia (?:il )?nome in)\s+(.+)/i.exec(c))) { const nu = pul(m[1]); out.push(azCambio('«' + n + '» diventa «' + nu + '»', k, detto, cosa, f => cambiaPunto(k, qui, { t: nu }, f))); continue; }
+    }
+    /* togliere */
+    if ((m = /^(?:togli|elimina|cancella|salta|rimuovi)\s+(.+)/i.exec(c)) || (m = /^(.+?)\s+non (?:si fa|c'è|lo faccio|la faccio)/i.exec(c)) || (m = /^(?:non (?:si fa|c'è|faccio|ho)|niente|senza)\s+(.+)/i.exec(c))) {
+      const fr = P.find(p => /^(dall|dal|nell|nel)/i.test(p.m)) || (ctx.tipo === 'punto' && !P.length ? { id: ctx.id, i: c.length } : null);
+      if (fr && puntoDi(k, fr.id)) {
+        const q = pul(m[1].slice(0, Math.max(0, fr.i - (c.length - m[1].length)))) || pul(m[1]), r = righeP(k, fr.id).map(x => [simile(x, q), x]).sort((a, b) => b[0] - a[0])[0];
+        if (r && r[0] >= .5) { out.push(azCambio('Tolgo «' + r[1] + '» da ' + nomeP(k, fr.id), k, detto, cosa, f => cambiaPunto(k, fr.id, { nota: righeP(k, fr.id).filter(x => x !== r[1]).join('\n') }, f))); continue; }
+      }
+      const l = P.filter(p => puntoDi(k, p.id));
+      if (l.length) { for (const p of l) { tolti.push(p.id); out.push(azCambio('Tolgo il punto ' + nomeP(k, p.id), k, detto, cosa, f => togliPunto(k, p.id, f))); } continue; }
+      const t = trovaTask(m[1]); if (t) { out.push({ txt: 'Elimino la task: ' + t.nome, fai: () => { const x = findTask(t.id); if (x) togliSpunte(x); tstore.tasks = tstore.tasks.filter(y => y.id !== t.id); } }); continue; }
+      out.push(P.length ? nonCe(k, P[0]) : ko('Non trovo cosa togliere: «' + m[1] + '»')); continue;
+    }
+    /* spostare: una task in un punto, o un punto a un'altra ora */
+    if ((m = /^sposta\s+(.+)/i.exec(c))) {
+      const dest = P.length ? P[P.length - 1] : null, t = trovaTask(dest && dest.i > 8 ? c.slice(6, dest.i) : m[1]);
+      if (t && !(ore && dest)) {
+        const kk = detto ? k : t.giorno || oggiK(), lk = routineFor(kk), suo = ore && !dest && lk.find((y, j) => lavoro(y) && y.da <= ore.da && ore.da < fineTappa(lk, j)), p = suo || (dest && puntoDi(kk, dest.id)), a = { txt: 'Sposto «' + t.nome + '» → ' + (p ? nomeTappa(p) + ', ' : '') + quandoP(kk) + (suo ? ' alle ' + oraDa(ore.da) : '') };
+        if (!canSchedule(kk)) { out.push(fuori(t.nome, kk)); continue; }
+        if (!p || !lavoro(p)) { a.kk = kk; a.txt += ', in quale punto?'; a.scelte = routineFor(kk).filter(lavoro).map(x => [nomeTappa(x), x.id]); }
+        a.fai = () => { togliSpunte(t); const x = findTask(t.id); x.giorno = kk; x.gws = [puntoDi(kk, a.scelte ? a.sel : p.id).gws]; delete x.fatta; if (suo) PV.orari[x.id] = ore.a > ore.da ? { da: ore.da, a: ore.a } : { da: ore.da }; else if (kk !== t.giorno) delete PV.orari[x.id]; }; out.push(a); continue;
+      }
+      if (dest && ore && puntoDi(k, dest.id)) {
+        const l = routineFor(k), i = l.findIndex(x => x.id === dest.id), du = l[i].linea ? 0 : fineTappa(l, i) - l[i].da;
+        out.push(azCambio(nomeP(k, dest.id) + ' alle ' + oraDa(ore.da), k, detto, cosa, f => cambiaPunto(k, dest.id, { da: ore.da, a: ore.a || ore.da + du }, f))); continue;
+      }
+      out.push(dest && ore && !puntoDi(k, dest.id) ? nonCe(k, dest) : ko('Non trovo cosa spostare, o dove: «' + m[1] + '»')); continue;
+    }
+    /* cambiare un elemento o il nome di un punto */
+    if ((m = /^(?:cambia|sostituisci|modifica|rinomina|chiama)\s+(.+?)\s+(?:con|in)\s+(.+)/i.exec(c))) {
+      m[2] = m[2].replace(TEMPO, ' ').replace(PERSEMPRE, ' ').replace(/[\s,]+(?:solo|per)?\s*$/i, '');
+      const dove = ctx.tipo === 'punto' ? [ctx.id] : routineFor(k).filter(t => !lavoro(t) && t.nota).map(t => t.id); let b = [0];
+      for (const id of dove) for (const r of righeP(k, id)) { const v = simile(r, m[1]); if (v > b[0]) b = [v, id, r]; }
+      if (b[0] >= .5) { const nu = pul(m[2]); out.push(azCambio(nomeP(k, b[1]) + ': «' + b[2] + '» diventa «' + nu + '»', k, detto, cosa, f => cambiaPunto(k, b[1], { nota: righeP(k, b[1]).map(x => x === b[2] ? nu : x).join('\n') }, f))); continue; }
+      const tt = !(P.length && !parole(m[1].replace(P[0].m, ' ')).length) && trovaTask(m[1].replace(/^(?:la |il )?(?:nome (?:a|al|alla|di|della) )?(?:la )?task\s+/i, '')); if (tt) { const nu = pul(m[2]); out.push({ txt: '«' + tt.nome + '» diventa «' + nu + '»', fai: () => { const x = findTask(tt.id); if (x) x.nome = nu; } }); continue; }
+      if (P.length && puntoDi(k, P[0].id)) { const nu = pul(m[2]); out.push(azCambio('«' + nomeP(k, P[0].id) + '» diventa «' + nu + '»', k, detto, cosa, f => cambiaPunto(k, P[0].id, { t: nu }, f))); continue; }
+      out.push(ko('Non trovo «' + m[1] + '»')); continue;
+    }
+    /* aggiungere un elemento a una routine, o un punto nuovo */
+    const rou = P.find(p => { const t = puntoDi(k, p.id); return t && !lavoro(t); }) || (ctx.tipo === 'punto' && !P.length ? { id: ctx.id, m: '' } : null);
+    const nudo = x => pul(x.replace(TEMPO, ' ').replace(PERSEMPRE, ' ').replace(/\s+/g, ' ').replace(/^\s*(?:un[ao]?|nuov[oa])\s+/i, '')), nuovoP = (t, o, li, sì) => { if (o.da >= 720 && o.da < 1140 && /svegli|mattin|alba|colazion/i.test(c)) o = { da: o.da - 720, a: o.a ? (o.a >= 720 ? o.a - 720 : o.a) : 0 };
+      return azCambio((li ? 'Nuova linea: ' : 'Nuovo punto: ') + t + ', ' + oraDa(o.da) + (!li && o.a > o.da ? '–' + oraDa(o.a) : ''), k, sì, cosa, f => nuovoPunto(k, t, o.da, li ? o.da : o.a > o.da ? o.a : o.da + 30, f)); };
+    if ((m = /^(?:aggiungi|inserisci|metti|crea)\s+(?:un[ao]?\s+|il\s+|la\s+)?(?:nuov[oa]\s+)?(punto|linea)\s+(?:chiamat[oa]\s+|di nome\s+)?(.+)/i.exec(c))) {
+      const li = /linea/i.test(m[1]), t = nudo(ore ? m[2].replace(ore.m, ' ') : m[2]); out.push(ore ? nuovoP(t, ore, li, detto) : ko((li ? 'La linea' : 'Il punto') + ' «' + t + '»: a che ora?')); continue;
+    }
+    /* «aggiungi una passeggiata dalle 15 alle 16»: dentro una sessione e' una task con l'orario; fuori, o nell'editor, un punto nuovo */
+    if (ore && !P.length && !/\btask\b/i.test(c) && /^(?:aggiungi|inserisci|metti|crea|segna)/i.test(c)) {
+      const v = voci(conOre(c)), l = routineFor(k); if (v.length && v.every(x => oreIn(x))) { for (const x of v) { const o = oreIn(x), i = ctx.base || ctx.ed ? -1 : l.findIndex((y, j) => lavoro(y) && y.da <= o.da && o.da < fineTappa(l, j) && (o.a || 0) <= fineTappa(l, j)); out.push(i >= 0 ? azTask(x, k, l[i].id) : nuovoP(nudo(x.replace(o.m, ' ')), o, false, detto || !ctx.base)); } continue; }
+    }
+    if (rou && (/^(aggiungi|inserisci|metti)/i.test(c) || (rou.i === 0 && c[rou.f] === ':'))) {
+      const t = pul(c.replace(rou.m, ' ').replace(/^\s*(?::|aggiungi|inserisci|metti)\s*/i, '').replace(TEMPO, ' ').replace(PERSEMPRE, ' ')); out.push(azCambio('Aggiungo «' + t + '» a ' + nomeP(k, rou.id), k, detto, cosa, f => cambiaPunto(k, rou.id, { nota: righeP(k, rou.id).concat(t).join('\n') }, f))); continue;
+    }
+    if (/^(aggiungi|inserisci|metti|segna|crea)|\btask\b/i.test(c) || P.length) { const e = elencoTask(c, detto ? k : P.some(p => { const t = puntoDi(k, p.id); return t && lavoro(t); }) ? k : null); if (e.length) { out.push(...e); continue; } }
+    /* una cosa da fare detta e basta: «chiamare Luca domani» */
+    if (COSA.test(c) && !/\?$/.test(s0)) { const e = elencoTask(c.replace(RICORDA, ''), detto ? k : null); if (e.length) { out.push(...e); continue; } }
+    out.push(ko('Non ho capito: «' + s + '»'));
+  }
+  return out;
+}
+function trovaTask(q) { let b = [0]; for (const x of tstore.tasks) if (!x.evento) { const v = simile(x.nome, q); if (v > b[0] || (v && v === b[0] && x.giorno && b[1].giorno > x.giorno)) b = [v, x]; } return b[0] >= .6 ? b[1] : null; }
+function azWorkout(c, ctx) {
+  const F = fonteWk(c), sc = F.o.schede; if (F.via) c = c.replace(F.via, '').trim();
+  const nomi = nomiSch(sc), giu = s => norma(s).replace(/\s+/g, ' ');
+  const cercaEs = q => { const b = []; for (const n of nomi) sc[n].es.forEach((r, i) => { if (r[0] && giu(r[0]) === giu(q)) b.push([n, i, r]); }); return b; };
+  let dove = nomi.filter(n => giu(c).includes(giu(n))).sort((a, b) => b.length - a.length)[0], cc = c;
+  if (dove) cc = c.replace(new RegExp('\\s*(?:nell[ao]|nel|in|all[ao]|al|a|dall[ao]|dal|di)?\\s*(?:scheda\\s+)?' + dove.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '').trim();
+  let m, l;
+  const conf = (v, f) => { let q = dove ? v.filter(x => x[0] === dove) : v; if (!q.length) return null; const a = { sel: null };
+    const uno = q.filter((x, i) => q.findIndex(y => y[0] === x[0]) === i); if (uno.length > 1) a.scelte = uno.map(x => [x[0], x[0]]);
+    a.txt = 'Workout' + (uno.length > 1 ? ', in quale scheda?' : ' ' + uno[0][0]) + F.eti + ': '; f(a, () => { const n = a.scelte ? a.sel : uno[0][0]; return [sc[n], q.find(x => x[0] === n)[1]]; }, q[0][2]); return a; };
+  if ((m = /^(?:cambia|sostituisci|modifica)\s+(.+?)\s+(?:con|in|a|da|:)\s+(.+)/i.exec(cc)) && (l = cercaEs(m[1])).length) {
+    const nu = m[2].trim(), qta = /^\d/.test(nu); return conf(l, (a, tr, r) => { a.txt += '«' + r[0] + '» ' + (qta ? 'da ' + (r[1] || '—') + ' a ' + nu : 'diventa «' + maiu(nu) + '»'); a.wk = true; a.fai = (() => { const [s, i] = tr(); s.es[i][qta ? 1 : 0] = qta ? nu : maiu(nu); }); });
+  }
+  if ((m = /^(?:togli|elimina|rimuovi)\s+(.+)/i.exec(cc)) && (l = cercaEs(m[1])).length) return conf(l, (a, tr, r) => { a.txt += 'tolgo «' + r[0] + '»'; a.wk = true; a.fai = (() => { const [s, i] = tr(); s.es.splice(i, 1); }); });
+  if (dove && !/wing chun/i.test(dove) && (m = /^(?:aggiungi|inserisci|metti)\s+(.+)/i.exec(cc))) {
+    const q = /\s+(\d.*)$/.exec(m[1]), n = maiu(q ? m[1].slice(0, q.index) : m[1]);
+    return { txt: 'Workout ' + dove + ': aggiungo «' + n + '»' + (q ? ' ' + q[1] : ''), wk: true, fai: (() => sc[dove].es.push([n, q ? q[1] : '', [], '', ''])) };
+  }
+  return null;
+}
+/* il resoconto: solo le cose dette come fatte si barrano */
+/* ---- il resoconto: cosa ho fatto, cosa no, cosa ho fatto al posto di altro ---- */
+const QUOTA = .75;                     /* da qui in su il punto della checklist e' preso */
+const soglia = tot => tot === 3 ? 2 / 3 : QUOTA;      /* eccezione: 2 su 3 va bene uguale */
+const FATTO = 'fatt[oaie]|finit[oaie]|completat[oaie]|chius[oaie]|mandat[oaie]|inviat[oaie]|sistemat[oaie]|preparat[oaie]|chiamat[oaie]|scritt[oaie]|registrat[oaie]|montat[oaie]|creat[oaie]|pubblicat[oaie]|rispost[oaie]|contattat[oaie]|consegnat[oaie]|aggiornat[oaie]|corrett[oaie]|lavorato|incontrat[oaie]|vist[oaie]|andat[oaie]';
+const HOFATTO = new RegExp('^(?:(?:e|poi|anche|pero|però|allora|oggi|stamattina|prima|dopo)\\s+)*(?:(?:ho|abbiamo|sono)\\s+)?(?:(?:anche|poi|invece|solo|già|gia)\\s+)*(' + FATTO + ')(?![a-zà-ú])\\s*(.*)$', 'i');
+const VAGO = /^(?:tutt[oaie]\b.*|niente|nulla|bene|male|meglio|poco|molto|tanto|qualcosa|cos[iì]|il resto|un po.*|fatica.*|tardi|presto|prima|dopo|quasi.*|quell[oaie]\b.*|quest[oaie]\b.*|in tempo.*|solo)$/i;
+/* il nome di una cosa fatta che non era prevista; niente se e' solo un commento */
+function nomeNuovo(p, segue) {
+  p = p.replace(/^[\s,;:.]+|[\s,;:.]+$/g, ''); const m = HOFATTO.exec(p); let n;
+  if (m) n = /^(?:fatt|finit|completat)/i.test(m[1]) ? m[2] : m[1] + ' ' + m[2];
+  else if (segue && /^(?:anche\s+)?(?:un[oa]?\s|un'|il |lo |la |l'|i |gli |le |\d+\s|[a-zà-ú]+(?:are|ere|ire)\b)/i.test(p) && !/\b(?:ha|hanno|era|erano|è|sono|mi|si|ci|c'era)\b/i.test(p)) n = p;
+  if (!n) return '';
+  n = n.replace(/^(?:anche|invece|solo|pure)\s+/i, '').replace(/^(?:un[oa]?\s+|un'|il\s+|lo\s+|la\s+|l'|i\s+|gli\s+|le\s+|del\s+|della\s+|dei\s+|degli\s+|delle\s+)/i, '').trim();
+  return !n || VAGO.test(n) || n.length < 3 || n.split(/\s+/).length > 12 || !parole(n).length ? '' : maiu(n);
+}
+/* le cose previste in una sessione: task del giorno, task non fatte dei giorni chiusi, righe fisse */
+function previste(k, i) {
+  const t = routineFor(k)[i], c = dayChecks(k), out = [];
+  for (const r of inVista(k, t)) out.push({ nome: r, on: !!c[chiaveNota(t.id, r)], fissa: true, scrivi: a => setCheck(k, chiaveNota(t.id, r), a.on) });
+  for (const e of childrenOf(k)[i]) {
+    if (e.task) { const x = e.task; out.push({ nome: x.nome, on: !!c[e.id], scrivi: a => {
+      if (!a.via) return setCheck(k, e.id, a.on);
+      setCheck(k, e.id, false); const g = gwsDi(x.gws).filter(y => y !== t.gws);
+      if (g.length) x.gws = g; else if (x.cliente) { x.giorno = null; x.gws = null; } else tstore.tasks = tstore.tasks.filter(y => y !== x);
+    } }); }
+    else if (e.mancata) { const x = e.mancata; out.push({ nome: x.nome, on: false, scrivi: a => {
+      if (!a.on && !a.via) return;
+      mancate[k] = (mancate[k] || []).filter(y => y !== x); const q = tstore.tasks.find(y => !y.evento && !y.giorno && y.nome === x.nome);
+      if (a.on) (archivio[k] = archivio[k] || []).push(Object.assign({ nome: x.nome, rank: x.rank, gws: [t.gws] }, q ? { id: q.id } : {}, q && q.cliente ? { cliente: q.cliente } : {}));
+      if (q && (a.on || !q.cliente)) tstore.tasks = tstore.tasks.filter(y => y !== q);
+    } }); }
+  }
+  for (const e of childrenOf(k)[i]) if (!e.task && !e.mancata) {
+    const se = statoEv(e.evId); out.push({ nome: e.title, ev: e, on: !!se && se.s === 'ok', salt: !!se && se.s === 'no', min: se && se.min || durataEv(e), scrivi: a => {
+      if (a.on) PV.evst[e.evId] = { s: 'ok', min: a.min }; else if (a.salt) PV.evst[e.evId] = { s: 'no' }; else { delete PV.evst[e.evId]; if (se && se.s === 'ok') delete PV.esiti[e.evId]; }
+    } });
+  }
+  for (const x of archivio[k] || []) if (gwsDi(x.gws).indexOf(t.gws) >= 0) out.push({ nome: x.nome, on: true, fissa: true, ferma: true, scrivi: () => {} });
+  return out;
+}
+/* «l'incontro» e' quello del calendario; «un incontro di persona» no, e' una cosa nuova */
+function parlaDi(r, p) {
+  const s = simile(r.nome, p); if (!r.ev || s < .5 || s >= .75) return s >= .5;
+  /* «cliente» da solo non basta: «le modifiche al sito del cliente» non e' l'incontro col cliente */
+  const w = parole(r.nome).find(x => !/^client/.test(x) && parole(p).indexOf(x) >= 0); if (!w) return false; return !new RegExp('\\bun[oa]?\\s+' + w).test(norma(p));
+}
+const SALTATO = /\b(?:saltat[oaie]|annullat[oaie]|disdett[oaie]|rimandat[oaie]|spostat[oaie]|no show|non\s+(?:si\s+è|è|sono|ha|hanno|c'è|si\s+sono)\s+(?:\S+\s+)?(?:presentat[oaie]|venut[oaie]|fatt[oaie]|rispost[oaie]|stat[oaie]))(?![a-zà-ú])/i;
+/* «è durato un'ora e mezza», «45 minuti», «mezz'ora»: in minuti */
+function durataDetta(t) {
+  const N = '(\\d+|un|una|uno|due|tre|quattro|cinque|sei|dieci|quindici|venti|trenta|quaranta|cinquanta)', v = x => /^\d/.test(x) ? +x : ({ quindici: 15, venti: 20, trenta: 30, quaranta: 40, cinquanta: 50 })[x.toLowerCase()] || NUM[x.toLowerCase()] || 0; let m;
+  if (/\btre quarti d'ora\b/i.test(t)) return 45; if (/\bun quarto d'ora\b/i.test(t)) return 15;
+  if ((m = new RegExp("(?:\\b" + N + "\\s+or[ae]|\\bun'ora)\\b(?:\\s+e\\s+(?:(mezz[ao])|(un quarto)|" + N + "(?:\\s+minuti)?(?![a-zà-ú])))?", 'i').exec(t))) return (m[1] ? v(m[1]) : 1) * 60 + (m[2] ? 30 : m[3] ? 15 : m[4] ? v(m[4]) : 0);
+  if (/\bmezz'?\s?ora\b/i.test(t)) return 30;
+  return (m = new RegExp('\\b' + N + '\\s+minut[io]\\b', 'i').exec(t)) ? v(m[1]) : 0;
+}
+/* «tutto fatto», «le ho fatte tutte», «ho fatto tutte le sottotask», «tutto il resto». «Tutti gli outreach» no: e' una cosa sola */
+const GENER = "(?!\\s+(?:gli|i|le|la|il|l')\\s*(?!(?:altr[oaie]|mi[eo]i?|su[eo]i?)?\\s*(?:sotto[ -]?task|sotto[ -]?attività|task|cose|attività|punti|resto|routine|sessione|lista|checklist|programma|previst\\w*)(?![a-zà-ú])))";
+const TUTTO = new RegExp("\\b(?:fatt|finit|completat|spuntat|chius)[oaie]\\s+(?:proprio\\s+|praticamente\\s+)?tutt[oaie]\\b" + GENER + "|\\btutt[oaie]\\b" + GENER + "(?:\\s+[a-zà-ú'-]+){0,4}?\\s+(?:fatt|finit|completat|spuntat)[oaie]\\b|\\b(?:tutto\\s+)?il resto\\b|\\b(?:fatt|finit|completat)[oaie]\\s+ogni cosa\\b", 'i');
+const dettoTutto = s => TUTTO.test(s) && !/\bquasi\b/i.test(s);
+/* le righe di una routine si riconoscono da una parola che sta solo in quella riga, anche coniugata: «alzo» e «alzato» */
+function righeDette(righe, p) {
+  const w = s => parole(s).filter(x => !/^routin/.test(x)), u = (a, b) => { const n = Math.min(4, a.length > 4 ? 4 : a.length - 1); return b.length >= n && a.slice(0, n) === b.slice(0, n); }, d = w(p);
+  return righe.filter(r => w(r.nome).some(x => d.some(y => u(x, y)) && !righe.some(z => z !== r && w(z.nome).some(q => u(x, q)))));
+}
+/* «follow up no», «il resto no», «no outreach»: il no vale solo per quella cosa. Torna i pezzi in ordine: una stringa si legge come prima,
+   { neg } e' una cosa non fatta, { si } una fatta. dubbio = c'e' un no che non si capisce a cosa si riferisce */
+const FATTA = new RegExp('(?<![a-zà-ú])(?:ho|abbiamo|' + FATTO + ')(?![a-zà-ú])', 'i'), RESTO_NO = /^(?:e\s+)?(?:(?:tutt[oaie]\s+)?(?:il resto|gli altri|le altre|l'altr[oa])|tutt[oaie]|niente|nulla|altro)$/i;
+function conNo(s) {
+  const pezzi = []; let dubbio = /\bnon\s+(?:proprio\s+)?tutt[oaie](?![a-zà-ú])/i.test(s); const met = x => { if (typeof x === 'string' && typeof pezzi[pezzi.length - 1] === 'string') pezzi[pezzi.length - 1] += x; else pezzi.push(x); };
+  for (const c of s.split(/([.,;\n]|\bma\b|\bper[oò]\b|\binvece\b)/i)) {
+    let m, r; if (!c) continue;
+    if ((m = /^\s*(?:e\s+)?no\s+(?!show\b)(\S.*)$/i.exec(c)) && !FATTA.test(m[1]) && !/^(?:non|nient|nulla)/i.test(m[1])) { met({ neg: m[1] }); continue; }
+    if ((m = /^(.*\S)\s+s[iì]\s*$/i.exec(c)) && !/\b(?:di|che|se|e)$/i.test(m[1])) { met({ si: m[1] }); continue; }
+    if ((m = /^\s*(\S.*?)\s+no(?:\s+(?:perch[eéè]|per|causa|purtroppo)(?![a-zà-ú]).*)?\s*$/i.exec(c)) && !/\b(?:di|che|se|credo|penso)$/i.test(m[1])) {
+      const y = m[1];
+      if (!FATTA.test(y)) met({ neg: y });
+      else if ((r = /^(.*?\S)\s+((?:e\s+)?(?:tutt[oaie]\s+)?(?:il resto|gli altri|le altre))$/i.exec(y)) || ((r = /^(.*\S)\s+e\s+(\S.*)$/i.exec(y)) && !FATTA.test(r[2]))) { met(' ' + r[1]); met({ neg: r[2] }); }
+      else if ((r = new RegExp('^(.+(?<![a-zà-ú])(?:' + FATTO + '))\\s+(.+)$', 'i').exec(y)) && !FATTA.test(r[2]) && r[1].split(/\s+/).some(w => !FATTA.test(w))) { met(' ' + r[1]); met({ neg: r[2] }); }
+      else { dubbio = true; met({ neg: y }); }
+      continue;
+    }
+    if (/\S\s+no(?![a-zà-ú])(?!\s+show)/i.test(c) && !/\b(?:di|che|se|credo|penso)\s+no\b/i.test(c)) dubbio = true;
+    met(c);
+  }
+  return { pezzi: pezzi, dubbio: dubbio };
+}
+/* il workout: si scrivono le sensazioni e si spunta, a meno che non dica che e' saltato */
+function azSensazioni(testo, k, t) {
+  const W = "(?:\\s+(?:il\\s+|l')?(?:workout|allenamento|wing chun|palestra))?\\s*(?:[.,;]|$|perch|oggi|\\bma\\b)", no = new RegExp("(?:\\b(?:è|e')\\s+saltat[oa]\\b|\\b(?:saltat[oa]|annullat[oa]|non\\s+(?:l'ho|ho)\\s+(?:proprio\\s+)?fatto)" + W + "|\\bnon\\s+(?:mi\\s+sono\\s+allenat|sono\\s+andat)[oa]\\b|^\\W*(?:oggi\\s+)?(?:(?:il\\s+|l')?(?:workout|allenamento|wing chun|palestra)\\s+)?(?:oggi\\s+)?no\\W*$)", 'i').test(testo);
+  const az = [{ txt: 'Salvo il resoconto di ' + visto(k, t), fai: () => { const r = PV.rapporti[k] = PV.rapporti[k] || {}; r[t.id] = [r[t.id], testo.trim()].filter(Boolean).join('\n'); } },
+    { txt: no ? 'Non fatto' : 'Fatto', fai: () => setCheck(k, t.id, !no) }]; az.diretto = true; return az;
+}
+function azRapporto(testo, ctx, det) {
+  const k = ctx.k, l = routineFor(k), i = l.findIndex(t => t.id === ctx.id), t = l[i], righe = previste(k, i), nuove = []; if (allena(t)) return azSensazioni(testo, k, t);
+  const parla = (r, p) => lavoro(t) ? parlaDi(r, p) : righeDette(righe, p).indexOf(r) >= 0;
+  /* «al posto di X», «invece di X»: X non l'ho fatta, e' stata sostituita */
+  const s = det ? '' : testo.replace(/\b(?:al posto|invece)\s+(?:d(?:i|el|ello|ella|ei|egli|elle)\s+|dell')/gi, '; sostituendo ').replace(/\b(?:tranne|eccetto|a parte|salvo)\b/gi, '; niente ');
+  const nuovaFatta = (n, sc) => ({ nome: n, on: true, nuova: true, scambio: sc, scrivi: a => {
+    if (a.via || !a.on) return; const x = { id: newId(), nome: n, desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() };
+    tstore.tasks.push(x); setCheck(k, chiaveTask(x, t.gws), true);
+  } });
+  const pezzi = [], letti = conNo(s); let no = false, ma = false, segue = false, tutte = false, prec = '', dubbio = letti.dubbio;
+  for (const z of letti.pezzi) {
+    if (z.neg || z.si) { if (z.si && RESTO_NO.test(z.si.trim())) tutte = true; const c = righe.some(r => parla(r, z.neg || z.si)); if (z.neg && !c && !RESTO_NO.test(z.neg.trim())) dubbio = true; pezzi.push({ p: z.neg || z.si, no: !!z.neg, chiaro: true, sost: false, ma: false }); no = false; ma = false; segue = true; continue; }
+  for (const p of z.split(/([.,;\n]|\bma\b|\bper[oò]\b|\binvece\b|\be\s+(?=non\b)|\bmentre\b|(?=\bnon\s+(?:ho|sono|abbiamo)\b)|(?<!\bnon\s+)(?=\bho\b))/i)) {
+    if (!p || !p.trim()) continue;
+    if (/^\s*(\.|\n|ma|però|pero|invece|mentre)\s*$/i.test(p)) { no = false; if (/[a-z]/i.test(p)) ma = true; else { ma = false; segue = false; } continue; }
+    if (/^[\s,;]*$/.test(p)) continue;
+    const sost = /\bsostituendo\b/i.test(p); if (/^\s*(?:solo|soltanto|solamente)\b/i.test(p)) no = false;      /* «niente outreach, solo i loom» */
+    if (sost || SALTATO.test(p) || /\b(non|niente|manca\w*)\b/i.test(p)) no = true; else if (/\b(ho|fatt[oaie]|finit[oaie]|completat[oaie]|mandat[oaie])\b/i.test(p)) no = false;
+    pezzi.push({ p: p, no: no, sost: sost, ma: ma });
+    if (no) { segue = true; ma = false; continue; }
+    if (dettoTutto(p) || (/^\s*ho\b/i.test(p) && dettoTutto(prec + p))) tutte = true; prec = p; if (!lavoro(t)) continue;
+    /* quello che non somiglia a niente di previsto e' una cosa nuova */
+    const note = righe.filter(r => parla(r, p)).map(r => r.nome);
+    for (const q of p.split(/\s+e\s+(?:poi\s+)?|\s+poi\s+/i)) {
+      if (note.some(n => simile(n, q) >= .5 || simile(q, n) >= .5)) { segue = true; continue; }
+      const n = nomeNuovo(q, segue || ma); if (HOFATTO.test(q.trim())) segue = true;
+      if (n && !nuove.some(x => simile(x.nome, n) >= .8)) nuove.push(nuovaFatta(n, ma));
+    }
+    ma = false;
+  } }
+  const scambio = nuove.some(x => x.scambio);
+  for (const r of righe) {
+    if (r.ferma) continue;
+    const v = pezzi.filter(p => parla(r, p.p)); if (v.some(p => p.no && p.chiaro) && v.some(p => !p.no)) dubbio = true;      /* detta fatta e non fatta */
+    if (r.ev) {
+      if (v.some(p => p.no)) { r.on = false; r.salt = true; } else if (v.length || (tutte && !r.salt)) { r.on = true; r.salt = false; const j = pezzi.indexOf(v[0]), d = v.length && (durataDetta(v[0].p) || (pezzi[j + 1] && /\bdurat/i.test(pezzi[j + 1].p) && durataDetta(pezzi[j + 1].p))); if (d) r.min = d; }
+      continue;
+    }
+    if (!r.on) r.on = v.length ? !v.some(p => p.no) : tutte;
+    /* tolta solo se al suo posto c'e' una cosa nuova */
+    if (!r.on && !r.fissa && nuove.length && v.some(p => p.sost || (p.no && scambio))) r.via = true;
+  }
+  if (det) {
+    const c = (l, r) => l.some(n => norma(n) === norma(r.nome));
+    for (const r of righe) { if (r.ferma) continue; if (c(det.fatte, r)) { r.on = true; r.salt = false; if (r.ev) r.min = durataDetta(testo) || r.min; } else if (c(det.tolte, r)) { if (r.ev) { r.on = false; r.salt = true; } else if (!r.fissa && !r.on) r.via = true; } }
+    if (lavoro(t)) for (const n of det.nuove) { const m = maiu(String(n).trim().slice(0, 200)); if (m && !righe.concat(nuove).some(r => norma(r.nome) === norma(m))) nuove.push(nuovaFatta(m, false)); }
+  }
+  const tg = righe.concat(nuove).sort((a, b) => (a.via ? 2 : a.on ? 0 : 1) - (b.via ? 2 : b.on ? 0 : 1)).map(r => Object.assign(r, { txt: r.nome, tg: true, fai: () => {
+    if (r.via && !r.nuova) { const z = PV.tolte[k] = PV.tolte[k] || {}; (z[ctx.id] = z[ctx.id] || []).push(r.nome); } r.scrivi(r); } }));
+  const out = [{ txt: 'Salvo il resoconto di ' + nomeTappa(t), fai: () => { const r = PV.rapporti[k] = PV.rapporti[k] || {}; r[ctx.id] = [r[ctx.id], testo.trim()].filter(Boolean).join('\n'); } }].concat(tg);
+  if (tg.length) { out.rap = { k: k, id: ctx.id }; if (dubbio && !det) out.attesa = true; out.push({ muta: true, fai: () => { if (contoRap(tg).preso) setCheck(k, ctx.id, true); } }); }
+  return out;
+}
+/* quante ne ho fatte: quelle tolte non contano, quelle nuove si' */
+function contoRap(l) { const v = l.filter(r => r.tg && !r.via), f = v.filter(r => r.on).length; return { fatte: f, tot: v.length, q: v.length ? f / v.length : 0, preso: v.length > 0 && f / v.length >= soglia(v.length) - 1e-9 }; }
+/* dopo l'esito di un appuntamento si rifa' il conto della sua sessione */
+function ricontaEv(k, ev, cambia) { riconta(k, (ch, t) => lavoro(t) && ch.some(e => e.evId === ev), cambia); }
+function riconta(k, quale, cambia) {
+  const l = routineFor(k), pr = () => childrenOf(k).map((ch, i) => quale(ch, l[i]) && contoRap(previste(k, i).map(r => Object.assign(r, { tg: true }))).preso);
+  prCache = {}; const prima = pr(); cambia(); prCache = {};
+  /* si toglie solo la spunta che dipendeva da questo cambio */
+  pr().forEach((si, i) => { if (si) setCheck(k, l[i].id, true); else if (prima[i]) setCheck(k, l[i].id, false); });
+}
+/* il resoconto capito, gia' applicato: solo scritte, senza caselle, barra o colori.
+   Un tocco cambia la riga: si riparte da com'era e si rifa' tutto con le scelte nuove */
+function foglioRapporto(g, box) {
+  const az = g.rap.az, { k, id } = az.rap, h = el('div', 'rie-p'), ul = el('ul', 'vaz rsem'), y = contoRap(az), rifai = () => { if (g.attesa) return apriGiro(g);
+    const sc = az.filter(a => a.tg).map(a => [a.on, a.via, a.salt, a.min]); statoDa(g.f); const nu = g.rap.crea(); nu.filter(a => a.tg).forEach((a, i) => { [a.on, a.via, a.salt, a.min] = sc[i]; }); for (const a of nu) { a.fai(); prCache = {}; } g.rap.az = nu; salvaTutto(); apriGiro(g); };
+  h.appendChild(el('b', null, 'Resoconto di ' + nomeP(k, id))); box.appendChild(h); box.appendChild(ul); ul.dataset.conto = y.fatte + ' su ' + y.tot; ul.classList.toggle('preso', y.preso);
+  for (const a of az) if (a.tg) {
+    const li = el('li', a.via ? 'via' : a.on ? 'si' : a.salt ? 'salt' : ''), o = a.ev ? 'o' : 'a', b = bt('tg', (a.via ? '– tolta: ' : a.salt ? '– saltato: ' : a.on ? (a.nuova ? '✓ nuova: ' : '✓ fatt' + o + ': ') : '○ non fatt' + o + ': ') + a.txt + (a.ev && a.on && !a.via ? ' · ' + durataP(a.min) : ''), () => { if (a.via) a.via = false; else a.on = !a.on; if (a.on) a.salt = false; rifai(); });
+    b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', !a.via && !!a.on); b.disabled = !!a.ferma; li.appendChild(b); ul.appendChild(li);
+    if (!a.fissa) li.appendChild(bt('tk', a.via || a.salt ? '↺' : '×', () => { if (a.ev) { a.salt = !a.salt; if (a.salt) a.on = false; } else a.via = !a.via; rifai(); }, null, (a.via || a.salt ? 'Rimetti ' : a.ev ? 'Saltato: ' : 'Togli ') + a.txt));
+  }
+}
+
+/* ---- date, durate e numeri detti a parole ---- */
+const MESI_IT = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const NUM = { un: 1, uno: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, undici: 11, dodici: 12 };
+const DATA = '(?:(primo|\\d{1,2})[°º]?\\s+(?:di\\s+)?(' + MESI_IT.join('|') + ')(?:\\s+(20\\d{2}))?|(\\d{1,2})[/.](\\d{1,2})(?:[/.](20\\d{2}))?|(oggi|domani|dopodomani|' + GG.join('|') + ')(?:\\s+prossim[ao])?)';
+/* una data detta: senza anno e' la prossima che viene, dopo «min» */
+function dataDa(m, min) {
+  if (m[7]) return giornoIn(m[7]).k;
+  const g = m[1] ? (/primo/i.test(m[1]) ? 1 : +m[1]) : +m[4], me = m[2] ? MESI_IT.indexOf(m[2].toLowerCase()) : +m[5] - 1; let a = +(m[3] || m[6]) || +(min || oggiK()).slice(0, 4);
+  const k = () => { const d = new Date(a, me, g); return d.getMonth() === me && d.getDate() === g ? dayKey(d) : null; };
+  if (!k()) return null; if (!(m[3] || m[6]) && k() < (min || oggiK())) a++; return k();
+}
+function periodo(s) {
+  let m = new RegExp('\\b(?:dal(?:l\')?|da|a partire da(?:l)?|inizia(?:ndo)?(?: il)?)\\s*' + DATA, 'i').exec(s), dal = null, al = null, r = s;
+  if (m) { dal = dataDa(m); r = r.replace(m[0], ' '); }
+  m = new RegExp('\\b(?:fino a(?:l)?(?:l\')?|al(?:l\')?|a)\\s*' + DATA, 'i').exec(r); if (m) { al = dataDa(m, dal); r = r.replace(m[0], ' '); }
+  m = new RegExp('\\b(?:per|di|lunga|dura)\\s+(\\d+|' + Object.keys(NUM).join('|') + ')\\s+(giorn[io]|settiman[ae]|mes[ei])', 'i').exec(r); let dur = null;
+  if (m) { const n = +m[1] || NUM[m[1].toLowerCase()]; dur = [n, m[2][0].toLowerCase()]; r = r.replace(m[0], ' '); }
+  const fine = d => { if (!dur) return null; if (dur[1] === 'm') { const x = new Date(d + 'T00:00:00'); x.setMonth(x.getMonth() + dur[0]); return kPiu(dayKey(x), -1); } return kPiu(d, dur[0] * (dur[1] === 's' ? 7 : 1) - 1); };
+  if (dal && !al) al = fine(dal);
+  return { dal: dal, al: al, fine: fine, dur: dur, resto: r.replace(/\s+/g, ' ').trim() };
+}
+/* ---- i pareri detti dal campo in basso ----
+   «parere di oggi: …», «parere di giovedì: …», «parere del 23 dicembre: …», «parere della settimana: …». Vanno nella Weekly Review
+   com'e' scritto, in fondo a quello che c'e' gia', e non passano mai da Claude. Senza un giorno, una settimana o i due punti dopo
+   «parere» e' una frase come le altre */
+const PARERE = '(?:(?:segna|scrivi|aggiungi|metti|salva)(?:mi)?\\s+)?(?:(?:il|un|la|mio|nuovo)\\s+)*parer[ei](?![a-zà-ú])';
+const PQUANDO = new RegExp('^\\s*(?:(?:di|del|della|dell[\'’]|su|sul|sulla|sull[\'’])\\s*)?(?:(?:la\\s+)?giornata\\s+(?:di\\s+|del\\s+)?)?(?:(oggi|ieri|domani|dopodomani|l[\'’]altro\\s+ieri|altro\\s?ieri|avantieri)|((?:questa|scorsa|passata|ultima|prossima)\\s+settimana|settimana(?:\\s+(?:scorsa|passata|prossima|in corso))?)' +
+  '|(' + GG.join('|') + ')(?:\\s+(?:scors|passat)[oa])?(?:\\s+(\\d{1,2})(?![\\d:.,]*\\d))?(?:\\s+(' + MESI_IT.join('|') + '))?|(\\d{1,2})[°º]?(?:\\s+(' + MESI_IT.join('|') + ')|[/.](\\d{1,2}))(?:\\s+(20\\d{2}))?)(?![a-zà-ú\\d])\\s*([:,.\\-–]?)\\s*', 'i');
+/* una data passata: { k }, { due: [oggi o sette giorni fa] }, { sett }, { dopo: deve ancora arrivare } */
+function quandoPar(s) {
+  const m = PQUANDO.exec(s); if (!m) return null; const o = oggiK(), a = +o.slice(0, 4), r = { f: m[0].length, segno: m[10] }, data = (g, me, y) => { const d = new Date(y, me, g); return d.getMonth() === me && d.getDate() === +g ? dayKey(d) : null; };
+  if (m[1]) { const w = m[1].toLowerCase(); return Object.assign(r, /^d/.test(w) ? { dopo: true } : { k: kPiu(o, w === 'oggi' ? 0 : w === 'ieri' ? -1 : -2) }); }
+  if (m[2]) return Object.assign(r, /prossima/i.test(m[2]) ? { dopo: true } : { sett: /questa|corso/i.test(m[2]) ? 'q' : /scorsa|passata/i.test(m[2]) ? 's' : '?' });
+  if (m[3]) {
+    const wd = GG.findIndex(g => new RegExp('^' + g + '$', 'i').test(m[3])), k = kPiu(o, -((wdDi(o) - wd + 7) % 7));
+    if (m[4]) { for (let n = 0; n < 400; n += 7) { const q = kPiu(k, -n); if (+q.slice(8) === +m[4] && (m[5] ? +q.slice(5, 7) - 1 === MESI_IT.indexOf(m[5].toLowerCase()) : !n || m[10])) return Object.assign(r, { k: q }); if (!m[5] && n > 35) break; } return Object.assign(r, k === o ? { due: [k, kPiu(k, -7)] } : { k: k }, { f: s.indexOf(m[3]) + m[3].length, segno: '' }); }
+    return Object.assign(r, k === o ? { due: [k, kPiu(k, -7)] } : { k: k });
+  }
+  const me = m[7] ? MESI_IT.indexOf(m[7].toLowerCase()) : +m[8] - 1; let k = data(m[6], me, +m[9] || a); if (!k) return null;
+  if (k > o && !m[9] && giorniTra(o, k) > 60) k = data(m[6], me, a - 1) || k; return Object.assign(r, k > o || (!m[9] && giorniTra(k, o) > 300) ? { dopo: true } : { k: k });
+}
+/* i pareri dentro un testo: ognuno finisce dove comincia il prossimo. null = il testo non comincia con un parere */
+function pezziPar(t) {
+  const rx = new RegExp('(^|\\n|[.;!?…]\\s*|\\s)\\s*(?:(?:e|poi|ok|allora|ecco|senti|guarda)[\\s,]+)*' + PARERE, 'gi'), v = []; let m;
+  while ((m = rx.exec(t))) {
+    const r = t.slice(rx.lastIndex), q = quandoPar(r) || (/^\s*:/.test(r) ? { f: /^\s*:\s*/.exec(r)[0].length, chi: true } : null);
+    if (q && (m.index === 0 || /\n/.test(m[1]) || q.segno === ':')) { if (v.length) v[v.length - 1].fine = m.index + (/[.!?…]/.test(m[1]) ? 1 : 0); else if (m.index) { if (/\S|\n/.test(m[1])) return { prima: m.index }; continue; } v.push(Object.assign(q, { da: m.index, i: rx.lastIndex + q.f, fine: t.length })); }
+    else if (!v.length && m.index === 0) rx.lastIndex = Math.max(rx.lastIndex, 1);
+  }
+  return v.length ? v.map(x => Object.assign(x, { t: t.slice(x.i, x.fine).trim(), tutto: t.slice(x.da, x.fine).trim() })) : null;
+}
+/* ---- nella linguetta «Com'è andata» basta il nome del giorno: «Lunedì bene. Martedì male» ----
+   Un giorno comincia un pezzo nuovo in cima, dopo un punto o una virgola, dopo «e», «ma», «poi», o quando subito dopo dico com'e' andato.
+   «Lunedì e martedì bene» vale per tutti e due. Gli ordini restano ordini: { par, ordini }. null = non e' un testo di pareri */
+const LEGA = '(?:e|ma|poi|mentre|invece|però|allora|ok|ecco)', ANDATO = '(?:bene|male|benino|benissimo|malissimo|così così|ok|ottim[oa]|pessim[oa]|buon[oa]|brutt[oa]|perfett[oa]|discret[oa]|stanc[oa]|andat[oaie])(?![a-zà-ú])';
+const SUBITO = new RegExp('^[\\s,:]*(?:(?:è|molto|abbastanza|tutto|troppo|un po\'|stat[oa]|andat[oa]|giornata)\\s+)*' + ANDATO, 'i'), GIUDIZIO = new RegExp('(?<![a-zà-ú])' + ANDATO, 'i'), LEGAF = new RegExp('(?:(?<![a-zà-ú])' + LEGA + '[\\s,]+)*(?:(?<![a-zà-ú])il\\s+)?$', 'i'), RETTO = /(?<![a-zà-ú])(?:a|ad|al|d[ia]|del|dal|per|entro|fino|tra|fra|come|anche|ogni|su|in|con|verso)$/i;
+/* «lunedì nella golden hour outreach», «lunedì alle 15 chiamare Mario»: e' un programma, a meno che non racconti com'e' andata */
+const PASSATO = /(?<![a-zà-ú])(?:ho|abbiamo|sono|siamo|ero|era|non|mi|è)(?![a-zà-ú])/i, PIANOG = new RegExp('^\\S+\\s+(?:' + '(?:nella|nell\'|in|alla|per la)\\s*(?:' + RIP.source + ')|(?:alle|dalle|all\')\\s*[\\d:.]+\\s+(?:alle\\s+[\\d:.]+\\s+)?[a-zà-ú]+[aei]re(?![a-zà-ú]))', 'i');
+const ordineRev = p => (PIANOG.test(p) && !PASSATO.test(p) && !GIUDIZIO.test(p)) || ORDINE.test(p) || DENTRO.test(p) || CHIARO.test(p) || (eOrdine(p) && !GIUDIZIO.test(p));
+function pareriRev(t, dentro) {
+  const rx = new RegExp('(?<![a-zà-ú])(' + GG.join('|') + ')(?![a-zà-ú])', 'gi'), P = []; let m;
+  while ((m = rx.exec(t))) {
+    const sx = t.slice(0, m.index), da = LEGAF.exec(sx).index, prima = t.slice(0, da).replace(/\s+$/, ''), dopo = t.slice(rx.lastIndex), u = P[P.length - 1];
+    const frase = !prima || /[.;!?…]$/.test(prima) || /\n/.test(t.slice(prima.length, da)), pausa = /[,:]$/.test(prima) || LEGAF.exec(sx)[0].trim();
+    if (!P.length && !dentro && prima) return null; if (dentro && (!prima || !frase)) continue;
+    if (!frase && u) { if (/^\s*(?:[.;!?…]|$)/.test(dopo) || ordineRev(t.slice(u.da, da))) continue; if (pausa ? prima.length > u.nome && new RegExp('(?:' + GG.join('|') + ')$', 'i').test(prima) : RETTO.test(prima) || !SUBITO.test(dopo)) continue; }
+    P.push({ da: da, i: m.index, nome: rx.lastIndex, wd: GG.findIndex(g => new RegExp('^' + g + '$', 'i').test(m[1])) });
+  }
+  if (!P.length) return null; const testa = t.slice(0, P[0].da).trim(), par = [], ordini = []; let ult = null, era = false;
+  P.forEach((x, n) => {
+    x.fine = n + 1 < P.length ? P[n + 1].da : t.length; const s = t.slice(x.i, x.fine), q = quandoPar(s), data = q && q.k && /\d/.test(s.slice(0, q.f));
+    x.t = s.slice(q ? q.f : x.nome - x.i).replace(new RegExp('[\\s,]+(?:' + LEGA + '[\\s,]*)?$', 'i'), '').trim(); if (new RegExp('^' + LEGA + '$', 'i').test(x.t)) x.t = '';
+    Object.assign(x, data ? { k: q.k } : x.wd ? { k: kPiu(revLun(), x.wd - 1) } : conDom() ? { k: revPrima() } : { due: [revD(), revPrima()] });
+  });
+  for (let n = 0; n < P.length; n++) {
+    const g = [P[n]]; while (!P[n].t && P[n + 1]) g.push(P[++n]);      /* «lunedì, martedì e giovedì …»: il testo e' di tutti */
+    const x = P[n], tutto = t.slice(g[0].da, x.fine).trim(), corpo = x.t;
+    era = ordineRev(tutto.replace(LEGAF, '')) || (era && !GIUDIZIO.test(corpo) && !RACCONTA.test(corpo)); if (era) { ordini.push(tutto); continue; }
+    /* un ordine detto dopo il parere, in una frase sua, si stacca */
+    let k = -1; const fr = /[.;!?…]\s+|\n+/g; for (let f; k < 0 && (f = fr.exec(corpo));) if (ORDINE.test(corpo.slice(fr.lastIndex))) k = fr.lastIndex;
+    if (k >= 0) { ordini.push(corpo.slice(k).trim()); era = true; }
+    const mio = maiu((k < 0 ? corpo : corpo.slice(0, k)).trim()); for (const y of g) par.push({ k: y.k, due: y.due, t: mio, tutto: g.length > 1 ? lungoG(y) + ' ' + mio : k < 0 ? tutto : tutto.slice(0, tutto.length - corpo.length + k).trim() });
+  }
+  return par.length ? { testa: testa, par: par, ordini: ordini } : null;
+}
+const lungoG = y => ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'][y.wd];
+/* anche dopo «Parere di lunedì: …» un giorno nuovo, in una frase sua, comincia il suo parere */
+const pareriDi = (t, c) => { const v = pezziPar(t); if (!c || !c.rev) return v; if (!v) return (pareriRev(t) || { par: null }).par; return Array.isArray(v) ? v.flatMap(x => { const r = x.dopo ? null : pareriRev(x.t, true); return r && !r.ordini.length ? [Object.assign(x, { t: r.testa })].concat(r.par) : [x]; }) : v; };
+const eParere = (c, t) => { if (c.tipo === 'rapporto' || c.solo) return false; const v = pezziPar(t); if (v || !c.rev) return Array.isArray(v); const r = pareriRev(t); return !!r && !r.ordini.length; };
+/* un parere scritto dopo altre cose, a capo o in una frase nuova, si stacca: il resto puo' andare a Claude, lui no */
+function staccaPar(c, t) { if (c.tipo === 'rapporto' || c.solo || eStorie(c)) return [t]; const q = pezziPar(t), r = !q && c.rev && pareriRev(t); if (r && r.ordini.length) return [r.ordini.join('\n'), r.par.map(x => x.tutto).join('\n')]; return q && q.prima ? [t.slice(0, q.prima).trim(), t.slice(q.prima).replace(/^[\s.;!?…]+/, '')].filter(Boolean) : [t]; }
+const nomePar = (g, k) => (g === 'pareriS' ? 'Parere della settimana' : 'Parere di ' + (k === oggiK() ? 'oggi' : k === kPiu(oggiK(), -1) ? 'ieri' : lungo(k) + (k.slice(0, 4) === oggiK().slice(0, 4) ? '' : ' ' + k.slice(0, 4))));
+function azParere(t, c) {
+  const o = oggiK(), qui = lunediDi(o), suR = !!pagina && pagina.n === 'review', nS = l => tratto(l, kPiu(l, 6)) + (l === qui ? ' · questa' : '');
+  return pareriDi(t, c).map(x => {
+    const metti = (g, k) => { if (g === 'pareri' && k === revPrima() && PV.revDom[revLun()] === false) delete PV.revDom[revLun()];      /* scritto su una domenica nascosta: torna a vedersi */
+      const y = (PV[g][k] || '').replace(/\s+$/, ''); mettiPar(g, k, y ? y + '\n' + x.t : x.t); }, uno = (g, k) => ({ txt: nomePar(g, k) + ': ' + x.t, fai: () => metti(g, k) });
+    if (x.dopo) return Object.assign(ko('Il parere si scrive su un giorno passato o su oggi'), { frase: x.tutto }); if (!x.t) return Object.assign(ko('Il parere è vuoto'), { frase: x.tutto });
+    if (x.k) return uno('pareri', x.k); if (x.sett === 'q') return uno('pareriS', qui); if (x.sett === 's') return uno('pareriS', kPiu(qui, -7)); if (x.sett && (suR || revLun() === qui)) return uno('pareriS', revLun());
+    const sc = x.due ? x.due.map(k => [lungo(k) + (k === o ? ' · oggi' : ''), ['pareri', k]]) : x.sett ? [revLun(), qui].map(l => [nS(l), ['pareriS', l]]) : [['Oggi', ['pareri', o]], ['Ieri', ['pareri', kPiu(o, -1)]], ['La settimana ' + nS(revLun()), ['pareriS', revLun()]]];
+    const a = { txt: x.due || !x.sett ? 'Di quale giorno è il parere?' : 'Di quale settimana è il parere?', sel: null, frase: x.tutto, scelte: sc, fai: () => metti(...a.sel) }; return a;
+  });
+}
+const dCorta = k => +k.slice(8) + ' ' + MESI_IT[+k.slice(5, 7) - 1] + (k.slice(0, 4) !== oggiK().slice(0, 4) ? ' ' + k.slice(0, 4) : '');
+
+/* ---- il piano dei workout: quello che fa l'editor, detto a voce ---- */
+const nomiSch = sc => Object.keys(sc).filter(n => n.indexOf('__') !== 0);
+/* dove si scrive: la preparazione nominata, quella in corso, o il piano di sempre */
+function fonteWk(c) {
+  const w = tstore.wk, o = oggiK(), n = norma(c), p = w.prep.filter(x => x.nome && n.includes(norma(x.nome))).sort((a, b) => b.nome.length - a.nome.length)[0], q = p || w.prep.find(x => x.dal <= o && o <= x.al);
+  return q ? { o: q, sett: q.settimane, eti: ' · preparazione ' + (q.nome || dCorta(q.dal)), via: p ? new RegExp('\\s*(?:nell[ao]|dell[ao]|per l[ao]|all[ao])?\\s*preparazione\\s+' + p.nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null } : { o: w, sett: [w], eti: '' };
+}
+const esercizi = s => s.replace(/(\d+)\s+(?:per|x)\s+(\d+)/gi, '$1x$2').split(/\s*[,;]\s*|\s+e\s+(?:poi\s+)?/i).map(x => pul(x)).filter(Boolean).map(x => { const q = /\s+(\d.*)$/.exec(x); return [q ? x.slice(0, q.index) : x, q ? q[1] : '', [], '', '']; });
+const wkAz = (txt, f) => ({ txt: txt, wk: true, fai: f });
+const VCREA = '^(?:crea(?:mi)?|aggiungi|nuov[ao]|fa(?:i|mmi)|inserisci|metti|prepara(?:mi)?|voglio)\\s+(?:(?:un[ao]?|la|il)\\s+)?(?:nuov[ao]\\s+)?';
+function azPiano(c, ctx) {
+  const w = tstore.wk; let m;
+  c = c.replace(VERBO, '').trim();
+  /* --- preparazioni --- */
+  if (/\bpreparazion[ei]\b/i.test(c)) {
+    const trova = () => w.prep.filter(p => p.nome && norma(c).includes(norma(p.nome))).sort((a, b) => b.nome.length - a.nome.length)[0] || (w.prep.length === 1 ? w.prep[0] : null);
+    if (/^(?:togli|elimina|cancella|rimuovi)\s+(?:la |una )?preparazione/i.test(c)) { const p = trova(); return p ? wkAz('Elimino la preparazione ' + p.nome + ' (' + dCorta(p.dal) + ' – ' + dCorta(p.al) + ')', () => { w.prep = w.prep.filter(x => x.id !== p.id); }) : ko('Quale preparazione elimino?'); }
+    if ((m = /^(?:rinomina|cambia (?:il )?nome (?:a|al)?l?la)\s+(?:la )?preparazione\s+.+?\s+(?:in|con)\s+(.+)/i.exec(c))) { const p = trova(), n = pul(m[1]); return p ? wkAz('Preparazione ' + p.nome + ' → «' + n + '»', () => { w.prep.find(x => x.id === p.id).nome = n; }) : ko('Quale preparazione?'); }
+    if (/^(?:allunga|accorcia|sposta|cambia)\s+(?:le date (?:del)?la |la )?preparazione/i.test(c)) {
+      const p = trova(), q = periodo(c); if (!p) return ko('Quale preparazione?'); const dal = q.dal || p.dal, al = q.al || (q.dur ? kPiu(q.fine(kPiu(p.al, 1)), 0) : null) || p.al;
+      const e = dateNo(dal, al, p.id); return e ? ko(e) : wkAz('Preparazione ' + p.nome + ': dal ' + dCorta(dal) + ' al ' + dCorta(al), () => { const x = w.prep.find(y => y.id === p.id); x.dal = dal; x.al = al; });
+    }
+    if (new RegExp(VCREA + 'preparazione', 'i').test(c) || /^preparazione\b/i.test(c)) {
+      const q = periodo(c), n = maiu(pul(q.resto.replace(new RegExp(VCREA, 'i'), '').replace(/^preparazione\b/i, '').replace(/^\s*(?:che si chiama|chiamata|per|di|:)\s+/i, '').replace(/^(?:la|il|lo|l'|una?)\s+/i, '')));
+      if (!q.dal && !q.dur) return ko('Preparazione ' + n + ': da che giorno a che giorno?');
+      if (q.dal && !q.al) return ko('Preparazione ' + n + ': fino a quando?');
+      const a = wkAz('Nuova preparazione' + (n ? ' «' + n + '»' : ''), null), dal = () => (a.scelte ? a.sel : q.dal), al = d => q.al || q.fine(d);
+      if (q.dal) { const e = dateNo(q.dal, q.al); if (e) return ko(e); a.txt += ': dal ' + dCorta(q.dal) + ' al ' + dCorta(q.al); }
+      else { const lun = kPiu(lunediDi(oggiK()), 7), v = [['Da oggi', oggiK()], ['Da lunedì ' + dCorta(lun), lun]].filter(x => !dateNo(x[1], al(x[1]))); if (!v.length) return ko('In quelle date c\'è già un\'altra preparazione'); a.sel = null; a.scelte = v; a.txt += ', ' + q.dur[0] + ' ' + ({ g: ['giorno', 'giorni'], s: ['settimana', 'settimane'], m: ['mese', 'mesi'] })[q.dur[1]][q.dur[0] === 1 ? 0 : 1] + '. Da quando?'; }
+      a.nota = 'Parte come copia del piano di sempre: poi la cambi a voce o dall\'editor.';
+      a.fai = () => { const d = dal(), C = x => JSON.parse(JSON.stringify(x));
+        w.prep.push({ id: 'p' + newId(), nome: n.slice(0, 50), dal: d, al: al(d), settimane: [{ workout: C(w.workout), conti: C(w.conti) }], schede: C(w.schede), mattina: w.mattina, mattinaVia: w.mattinaVia, mattinaQuando: C(w.mattinaQuando), altre: C(w.altre) });
+        w.prep.sort((x, y) => x.dal < y.dal ? -1 : 1); };
+      return a;
+    }
+  }
+  const F = fonteWk(c), sc = F.o.schede; if (F.via) c = c.replace(F.via, ' ').replace(/\s+/g, ' ').trim();
+  const esiste = n => nomiSch(sc).find(x => norma(x) === norma(n));
+  /* --- una lista di tutti i giorni --- */
+  if ((m = new RegExp(VCREA + '(?:lista|routine)\\s+(?:di |per )?(?:tutti i giorni|ogni giorno|quotidiana|giornaliera)\\s*(?:chiamata|che si chiama|:)?\\s*(.*)', 'i').exec(c))) {
+    const [n, r] = m[1].split(/\s+con\s+(.+)/i), nome = pul(n || '') || 'Lista'; if (F.o.altre.length >= 10) return ko('Ci sono già 10 liste');
+    const es = r ? esercizi(r) : []; return wkAz('Nuova lista di tutti i giorni «' + nome + '»' + (es.length ? ': ' + es.map(x => (x[0] + ' ' + x[1]).trim()).join(', ') : '') + F.eti, () => { const id = newId().slice(-9); F.o.altre.push({ id: id, nome: nome.slice(0, 40), via: false, quando: { modo: 'sempre' } }); sc[WK.EV(id)] = { es: es, rec: '' }; });
+  }
+  /* --- un workout nuovo, con i suoi esercizi --- */
+  if ((m = new RegExp(VCREA + '(?:workout|scheda|allenamento)\\s+(?:chiamat[oa]\\s+|che si chiama\\s+)?(.+)', 'i').exec(c)) && !/^(?:primo|secondo)\b/i.test(m[1])) {
+    const [n, r] = m[1].split(/\s+con\s+(.+)/i), nome = pul(n); if (esiste(nome)) return ko('C\'è già un workout che si chiama «' + esiste(nome) + '»');
+    const es = r ? esercizi(r) : []; return wkAz('Nuovo workout «' + nome + '»' + (es.length ? ': ' + es.map(x => (x[0] + ' ' + x[1]).trim()).join(', ') : ', ancora senza esercizi') + F.eti, () => { sc[nome.slice(0, 60)] = { es: es.length ? es : [['', '', [], '', '']], rec: '' }; });
+  }
+  if ((m = /^(?:togli|elimina|cancella|rimuovi)\s+(?:il |la )?(?:workout|scheda|allenamento)\s+(.+)/i.exec(c))) {
+    const n = esiste(m[1]); return n ? wkAz('Elimino il workout ' + n + F.eti, () => { delete sc[n]; for (const s of F.sett) for (const g in s.workout) s.workout[g] = s.workout[g].map(x => (x === n ? '' : x)); }) : ko('Non trovo il workout «' + m[1] + '»');
+  }
+  if ((m = /^(?:rinomina|chiama)\s+(?:il |la )?(?:workout |scheda )?(.+?)\s+in\s+(.+)/i.exec(c)) && esiste(m[1])) {
+    const n = esiste(m[1]), nu = pul(m[2]); return esiste(nu) ? ko('C\'è già «' + nu + '»') : wkAz('Workout ' + n + ' → «' + nu + '»' + F.eti, () => { sc[nu] = sc[n]; delete sc[n]; for (const s of F.sett) for (const g in s.workout) s.workout[g] = s.workout[g].map(x => (x === n ? nu : x)); });
+  }
+  if (/\brecupero\b/i.test(c)) { const n = nomiSch(sc).filter(x => norma(c).includes(norma(x))).sort((a, b) => b.length - a.length)[0], q = n && /(\d[\d:.,]*\s*(?:'|"|minut\w*|second\w*|min|sec)?)\s*$/i.exec(c.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ')); if (q) return wkAz('Workout ' + n + ': recupero ' + q[1].trim() + F.eti, () => { sc[n].rec = q[1].trim(); }); }
+  /* --- che workout in che giorno, o riposo --- */
+  const gg = []; let r = c; for (let i = 0; i < 7; i++) { const x = new RegExp('(^|[\\s,])(?:e\\s+)?(?:il |la |di |al |ogni )?' + GG[i] + '(?![a-zà-ú])', 'i'); if (x.test(r)) { gg.push(i); r = r.replace(x, ' '); } }
+  if (gg.length && !/\bnon\b/i.test(r)) {
+    const dd = gg.sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map(i => GG[i].replace('[iì]', 'ì')).join(' e ');
+    if (ctx.tipo === 'workout' && /^\W*(?:faccio |metti |c'è )?(?:giorno di )?riposo\W*$/i.test(r)) return wkAz(maiu(dd) + ': riposo' + F.eti, () => { for (const s of F.sett) for (const g of gg) s.conti[g] = 0; });
+    const n = nomiSch(sc).concat(ctx.tipo === 'workout' ? ['Wing chun'] : []).filter(x => (' ' + norma(r) + ' ').includes(' ' + norma(x) + ' ')).sort((a, b) => b.length - a.length)[0];
+    if (n) {
+      const po = /\bprim[oa]\b/i.test(r) ? 0 : /\bsecond[oa]\b/i.test(r) ? 1 : /\bterz[oa]\b/i.test(r) ? 2 : null;
+      const resto = (' ' + norma(r) + ' ').replace(' ' + norma(n) + ' ', ' ').split(' ').filter(x => x && !/^(?:prim[oa]|second[oa]|terz[oa]|come|workout|allenamento|metti|metto|fai|faccio|assegna|inserisci|aggiungi|il|la|al|a|e|c|al posto|di|del|sessione|ogni|sempre)$/.test(x));
+      if (!resto.length) {
+        const a = wkAz(maiu(dd) + ': ' + n + (po == null ? '' : ' come ' + ['primo', 'secondo', 'terzo'][po] + ' workout') + F.eti, null); if (po == null) { a.sel = null; a.scelte = [['Primo workout', 0], ['Secondo workout', 1]]; }
+        a.fai = () => { const p = po == null ? a.sel : po; for (const s of F.sett) for (const g of gg) { const l = (s.workout[g] || []).slice(); while (l.length <= p) l.push(''); l[p] = n; s.workout[g] = l; s.conti[g] = Math.max(s.conti[g] || 0, p + 1); } }; return a;
+      }
+    }
+  }
+  return null;
+}
+function dateNo(dal, al, id) {
+  if (!dal || !al) return 'Mancano le date'; if (al < dal) return 'La fine viene prima dell\'inizio';
+  const p = tstore.wk.prep.find(x => x.id !== id && x.dal <= al && dal <= x.al); return p ? 'In quelle date c\'è già la preparazione ' + (p.nome || '') + ' (' + dCorta(p.dal) + ' – ' + dCorta(p.al) + ')' : '';
+}
+
+/* ---- gli ordini che valgono da qualunque pagina: le parti dell'app che non sono giornata, task o workout.
+   Ogni pezzo di frase passa prima di qui; se non e' roba sua torna null ---- */
+const APRE = '^(?:(?:e|poi|ok|allora|ora|adesso|dai|senti|guarda|per favore|oggi|ieri|domani|dopodomani|sempre|da ora in poi|d\'ora in poi|' + GG.join('|') + ')[\\s,:]+)*';
+const VERBI = '(?:sposta|togli|elimina|cancella|rimuovi|cambia|modifica|rinomina|sostituisci|salta|allunga|accorcia|spunta|rimetti|riporta|riapri|attiva|disattiva|assegna)(?:mi|l[oaie])?(?![a-zà-ú])';
+const FORTE = new RegExp(APRE + VERBI, 'i'), ORDINE = new RegExp(APRE + '(?:' + VERBI + '|(?:aggiungi|inserisci|metti|crea|segna|fammi|imposta)(?:mi|ci|l[oaie])?(?![a-zà-ú]))', 'i');
+const CHIARO = /^(?:allora|ok|ecco|guarda|senti)?[\s,]*(?:il |un |una |l'|la |nella |nuov[oa] )?(?:resoconto|rapporto|report|esito|storia|dieta|task|programma|piano|obiettivo|appuntamento|titolo|tema|red\s*lines?)(?![a-zà-ú])/i;
+/* nelle Storie quello che scrivi e' un racconto, a meno che non sia un ordine */
+const DENTRO = new RegExp('(?:' + RIP.source + ')[\\s,:]+(?:metti|aggiungi|inserisci|togli|segna)(?:mi|ci)?(?![a-zà-ú])', 'i');
+const eOrdine = t => ORDINE.test(t) || DENTRO.test(t) || CHIARO.test(t) || (t.length < 160 && !!oreIn(t) && /\b(?:incontro|appuntamento|chiamata|call|riunione|visita|cena|pranzo|workout|sessione)\b/i.test(t) && !/\b(?:ho|abbiamo|ero|era|eravamo|erano|sono|siamo|mi)\b/i.test(t));
+const eStorie = c => c.tipo === 'storie' || c.tipo === 'storia', eRacconto = (c, t) => eStorie(c) && !eOrdine(t);
+const LROSSE = 'red\\s*-?\\s*lines?|line[ae] ross[ae]', TINTE = [['Oro', '#ecc978'], ['Verde', '#6fae8e'], ['Smeraldo', '#35c98a'], ['Acqua', '#45c1c9'], ['Azzurro', '#7fb2e6'], ['Blu', '#5b8def'], ['Viola', '#a78bfa'], ['Rosa', '#f08fb8'],
+  ['Rosso', '#f0716a'], ['Arancio', '#f0954a'], ['Giallo', '#e6c04a'], ['Lime', '#a9c75a'], ['Sabbia', '#cdb08a'], ['Grigio', '#98a1ae']];
+const migliore = (l, nome, q, m) => { const b = l.map(x => [norma(nome(x)) === norma(q) ? 2 : Math.max(simile(nome(x), q), simile(q, nome(x)) * .99), x]).sort((x, y) => y[0] - x[0])[0]; return b && b[0] >= (m || .6) ? b[1] : null; };
+const trovaCl = q => CLIENTI.filter(c => (' ' + norma(q) + ' ').includes(' ' + norma(c.nome) + ' ')).sort((a, b) => b.nome.length - a.nome.length)[0] || migliore(CLIENTI, c => c.nome, q);
+const trovaSt = q => migliore(PV.storie, s => s.titolo || '', q);
+/* le azioni, uguali per le regole e per Claude */
+const FAI = {
+  rossa: (x, y) => { const l = rosse().slice(), i = x == null ? -1 : l.indexOf(x); if (x == null) l.push(maiu(y)); else if (i >= 0) { if (y) l[i] = maiu(y); else l.splice(i, 1); } PV.rosse = l; paintRosse(true); },
+  pool: id => { const x = findTask(id); if (!x) return; togliSpunte(x); x.giorno = null; x.gws = null; delete x.fatta; delete PV.orari[id]; delete PV.ordine[id]; },
+  /* la spunta di una task: con la data nella sua sessione, nella pool sulla task */
+  task: (id, on) => { const y = findTask(id); if (!y) return; if (!y.giorno) { if (on) y.fatta = new Date().toISOString(); else delete y.fatta; return; } riconta(y.giorno, (ch, q) => lavoro(q) && gwsDi(y.gws).includes(q.gws), () => { for (const g of gwsDi(y.gws)) setCheck(y.giorno, chiaveTask(y, g), on); }); },
+  punto: (k, id, on) => { const t = puntoDi(k, id); if (t) spuntaPunto(k, t, on); },
+  riga: (k, id, r, on) => riconta(k, (ch, q) => q.id === id, () => setCheck(k, chiaveNota(id, r), on)),
+  cliente: (id, o) => { const c = CLIENTI.find(y => y.id === id); if (!c) return; if (o.nome) c.nome = maiu(o.nome); if (o.attivo != null) mettiFermo(id, !o.attivo); tstore.clienti = CLIENTI.map(y => Object.assign({}, y)); },
+  scheda: (n, nome, v) => { const q = tstore.schede[n] = tstore.schede[n] || { es: [], rec: '' }, i = q.es.findIndex(r => norma(r[0]) === norma(nome)); if (v == null) { if (i >= 0) q.es.splice(i, 1); } else if (i >= 0) q.es[i][1] = v; else q.es.push([maiu(nome), v, [], '']); },
+  pasto: (nome, da, v) => { const x = { id: 'p-' + newId(), nome: maiu(nome).slice(0, 40), da: da == null ? null : da }; (tstore.dieta.altri = tstore.dieta.altri || []).push(x); if (v) tstore.dieta[x.id] = v; },
+  pastoVia: id => { tstore.dieta.altri = (tstore.dieta.altri || []).filter(y => y.id !== id); delete tstore.dieta[id]; for (const y of settimanaDaScrivere().sess.concat(PV.gioWC)) if (y.pasto === id) delete y.pasto; },
+  tema: chiaro => { if (chiaroOra() !== chiaro) document.querySelector('#temaScelta [data-tema=' + (chiaro ? 'light' : 'dark') + ']').click(); },
+  tinta: x => { PV.mod.tinta = x === ORO ? '' : x; paintMod(); }
+};
+const nomeSch = n => (n === 'Supplements' ? 'Integratori' : n);      /* nei dati resta il nome vecchio */
+const SCHEDE_D = ['Supplements', 'Info'], rigaSch = q => { for (const n of SCHEDE_D) { const r = ((tstore.schede[n] || {}).es || []).find(y => y[0] && norma(y[0]) === norma(q)); if (r) return [n, r]; } return null; };
+/* cosa vuol dire spuntare «q»: un punto, una task, o una riga di una routine */
+function azSpunta(q, on, ctx) {
+  const g = giornoIn(q); if (g) q = q.replace(g.m, ' ').trim(); const o = oggiK(), k = g ? (g.k > o ? kPiu(g.k, -7) : g.k) : ctx.k && ctx.k <= o ? ctx.k : o, l = routineFor(k), c = dayChecks(k), coda = k === o ? '' : ', ' + quandoP(k); if (!isEditable(k)) return ko('Quel giorno è troppo lontano per cambiarlo');
+  { const z = /^(?:la\s+)?(mattina|sera)$/i.exec(q.trim()); if (z && puntoDi(k, z[1].toLowerCase())) { const id = z[1].toLowerCase(); return { txt: (on ? 'Fatto: ' : 'Da rifare: ') + nomeP(k, id) + coda, fai: () => FAI.punto(k, id, on) }; } }
+  const P = puntiIn(q, k).filter(p => puntoDi(k, p.id)), solo = P.length === 1 && !parole(q.slice(0, P[0].i) + ' ' + q.slice(P[0].f)).length, fr = t => (on ? 'Fatto: ' : 'Da rifare: ') + t + coda;
+  if (solo) { const id = P[0].id; return { txt: fr(nomeP(k, id)), fai: () => FAI.punto(k, id, on) }; }
+  const T = tstore.tasks.filter(x => !x.evento && (x.giorno === k || !x.giorno)), x = migliore(T.filter(y => y.giorno), y => y.nome, q) || migliore(T, y => y.nome, q); if (x) return { txt: fr(x.nome), fai: () => FAI.task(x.id, on) };
+  const R = l.flatMap(t => inVista(k, t).map(r => [t.id, r])), r = migliore(R, y => y[1], q); if (r) return { txt: fr(r[1]), fai: () => FAI.riga(k, r[0], r[1], on) };
+  const u = migliore(l, t => nomeTappa(t), q); return u ? { txt: fr(nomeTappa(u)), fai: () => FAI.punto(k, u.id, on) } : ko('Non trovo cosa ' + (on ? 'spuntare' : 'riaprire') + ': «' + q + '»');
+}
+function azApp(s, ctx) {
+  const c = s.replace(VERBO, '').replace(/[.\s]+$/, ''), az = (txt, fai, o) => Object.assign({ txt: txt, fai: fai }, o); let m, x;
+  /* le storie: titolo, e via */
+  const qui = ctx.tipo === 'storia' ? PV.storie.find(y => y.id === ctx.id) : null, inS = id => PV.storie.find(y => y.id === id);
+  const titola = (y, n) => az('Storia «' + (y.titolo || 'Senza titolo') + '»: ora si chiama «' + maiu(n) + '»', () => { const z = inS(y.id); if (z) { z.titolo = maiu(n); z.proposto = false; } });
+  if (qui && (m = /^(?:(?:cambia|metti|modifica|scrivi)\s+)?(?:come\s+|il\s+)?titolo\s*(?:in|:|è|con|di)?\s+(.+)/i.exec(c))) return titola(qui, pul(m[1]));
+  if (qui && (m = /^(?:chiamala|rinominala(?:\s+in)?|rinomina\s+(?:questa\s+|la\s+)?storia\s+in)\s+(.+)/i.exec(c))) return titola(qui, pul(m[1]));
+  if ((m = /^(?:rinomina|cambia\s+(?:il\s+)?(?:titolo|nome)\s+(?:a|al|alla|di|del|della))\s+(?:la\s+)?storia\s+(.+?)\s+in\s+(.+)/i.exec(c))) { x = trovaSt(m[1]); return x ? titola(x, pul(m[2])) : ko('Non trovo la storia «' + m[1] + '»'); }
+  if ((m = /^(?:elimina|cancella|togli|rimuovi)\s+(?:questa\s+|la\s+)?storia\b\s*(.*)/i.exec(c)) || (qui && (m = /^(?:elimina|cancella)(?:la)?()$/i.exec(c)))) { x = m[1] ? trovaSt(m[1]) : qui; return x ? az('Elimino la storia «' + (x.titolo || 'Senza titolo') + '»', () => { PV.storie = PV.storie.filter(y => y.id !== x.id); }) : ko('Quale storia elimino?'); }
+  /* Red Lines */
+  if (new RegExp('\\b(?:' + LROSSE + ')\\b', 'i').test(c)) {
+    const cerca = q => migliore(rosse(), y => y, q, .5);
+    if ((m = new RegExp('^(?:aggiungi|metti|inserisci|segna|crea)\\s+(?:(?:una|alle|nelle|fra le|tra le|come|la)\\s+)?(?:nuova\\s+)?(?:' + LROSSE + ')\\s*[:,]?\\s*(.+)', 'i').exec(c)) || (m = new RegExp('^(?:aggiungi|metti|inserisci|segna)\\s+(.+?)\\s+(?:alle|nelle|fra le|tra le|come)\\s+(?:' + LROSSE + ')$', 'i').exec(c)) || (m = new RegExp('^(?:nuova\\s+)?(?:' + LROSSE + ')\\s*:\\s*(.+)', 'i').exec(c)) || (!new RegExp('^' + VERBI, 'i').test(c) && (m = new RegExp('^(.+?)\\s+(?:alle|nelle|fra le|tra le)\\s+(?:' + LROSSE + ')$', 'i').exec(c)))) { const n = pul(m[1]); return az('Red Lines: ' + n, () => FAI.rossa(null, n)); }
+    if ((m = new RegExp('^(?:cambia|modifica|sostituisci)\\s+(?:nelle\\s+|la\\s+)?(?:' + LROSSE + ')\\s*:?\\s*(.+?)\\s+(?:in|con)\\s+(.+)', 'i').exec(c)) || (m = new RegExp('^(?:cambia|modifica|sostituisci)\\s+(.+?)\\s+(?:in|con)\\s+(.+?)\\s+nelle\\s+(?:' + LROSSE + ')$', 'i').exec(c))) { x = cerca(m[1]); const n = pul(m[2]); return x ? az('Red Lines: «' + x + '» diventa «' + n + '»', () => FAI.rossa(x, n)) : ko('Nelle Red Lines non trovo «' + m[1] + '»'); }
+    if ((m = new RegExp('^(?:togli|elimina|cancella|rimuovi)\\s+(?:dalle\\s+|la\\s+)?(?:' + LROSSE + ')\\s*:?\\s*(.+)', 'i').exec(c)) || (m = new RegExp('^(?:togli|elimina|cancella|rimuovi)\\s+(.+?)\\s+dalle\\s+(?:' + LROSSE + ')$', 'i').exec(c))) { x = cerca(m[1]); return x ? az('Red Lines: tolgo «' + x + '»', () => FAI.rossa(x)) : ko('Nelle Red Lines non trovo «' + m[1] + '»'); }
+  }
+  /* la pool */
+  if ((m = /^(?:rimetti|riporta|rimanda|sposta|metti|manda|aggiungi|togli)\s+(.+?)\s+(?:e\s+)?(?:(?:ri)?mettil[oa]\s+)?(?:nella|in|alla)\s+pool$/i.exec(c))) { x = trovaTask(m[1].replace(/\s+(?:da|dalla|dal)\s+.+$/i, '')); if (x && x.giorno) return az('«' + x.nome + '» torna nella pool', () => FAI.pool(x.id)); if (/^(?:metti|aggiungi)/i.test(c)) return azTask(m[1], null); return ko(x ? '«' + x.nome + '» è già nella pool' : 'Non trovo la task «' + m[1] + '»'); }
+  if ((m = /^(.+?)\s+(?:torna|ritorna|va)\s+(?:nella|in)\s+pool$/i.exec(c)) && (x = trovaTask(m[1]))) return x.giorno ? az('«' + x.nome + '» torna nella pool', () => FAI.pool(x.id)) : ko('«' + x.nome + '» è già nella pool');
+  if ((m = /^(?:aggiungi|metti|inserisci|crea|segna)\s+(?:una\s+)?(?:nuova\s+)?(?:task\s+)?(?:alla|nella|in)\s+pool\s*[:,]?\s*(.+)/i.exec(c)) || (m = /^(?:nella\s+)?pool\s*:\s*(.+)/i.exec(c))) return elencoTask(m[1], null);
+  /* le spunte */
+  if ((m = /^(?:togli|leva)\s+la\s+spunta\s+(?:d?all?[aeo']?|d?ai|dal|dai|a|da|di|del|della)\s*(.+)/i.exec(c)) || (m = /^(?:segna|metti)\s+(.+?)\s+(?:come\s+)?(?:non\s+fatt[oaie]|da\s+(?:ri)?fare)$/i.exec(c)) || (m = /^riapri\s+(.+)/i.exec(c))) return azSpunta(m[1], false, ctx);
+  if ((m = /^spunta\s+(.+)/i.exec(c)) || (m = /^segna(?:mi)?\s+(?:come\s+)?fatt[oaie]\s+(.+)/i.exec(c)) || (m = /^(?:segna(?:mi)?|metti)\s+(.+?)\s+(?:come\s+)?fatt[oaie]$/i.exec(c))) return azSpunta(m[1], true, ctx);
+  /* MED: prende il posto del workout, solo quel giorno */
+  { const v = MED.flatMap((l, i) => l.flatMap(y => y[1].map(n => [i, n]))), giu = '\\b(?:togli|elimina|niente|senza|rimuovi|cancella)\\s+(?:(?:il|i|primo|secondo|di|oggi|domani)\\s+)*', n = v.filter(y => norma(c).includes(norma(y[1]))).sort((a, b) => b[1].length - a[1].length)[0];
+    const via = new RegExp(giu + 'med\\b', 'i').test(c) || (n && !/\b(?:workout|allenamento)\b/i.test(c) && new RegExp('^' + giu, 'i').test(c)); if (via || /\bmed\b/i.test(c) || (n && /\b(?:al posto del|invece del|niente|senza|no)\b.*\b(?:workout|allenamento)\b/i.test(c))) {
+      const g = giornoIn(c), k = g ? g.k : ctx.k && ctx.k >= oggiK() ? ctx.k : oggiK(), sl = /\bsecond[oa]\b|\bmed 2\b/i.test(c) ? 1 : /\bprim[oa]\b|\bmed 1\b/i.test(c) ? 0 : null;
+      if (via) return az('Torna il workout, ' + quandoP(k), () => { for (const i of sl == null ? [0, 1] : [sl]) mettiMed(k, i, ''); });
+      if (n) return az('MED ' + (n[0] + 1) + ': ' + n[1] + ', ' + quandoP(k), () => mettiMed(k, n[0], n[1]));
+      const a = az('MED di ' + quandoP(k) + ': quale?', () => mettiMed(k, a.sel[0], a.sel[1]), { sel: null, scelte: v.filter(y => sl == null || y[0] === sl).map(y => [y[1], y]) }); return a;
+    } }
+  /* i clienti */
+  if ((m = /^rinomina\s+(?:il\s+)?cliente\s+(.+?)\s+in\s+(.+)/i.exec(c))) { x = trovaCl(m[1]); const n = pul(m[2]); return x ? az('Cliente ' + x.nome + ' → ' + n, () => FAI.cliente(x.id, { nome: n })) : ko('Non trovo il cliente «' + m[1] + '»'); }
+  if ((m = /^(attiva|disattiva|riattiva)\s+(?:il\s+)?cliente\s+(.+)/i.exec(c))) { x = trovaCl(m[2]); const si = !/^dis/i.test(m[1]); return x ? az(x.nome + (si ? ': attivo' : ': in stand-by'), () => FAI.cliente(x.id, { attivo: si })) : ko('Non trovo il cliente «' + m[2] + '»'); }
+  if ((m = /^(?:segna\s+)?(?:il\s+)?(?:report|check)\s+(?:(?:di|della)\s+)?(?:visibilità|visibilita)\s+(?:di|del|della|per)\s+(?:cliente\s+)?(.+?)\s+(?:come\s+)?fatto$/i.exec(c)) && (x = trovaCl(m[1]))) return az(x.nome + ': check visibilità fatto', () => { apriPiano(x.id).vis = true; });
+  if ((m = /^(?:segna\s+)?(?:c'è\s+)?(?:un\s+)?problema\s+(?:con|di|del|per)\s+(?:il\s+)?(?:cliente\s+)?(.+)/i.exec(c)) && (x = trovaCl(m[1].split(/[:,]/)[0]))) { const v = pul((/[:,]\s*(.+)/.exec(m[1]) || [])[1] || ''); return az(x.nome + ': problema' + (v ? ', ' + v : ''), () => mettiProb(x.id, v)); }
+  /* dieta: pasti in piu', integratori e le altre righe */
+  if ((m = /^(?:aggiungi|crea|inserisci|metti)\s+(?:un\s+|il\s+)?(?:nuovo\s+)?pasto\s+(.+)/i.exec(c))) { const o = oreIn(m[1]), [n, v] = (o ? m[1].replace(o.m, ' ') : m[1]).split(/\s*:\s*/); return az('Dieta, nuovo pasto: ' + pul(n) + (o ? ' alle ' + oraDa(o.da) : ''), () => FAI.pasto(pul(n), o ? (o.da >= 720 && +(/\d+/.exec(o.m) || [0])[0] < 12 && /colaz|matt/i.test(n) ? o.da - 720 : o.da) : null, v && pul(v)), { dieta: true }); }
+  if ((m = /^(?:togli|elimina|cancella|rimuovi)\s+(?:il\s+)?pasto\s+(.+)/i.exec(c))) { x = migliore(tstore.dieta.altri || [], y => y.nome, m[1]); return x ? az('Dieta: tolgo ' + x.nome, () => FAI.pastoVia(x.id), { dieta: true }) : ko('Fra i pasti aggiunti non trovo «' + m[1] + '»'); }
+  if ((m = /^(?:integrator[ei]|supplements?|info)\s*:\s*(.+?)(?:\s+(?:alle\s+)?(\d.*))?$/i.exec(c))) { const n = /^info/i.test(c) ? 'Info' : 'Supplements'; return az(nomeSch(n) + ': ' + pul(m[1]) + (m[2] ? ' · ' + m[2] : ''), () => FAI.scheda(n, pul(m[1]), (m[2] || '').trim()), { scheda: true }); }
+  if ((m = /^(?:aggiungi|metti|inserisci)\s+(.+?)\s+(?:agli|negli|fra gli|tra gli|ai|nei|come)\s+(?:integrator[ei]|supplements?)\b\s*(.*)/i.exec(c))) { const v = pul(m[2].replace(/^\s*alle\s+/i, '')); return az('Integratori: ' + pul(m[1]) + (v ? ' · ' + v : ''), () => FAI.scheda('Supplements', pul(m[1]), v), { scheda: true }); }
+  if ((m = /^(?:cambia|metti|sposta|modifica)\s+(?:il\s+|la\s+|l'|lo\s+|i\s+|gli\s+|le\s+)?(.+?)\s+(?:in|a|alle|con|da)\s+(.+)/i.exec(c)) && (x = rigaSch(m[1]))) return az(nomeSch(x[0]) + ', ' + x[1][0] + ': ' + m[2], () => FAI.scheda(x[0], x[1][0], m[2].trim()), { scheda: true });
+  if ((m = /^(?:togli|elimina|cancella|rimuovi)\s+(?:il\s+|la\s+|l'|lo\s+|i\s+|gli\s+|le\s+)?(.+?)(?:\s+(?:dagli|dai)\s+(?:integratori|supplements?))?$/i.exec(c)) && (x = rigaSch(m[1])) && !trovaTask(m[1])) return az(nomeSch(x[0]) + ': tolgo ' + x[1][0], () => FAI.scheda(x[0], x[1][0], null), { scheda: true });
+  /* una task: importanza e cliente */
+  if ((m = /^(?:(?:metti|cambia|porta|segna|dai|alza|abbassa)\s+)?(?:l')?(?:importanza|priorit[aà])\s+([abc])\s+(?:a|alla|per|su|di)\s+(?:la\s+)?(?:task\s+)?(.+)/i.exec(c)) && (x = trovaTask(m[2]))) { const r = m[1].toUpperCase(); return az('«' + x.nome + '» → importanza ' + r, () => { const y = findTask(x.id); if (y) y.rank = r; }); }
+  if ((m = /^(?:metti|cambia|porta|segna|alza|abbassa)\s+(?:l'importanza\s+(?:di|della\s+task)\s+|la\s+task\s+)?(.+?)\s+(?:a|ad|in|con|come)\s+(?:importanza\s+|priorit[aà]\s+|rank\s+)?([abc])$/i.exec(c)) && (x = trovaTask(m[1]))) { const r = m[2].toUpperCase(); return az('«' + x.nome + '» → importanza ' + r, () => { const y = findTask(x.id); if (y) y.rank = r; }); }
+  if ((m = /^(?:assegna|collega|metti)\s+(.+?)\s+(?:al|a|per il|sul)\s+cliente\s+(.+)/i.exec(c)) && (x = trovaTask(m[1]))) { const q = trovaCl(m[2]); return q ? az('«' + x.nome + '» → ' + q.nome, () => { const y = findTask(x.id); if (y) y.cliente = q.id; }) : ko('Non trovo il cliente «' + m[2] + '»'); }
+  /* aspetto */
+  if ((m = /^(?:(?:metti|cambia|passa|imposta|attiva|voglio)\s+)?(?:(?:il|al|in|la)\s+)*(?:tema|modalità)\s+(?:in\s+|a\s+)?(chiar[oa]|scur[oa]|light|dark)$/i.exec(c))) { const si = /^(?:chiar|light)/i.test(m[1]); return az('Tema ' + (si ? 'chiaro' : 'scuro'), () => FAI.tema(si)); }
+  if (/^(?:(?:metti|cambia|imposta|voglio)\s+)?(?:il\s+|un\s+)?colore\b/i.test(c) && (x = TINTE.find(y => new RegExp('\\b' + y[0] + (y[0] === 'Arancio' ? '(?:ne)?' : '') + '\\b', 'i').test(c)))) return az('Colore dei dettagli: ' + x[0].toLowerCase(), () => FAI.tinta(x[1]));
+  return null;
+}
+/* «programma per X: l'obiettivo e'..., devo fare...»: da qualunque pagina */
+function azProgCl(t) {
+  const m = /^(?:(?:ecco|fai|crea|segna|scrivi|aggiungi|nuovo)\s+)?(?:il\s+|un\s+|l')?(programma|piano|obiettivo)(?:\s+(?:delle|per\s+le|di)\s+(?:prossime\s+)?(?:due|2)\s+settimane)?\s+(?:per|di|del|della|con|dello)\s+(?:il\s+)?(?:cliente\s+)?(.+)/is.exec(t) || /^(?:per\s+)?(?:il\s+)?(cliente)\s+(.+)/is.exec(t) || (CLIENTI.some(c => new RegExp('^(?:per|con)\\s+' + c.nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s,:]+(?:l.obiettivo|obiettivo|devo|dobbiamo|da fare|bisogna)(?![a-zà-ú])', 'i').test(t)) ? ['', 'programma', t.replace(/^(?:per|con)\s+/i, '')] : null); if (!m) return null;
+  if (m[1].toLowerCase() === 'cliente' && !/:|\b(?:obiettivo|devo|dobbiamo|da fare)\b/i.test(m[2])) return null; const r = m[2], testa = r.split(/[:,.;\n]|\s(?:è|e'|l'obiettivo|obiettivo|devo|dobbiamo|bisogna|da fare)\s/i)[0], cl = trovaCl(testa); let resto = '';
+  if (cl) { const i = r.toLowerCase().indexOf(cl.nome.toLowerCase()); resto = i >= 0 && i < 40 ? r.slice(i + cl.nome.length) : r.slice(testa.length); } else { if (!/\bcliente\b/i.test(t.slice(0, 90)) || m[1].toLowerCase() === 'cliente' || oreIn(testa) || giornoIn(testa)) return null; resto = r.slice(testa.length); }
+  resto = resto.replace(/^[\s:,.;-]+/, ''); if (!resto) return cl ? [ko('Il programma di ' + cl.nome + ': cosa ci metto?')] : null; if (/^obiettivo$/i.test(m[1]) && !/\bobiettivo\b/i.test(resto)) resto = 'L\'obiettivo è ' + resto.replace(/^(?:è|e')\s+/i, '');
+  if (cl) return azPianoCl(resto, { id: cl.id, nome: cl.nome });
+  const a = { txt: 'Il programma di quale cliente?', sel: null, frase: t, scelte: CLIENTI.filter(attivo).map(x => [x.nome, x.id]), fai: () => { for (const y of azPianoCl(resto, { id: a.sel })) if (pronta(y)) y.fai(); } }; return [a];
+}
+
+/* ---- le frasi intere: resoconto, esito, storia, dieta, clienti ---- */
+const dettaCibo = (id, v, wd) => { if (id === 'p-colazione') { const c = tuttiPasti().find(x => x.mio && /colaz|breakf/i.test(x.nome)); if (!c) return ko('Nella dieta non c\'è la colazione'); id = c.id; } const d = dietaG(wd), suo = d && id in d; return { txt: 'Dieta, ' + (suo ? new Intl.DateTimeFormat('it-IT', { weekday: 'long' }).format(new Date(2026, 10, 1 + wd)) + ', ' : '') + (/^p-/.test(id) ? (tuttiPasti().find(x => x.id === id) || { nome: 'colazione' }).nome.toLowerCase() : id.replace('-', ' ')) + ': ' + (v || 'niente'), dieta: true, fai: () => mettiCibo(id, v, wd) }; };
+function azDieta(t) {
+  const P = [['pranzo', 'pranzo'], ['cena', 'cena'], ['p-colazione', 'colazione'], ['snack-mattina', '(?:merenda|snack|spuntino) (?:di |del(?:la)? )?mattin\\w*'], ['snack-pomeriggio', '(?:merenda|snack|spuntino)(?: del pomeriggio)?']], p = P.find(x => new RegExp(x[1], 'i').test(t));
+  const gg = t.match(/\b(domenica|luned|marted|mercoled|gioved|venerd|sabato)/i), wd = gg ? ['domenica', 'luned', 'marted', 'mercoled', 'gioved', 'venerd', 'sabato'].indexOf(gg[1].toLowerCase()) : wdDi(oggiK()); let m;
+  /* «cambia il riso in pasta», «togli la merenda» */
+  if ((m = /^(?:nella\s+dieta[\s,:]+)?(?:cambia|sostituisci|modifica)\s+(.+?)\s+(?:con|in)\s+(.+)/i.exec(t))) {
+    const taglia = q => q.replace(/\s+(?:a|per|di|del|della|nel|nella)\s+(?:il\s+|la\s+)?(?:pranzo|cena|colazione|merenda|snack|spuntino|dieta)\b.*$/i, '').trim(), x = taglia(m[1]).replace(/^(?:il|lo|la|i|gli|le|l')\s*/i, ''), y = taglia(m[2]).replace(/^(?:il|lo|la|i|gli|le)\s+/i, ''), re = new RegExp(x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const v = x.length > 2 ? tuttiPasti().filter(q => (!p || q.id === p[0]) && re.test(cibo(q.id, wd))) : []; if (v.length) return v.map(q => dettaCibo(q.id, cibo(q.id, wd).replace(re, y), wd));
+  }
+  if (p && new RegExp('^(?:nella\\s+dieta[\\s,:]+)?(?:togli|elimina|cancella|svuota|niente|salta)\\s+(?:il\\s+|la\\s+)?' + p[1] + '\\s*$', 'i').test(t)) return [dettaCibo(p[0], '', wd)];
+  const v = p && !/^(?:togli|elimina|cancella|sposta|cambia)/i.test(t) && pul(t.replace(new RegExp('.*?\\b' + p[1] + '\\s*', 'i'), ''));
+  return [p && v ? dettaCibo(p[0], v, wd) : ko('Di quale pasto? Dì «a pranzo…», «a cena…» o «a merenda…»')];
+}
+function fraseIntera(t) {
+  const s = t.replace(/^(?:allora|ok|ecco|guarda|senti)[\s,]+/i, '').trim(); let m;
+  /* «visibilità di Rossi: terzo su Maps…»: la situazione, tutta intera */
+  if ((m = /^(?:segna\s+)?(?:la\s+|il\s+)?(?:(?:report|check)\s+)?(?:(?:di|della)\s+)?visibilit[àa]\s+(?:di|del|della|per|con)\s+(?:il\s+)?(?:cliente\s+)?([^:\n]{2,60}?)\s*:\s*(\S.*)$/is.exec(s))) { const x = trovaCl(m[1]), v = m[2].trim(); if (x) return [{ txt: x.nome + ', visibilità: ' + v, fai: () => mettiVis(x.id, v) }]; }
+  const pc = azProgCl(s); if (pc) return pc;
+  if ((m = /^(?:(?:fai|fammi|segna|scrivi|aggiungi|metti|ti faccio|faccio)\s+)?(?:il |un )?(?:resoconto|rapporto|report)\s+(?!(?:per\s+i|per|ai|a|dei|di)\s+(?:miei\s+|nostri\s+)?clienti(?![a-zà-ú]))(.+)/is.exec(s))) {
+    let r = m[1], g = new RegExp('^.{0,60}').exec(r)[0], k = oggiK(); const y = giornoIn(g); if (y) { k = y.k > oggiK() ? kPiu(y.k, -7) : y.k; r = r.replace(y.m, ' '); }
+    const P = puntiIn(r, k).filter(p => p.i < 45 && puntoDi(k, p.id) && conRap(puntoDi(k, p.id)))[0];
+    if (!P) return [ko('Il resoconto di quale sessione? Dì per esempio «resoconto della Golden Hour»')];
+    r = (r.slice(0, P.i) + ' ' + r.slice(P.f)).replace(/^\s*(?:dell[ao]|del|di|sull[ao])?[\s,:.]+/i, '').trim(); if (!isEditable(k)) return [ko('Quel giorno è troppo lontano per cambiarlo')];
+    if (!r && /^(?:\S+\s+)?(?:il |un )?report\b/i.test(s)) return null;   /* «report nella sessione 2» e' quello ai clienti */
+    if (!r) return [ko('Il resoconto è vuoto')]; const az = azRapporto(maiu(r), { k: k, id: P.id }); az[0].txt += ', ' + quandoP(k); return az;
+  }
+  if (/\bdurat[oa]\b/i.test(s) || SALTATO.test(s)) {
+    const y = giornoIn(s), k = y && y.k <= oggiK() ? y.k : oggiK(), e = childrenOf(k).flat().filter(x => x.evId && simile(x.title, s) >= .5).sort((a, b) => simile(b.title, s) - simile(a.title, s))[0];
+    if (e) { const az = [{ txt: e.title }]; az.esi = { ctx: { tipo: 'esito', ev: e.evId, k: k, nome: e.title }, t: s }; return az; }
+  }
+  if ((m = /^(?:(?:segna|scrivi|metti|aggiungi)\s+)?(?:l')?esito\s+(?:(?:dell[ao']?|del|di)\s*)?(.+)/is.exec(s))) {
+    const l = PV.eventi.filter(e => e.k <= oggiK() && e.k >= kPiu(oggiK(), -14)).map(e => [simile(e.title, m[1].slice(0, 80)), e]).sort((a, b) => b[0] - a[0] || (a[1].start < b[1].start ? 1 : -1))[0];
+    if (!l || l[0] < .5) return [ko('L\'esito di quale incontro? Non lo trovo nel calendario degli ultimi giorni')];
+    const e = l[1], ti = new Set(norma(e.title).split(' ').concat(['di', 'oggi', 'ieri', 'delle', 'con', 'il', 'la'])), w = m[1].split(/\s+/); while (w.length && ti.has(norma(w[0]))) { const f = /[:.,]$/.test(w[0]); w.shift(); if (f) break; }
+    const v = maiu(w.join(' ')), az = [{ txt: e.title }]; if (!v) return [ko('L\'esito è vuoto')]; az.esi = { ctx: { tipo: 'esito', ev: e.id, k: e.k, nome: e.title }, t: v }; return az;
+  }
+  if ((m = /^(?:(?:scrivi|segna|aggiungi|salva|racconto|ti racconto|crea)\s+)?(?:una |la |nuova )*storia\s*[:,.]?\s+(.+)/is.exec(s))) { const v = frasi(m[1]); return [{ txt: 'Nuova storia «' + titoloDa(v) + '»', fai: () => { PV.storie.unshift({ id: newId(), titolo: titoloDa(v), testo: v, da: 'scritta', q: oggiK(), proposto: true }); } }]; }
+  if (/^(?:nella )?dieta\b/i.test(s) || (/^(?:a|per)\s+(?:colazione|pranzo|cena|merenda|spuntino)\b/i.test(s) && !oreIn(s) && !/\b(?:sono|vado|task)\b/i.test(s))) return azDieta(s);
+  if ((m = /^(?:aggiungi|crea|nuovo|inserisci)\s+(?:il |un )?(?:nuovo )?cliente\s+(.+)/i.exec(s))) { const n = pul(m[1]); return [{ txt: 'Nuovo cliente: ' + n, fai: () => nuovoCliente(n) }]; }
+  if ((m = /^(?:togli|elimina|rimuovi)\s+(?:il )?cliente\s+(.+)/i.exec(s))) { const x = trovaCl(m[1]); return [x ? { txt: 'Tolgo il cliente ' + x.nome + ' (le sue task restano)', fai: () => togliCliente(x.id) } : ko('Non trovo il cliente «' + m[1] + '»')]; }
+  return null;
+}
+const frasi = t => t.trim().split(/(?<=[.!?])\s+/).map(maiu).join(' ').replace(/([^.!?…])$/, '$1.');
+
+/* ------------------------------------------------------------- il campo ---
+   Un posto solo dove scrivere, a mano o dettando con un'altra app, in ogni pagina e per ogni parte dell'app. Non suggerisce
+   niente; applica subito e si annulla. L'app non ha microfoni: non ascolta e non registra. */
+const dlgV = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'voce'; document.body.appendChild(d); return d; })();
+const topo = matchMedia('(hover:hover) and (pointer:fine)');     /* col mouse Invio manda; sul telefono va a capo */
+const cm = { fisso: null, ctx: null, coda: [], va: null, sospesi: [] };
+/* il campo che cresce con quello che scrivi, e la freccia per mandare */
+function quadro(segna, lab, fa) {
+  const z = el('div', 'cmr'), q = el('textarea'), b = bt('cmi', '', fa, 'su', 'Manda'); q.rows = 1; q.placeholder = segna; q.setAttribute('aria-label', lab);
+  const dis = () => z.classList.toggle('pieno', !!q.value.trim()); q.addEventListener('input', dis);
+  q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && topo.matches) { e.preventDefault(); fa(); } });
+  z.appendChild(q); z.appendChild(b); return { z: z, q: q, manda: fa, metti: t => { q.value = t; dis(); q.scrollTop = q.scrollHeight; } };
+}
+const cmB = el('div', 'cmp'), cmS = el('div', 'cms'), cmT = el('div', 'cmt'), cmC = el('div', 'cmc'), cmQ = quadro('', 'Scrivi a G Work', () => manda());
+cmB.id = 'cmp'; cmT.setAttribute('role', 'status'); for (const x of [cmS, cmT, cmC, cmQ.z, bt('cmpiu', '', () => openEditor(null), 'pi', 'Nuova task')]) cmB.appendChild(x); document.body.appendChild(cmB);
+cmB.addEventListener('click', e => { if (e.target === cmB || e.target === cmQ.z) cmQ.q.focus(); });   /* la barra e' sottile: anche il bordo intorno fa scrivere */
+
+/* da dove scrivi: serve solo se la frase da sola non basta */
+function postoCampo() {
+  const P = pagina && pagina.n; if (stb) return { tipo: 'punto', k: stb.k, id: stb.id };
+  if (P === 'storia') return { tipo: 'storia', id: pagina.a }; if (P === 'storie' || P === 'domani') return { tipo: P };
+  if (P === 'review' && !revPasso) return { tipo: 'centrale', rev: true };      /* «Com'è andata»: basta il nome del giorno */
+  if (P === 'review' && revPasso === 1 && revCli) { const c = CLIENTI.find(x => x.id === revCli); if (c) return { tipo: 'piano', id: c.id, nome: c.nome }; }
+  if (P === 'fissa') return { tipo: 'centrale', base: true }; if (P === 'modifica') { const k = giornoEd(); return Object.assign({ tipo: 'centrale', ed: true }, k && k !== oggiK() ? { k: k } : {}); }
+  if ($('wdrawer').classList.contains('open')) return { tipo: wTab === 'w' ? 'workout' : 'dieta' };
+  if (!suPC.matches && $('drawer').classList.contains('open')) return { tipo: 'task' };
+  return viewKey !== oggiK() && (!P || suPC.matches) ? { tipo: 'centrale', k: viewKey } : { tipo: 'centrale' };
+}
+/* una riga di stato sopra il campo: cosa sta facendo, o cosa non ha funzionato */
+function dire(t, o) {
+  o = o || {}; cmT.textContent = ''; cmT.className = 'cmt' + (o.va ? ' va' : '') + (o.male ? ' male' : ''); cm.detto = t ? o.tipo || 'altro' : ''; if (!t) return;
+  cmT.appendChild(el('span', null, t)); if (o.fa) cmT.appendChild(bt('', o.nome, o.fa));
+}
+const salvaB = () => { const t = cmQ.q.value.trim(), coda = cm.coda.filter(v => v.scritto == null); writeStore(BOZZAK, t || coda.length ? { t: t, x: cm.ctx, coda: coda.map(v => ({ t: v.t, par: v.par, c: v.c })) } : {}); };
+/* il campo e' vuoto e uguale dappertutto. Una scritta sopra c'e' solo col + o col resoconto di una sessione, che l'hai scelto tu */
+function disCampo() {
+  const q = cmQ.q, pieno = !!q.value.trim(), c = [cm.ctx, cm.fisso].find(x => x && (x.tipo === 'programma' || x.tipo === 'rapporto') && puntoDi(x.k, x.id)); cmC.textContent = '';
+  if (c) { const n = (c.tipo === 'rapporto' ? 'Resoconto · ' : '') + nomeP(c.k, c.id) + (c.k === oggiK() ? '' : ' · ' + corto(c.k)), b = bt('', n, () => { cm.fisso = null; cm.ctx = q.value.trim() ? { tipo: 'centrale' } : null; salvaB(); disCampo(); q.focus(); }, null, 'Togli ' + n); b.appendChild(el('i', null, '×')); cmC.appendChild(b); }
+  disPool(!pieno && cm.fisso && cm.fisso.tipo === 'programma' ? cm.fisso : null);
+}
+/* col + di una sessione, le prime tre della pool: un tocco e sono dentro */
+function disPool(c) {
+  cmS.textContent = ''; const t = c && puntoDi(c.k, c.id); if (!t) return;
+  const v0 = tstore.tasks.filter(x => !x.giorno && !x.evento && !fattaMenu(x)), v = v0.filter(x => dove_(x, '')).map((x, i) => [x, i]).sort((a, b) => (a[0].rank < b[0].rank ? -1 : a[0].rank > b[0].rank ? 1 : a[1] - b[1])).map(x => x[0]), gm = giaMesse(c.k, t.gws, ''), tutte = v0.length + gm.length; if (!v0.length && !gm.length) return;
+  const h = el('div', 'cmsh'); h.appendChild(el('span', null, v.length ? 'Dalla pool' : 'Già in altre sessioni')); if (v0.length > 3 || gm.length > 2 || !v.length) h.appendChild(bt('', 'Tutte ' + tutte, () => { chiudiPiu(); openPesca(t.gws, c.k); })); cmS.appendChild(h);
+  for (const x of v.slice(0, 3)) {
+    const b = bt('', '', () => {
+      const y = findTask(x.id), g = nuovoGiro(c, ''); if (!y) return; y.giorno = c.k; y.gws = [t.gws]; delete y.fatta; riapriSessione(y); salvaTutto(); mostraGiro(g);
+    }, null, 'Metti ' + x.nome + ' in ' + nomeTappa(t)); b.appendChild(rango(x.rank)); b.appendChild(el('span', null, x.nome)); b.appendChild(el('i', null, '+')); cmS.appendChild(b);
+  }
+  /* sotto, quelle gia' messe in altre sessioni e non finite: con un tocco stanno anche qui */
+  if (gm.length && v.length) { const q = el('div', 'cmsh'); q.appendChild(el('span', null, 'Già in altre sessioni')); cmS.appendChild(q); }
+  for (const x of gm.slice(0, v.length ? 2 : 3)) { const b = bt('', '', () => ancheQui(x.id, c.k, t.gws), null, 'Metti anche in ' + nomeTappa(t) + ': ' + x.nome); b.appendChild(rango(x.rank)); b.appendChild(el('span', null, x.nome)); b.appendChild(el('small', null, doveSta(x))); b.appendChild(el('i', null, '+')); cmS.appendChild(b); }
+}
+function chiudiPiu() { cm.fisso = null; if (document.activeElement === cmQ.q) cmQ.q.blur(); disCampo(); }
+function apriCampo(ctx) { cm.fisso = ctx; if (cmQ.q.value.trim()) cm.ctx = ctx; dire(''); disCampo(); cmQ.q.focus(); }
+function manda() {
+  const q = cmQ.q, t = q.value.trim(); if (!t) return q.focus();
+  /* dopo il + la sessione resta scelta: si scrive una task dopo l'altra, finche' non si tocca × o altrove */
+  const c = cm.ctx || cm.fisso || postoCampo(), resta = cm.fisso && cm.fisso.tipo === 'programma' && c.tipo === 'programma' ? cm.fisso : null; cmQ.metti(''); cm.ctx = null; cm.fisso = resta; if (!cm.va) dire(''); if (resta) q.focus(); else if (!topo.matches) q.blur();
+  const [a, par] = staccaPar(c, t); cm.coda.push({ t: a, par: par, c: c }); salvaB(); disCampo(); gira(); setTimeout(riportaFrasi, 80);
+}
+/* una cosa alla volta, nell'ordine in cui le hai mandate. Senza la chiave di Claude capiscono le regole dell'app */
+/* «routine temporanea», «modifica temporanea», «temporaneamente»: dice come vale il cambio, non e' una cosa da fare. Fuori dalla Routine
+   fissa ogni cambio e' gia' temporaneo, quindi si toglie dalla frase */
+const TEMPO_P = /(?<![a-zà-ú])(?:(?:è|e'|fai|fammi|metti|fare|crea|aggiungi|come|una|la|un|il|questa|questo)\s+)*(?:(?:routine|modifica|cambio|checklist|variazione)\s+temporane[aoie]|in\s+modo\s+temporaneo|temporaneamente)(?![a-zà-ú])\s*[:,.;\-–]?\s*/gi;
+function senzaTemp(c, t) { if (!t || !c || c.base || c.tipo === 'programma' || c.tipo === 'rapporto' || eStorie(c)) return t; const r = t.replace(TEMPO_P, ' ').replace(/\s+([,.;])/g, '$1').replace(/^[\s,.;:]+/, '').replace(/[ \t]{2,}/g, ' ').trim(); return r || t; }
+function gira() {
+  if (cm.va || !cm.coda.length) return; const v = cm.coda[0]; v.t = senzaTemp(v.c, v.t); const avanti = () => { cm.coda.shift(); salvaB(); };
+  if (eParere(v.c, v.t) || eRacconto(v.c, v.t) || restaQui(v.c) || togliMio(v.c, v.t) || incastro(v.c, v.t) || !(window.VoceIA && VoceIA.capisce(v.c))) { avanti(); applica(v, () => regole(v.c, v.t)); return gira(); }
+  cm.va = v; const fine = f => { if (cm.va !== v) return; cm.va = null; if (cm.detto === 'va') dire(''); avanti(); f(); disCampo(); gira(); setTimeout(riportaFrasi, 80); };
+  const va = t => { if (cm.va === v) dire(t, { va: true, tipo: 'va', nome: 'Ferma', fa: () => fine(() => ritorna(v, '')) }); }; va('Capisco…');
+  VoceIA.chiedi(v.c, v.t, { passo: (n, tot) => va(tot > 1 ? 'Capisco… ' + n + ' di ' + tot : 'Capisco…') }).catch(e => { console.error(e); return { ko: 'la risposta non è valida' }; }).then(async r => {
+    if (cm.va !== v) return; if (r.ko && v.scritto != null) return fine(() => applica(v, () => regole(v.c, v.t))); if (r.ko) return fine(() => ritorna(v, 'Non è andata: ' + r.ko + '. Il testo è qui.', true));
+    /* se stai scrivendo da un'altra parte non ti ridisegno la pagina sotto le mani */
+    if (occupato()) va('Pronto. Applico appena finisci di scrivere'); while (cm.va === v && occupato()) await new Promise(ok => setTimeout(ok, 300));
+    fine(() => { applica(v, r.crea); if (r.resto && v.scritto == null) ritorna({ t: r.resto, c: v.c }, 'Un pezzo non è andato: ' + r.perche + '. È qui.', true); });
+  });
+}
+const occupato = () => { const a = document.activeElement; return tirando || (!!a && a !== cmQ.q && !dlgV.contains(a) && /^(?:INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'radio'); };
+/* il testo torna nel campo: non si perde mai */
+function ritorna(v, perche, male) {
+  if (!v.t) return; const era = cmQ.q.value.trim(); if (!era) cm.ctx = v.c; cmQ.metti([v.t, v.par, era].filter(Boolean).join('\n')); salvaB(); disCampo();
+  dire(perche || 'Il testo è tornato qui', { male: male, nome: 'Svuota', fa: () => { cmQ.metti(''); cm.ctx = null; salvaB(); dire(''); disCampo(); } });
+}
+/* l'app tiene le task fino a due settimane avanti: lo dice, col giorno */
+const fuori = (n, k) => ko('«' + n + '»: ' + (k > oggiK() ? lungo(k) + ' è troppo avanti, le task si mettono fino a ' + lungo(kPiu(oggiK(), AVANTI)) : lungo(k) + ' è passato'));
+const RACCONTA = /^\W*(?:(?:e|poi|oggi|ieri|stamattina|stasera|allora|sì|si|no|tutto|quasi)\W+)*(?:ho|abbiamo|non\s+(?:ho|sono)|sono\s+(?:andat|riuscit|stat)[oa]|fatt[oaie]|finit[oaie]|saltat[oaie]|completat[oaie]|niente|bene|male|benissimo|malissimo)(?![a-zà-ú])/i;
+/* un dubbio si porta dietro le parole: se la frase e' tutta li', torna intera nel campo */
+const conFrase = (az, t) => { for (const a of az) { if (a.txt) a.txt = a.txt.replace(/§/g, ''); if (a.frase) a.frase = a.frase.replace(/§/g, ''); } for (const a of az) if (a.ko) a.frase = az.length === 1 ? t : a.frase || (/«([^»]+)»/.exec(a.txt) || [])[1] || ''; return az; };
+/* «ho fatto gli outreach»: di quale punto parla. Prima quello che nomina, poi quello che contiene le cose nominate */
+function puntoDetto(t, k, ctx) {
+  k = k || oggiK(); const l = routineFor(k), di = q => previste(k, l.indexOf(q)).filter(r => parlaDi(r, t)).length, nom = puntiIn(t, k).map(p => puntoDi(k, p.id)).filter(q => q && conRap(q));
+  if (nom.length) return nom.map((q, i) => [lavoro(q) ? di(q) : 0, -i, q.id]).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0][2];
+  const v = l.filter(lavoro).map(q => [di(q), q.id]).sort((a, b) => b[0] - a[0]); if (v.length && v[0][0]) return v[0][1];
+  if ((ctx && ctx.tipo === 'workout') || /\b(?:workout|allenamento|allenat[oa]|palestra)\b/i.test(t)) { const w = iniziati(k).filter(allena).pop() || l.find(allena); if (w) return w.id; }
+  return null;
+}
+/* i punti gia' cominciati di quel giorno di cui si puo' fare il resoconto */
+function iniziati(k) { const d = new Date(), ora = k < oggiK() ? 1440 : d.getHours() * 60 + d.getMinutes(); return routineFor(k).filter(t => conRap(t) && !t.linea && t.da <= ora); }
+const eResoconto = t => RACCONTA.test(t) && !(new RegExp('^\\W*(?:(?:oggi|domani|' + GG.join('|') + ')[\\s,:]+)?(?:no|niente)\\b', 'i').test(t) && !/\b(?:ho|abbiamo|sono|fatt[oaie]|finit[oaie]|saltat[oaie])\b/i.test(t));
+/* un resoconto detto senza essere dentro un punto: se non si capisce di quale, lo si tocca */
+function azRacconto(t, ctx, centro) {
+  const ieri = /^\W*(?:\S+\s+){0,2}ieri\b/i.test(t), k = ieri ? kPiu(oggiK(), -1) : ctx.k && ctx.k < oggiK() && isEditable(ctx.k) ? ctx.k : oggiK(), id = puntoDetto(t, k, ctx); if (id) return azRapporto(t, { k: k, id: id });
+  const v = centro(); if (v.some(a => !a.ko)) return v; const c = iniziati(k).slice(-5).reverse(); if (!c.length) return v;
+  const a = { txt: 'Di cosa è il resoconto?', sel: null, frase: t, scelte: c.map(q => [nomeTappa(q), q.id]), rapporto: x => ({ t: t, c: { tipo: 'rapporto', k: k, id: x }, crea: () => azRapporto(t, { k: k, id: x }) }), fai: () => { for (const r of azRapporto(t, { k: k, id: a.sel })) if (r.fai) r.fai(); } }; return [a];
+}
+/* un racconto: dalle Storie nasce una storia, da una storia aperta va in fondo a quella. Le parole restano le sue */
+function azStoria(ctx, t) {
+  const v = frasi(t), s = ctx.tipo === 'storia' && PV.storie.find(x => x.id === ctx.id), id = s ? s.id : newId();
+  const az = [s ? { txt: 'Aggiungo alla storia', fai: () => { const x = PV.storie.find(y => y.id === id); x.testo = [x.testo.trim(), v].filter(Boolean).join('\n\n'); if (!x.titolo) { x.titolo = titoloDa(x.testo); x.proposto = true; } } }
+    : { txt: 'Storia', fai: () => { PV.storie.unshift({ id: id, titolo: titoloDa(v), testo: v, da: 'scritta', q: oggiK(), proposto: true }); } }];
+  az.dopo = () => { if (!s) vai('storia', id); controllaStoria(id); }; return az;
+}
+const inTask = t => t.split(/\s*[;\n]+\s*/).filter(Boolean).flatMap(x => { const g = giornoIn(x); return puntiIn(x, g ? g.k : oggiK()).some(p => { const q = puntoDi(g ? g.k : oggiK(), p.id); return q && lavoro(q); }) ? elencoTask(x, null) : [azTask(g ? x.replace(g.m, ' ') : x, g ? g.k : null)]; }).filter(Boolean);
+const tuttiKo = az => !az.some(a => !a.ko);
+/* La stessa frase vale da qualunque pagina: il posto conta solo se la frase da sola non basta a capire. */
+function regole(ctx, t) {
+  settDopo = false; try {
+    const R = restaQui(ctx); if (R) { const v = azQui(R, t); if (v.length) return conFrase(v, t); }
+    const w_ = giornoCome(ctx, t); if (w_) return conFrase(w_, t);
+    const u = togliMio(ctx, t); if (u) return conFrase(u, t); const i = incastro(ctx, t); if (i) return conFrase(i, t); const az = regole_(ctx, t);
+    /* una cosa con inizio e fine che non trova posto: si incastra li', senza chiedere dove */
+    if (az.length && !az.esi && !az.attesa && az.every(a => a.ko || /in quale punto\?$/.test(a.txt || ''))) { const j = incastro(ctx, t, true); if (j) return conFrase(j, t); }
+    return az;
+  } finally { settDopo = false; }
+}
+/* «domani dalle 15 alle 17 sono via»: un punto nuovo in mezzo alla giornata. Quello che c'e' intorno resta com'e' e non si chiede
+   niente: se c'e' da cambiare altro lo dice lui. Con `largo` va bene qualsiasi cosa, non solo «via» */
+const ASSENTE = /^(?:(?:io|e|ma|che|poi)\s+)*(?:non\s+(?:ci\s+)?(?:sono|sar[òo])(?:\s+disponibile)?|(?:(?:sono|sar[òo]|sto|star[òo]|resto|devo\s+essere)\s+)?(?:via|fuori|assente|impegnat[oa]|occupat[oa]|in\s+viaggio))(?![a-zà-ú])/i;
+/* senza Claude: «mercoledì dalle 17:30 come lunedì» si fa; se manca il giorno da copiare o l'ora si chiede, e non diventa una task */
+function giornoCome(ctx, t) {
+  if (ctx.base || ctx.solo || ['rapporto', 'storia', 'storie', 'dieta', 'workout'].includes(ctx.tipo)) return null; const G = '(?:' + GG.join('|') + ')(?:\\s+\\d{1,2})?', m = new RegExp('(?:\\bcome\\s+(?:il\\s+|di\\s+)?|\\b(?:uguale|identic[oa])\\s+a(?:l)?\\s+|\\b(?:riprend\\w*|copia\\w*|rifa\\w*)\\s+(?:la\\s+)?(?:routine|giornata|checklist)\\s+di\\s+|\\b(?:la\\s+)?stess[ao]\\s+(?:cosa|modifica|routine|giornata|programma)\\s+(?:di|del|che\\s+(?:c\'è|ho\\s+fatto|hai\\s+fatto))\\s+)(' + G + ')(?![a-zà-ú])', 'i').exec(t);
+  if (!m) return /(?<![a-zà-ú])(?:riprend\w*|copia|rifa\w*)\s+(?:la\s+)?(?:routine|giornata|checklist)(?![a-zà-ú])/i.test(t) ? [ko('Quale giorno copio, e da che ora?')] : null;
+  const r = t.replace(m[0], ' '), q = giornoIn(r), da = giornoIn(m[1]), o = oreIn(r) || (x => x && { da: minu(x[1], x[2], x[3], true) })(new RegExp('\\bdall[ea]\\s+' + ORA, 'i').exec(r)), k = q ? q.k : ctx.k; if (!k || k < oggiK() || !da || da.k === k) return null;
+  const pc = o ? null : primoCambio(da.k); if (!o && pc != null) return [{ txt: maiu(lungo(k)) + ' dalle ' + oraDa(pc) + ' come ' + lungo(da.k), inc: true, fai: () => comeGiorno(k, da.k, pc) }];
+  if (!o) return [ko(maiu(lungo(k)) + ' come ' + lungo(da.k).split(' ')[0] + ': da che ora?')]; return [{ txt: maiu(lungo(k)) + ' dalle ' + oraDa(o.da) + ' come ' + lungo(da.k).split(' ')[0], inc: true, fai: () => comeGiorno(k, da.k, o.da) }];
+}
+/* «togli Pavia martedì»: una cosa aggiunta a mano o un appuntamento scritto qui, anche dicendo solo una parte del nome */
+function togliMio(ctx, t) {
+  const m = /^\s*(?:togli|cancella|elimina|rimuovi)(?:mi)?\s+(.+)$/is.exec(t); if (!m || /\n/.test(t.trim())) return null; const g = giornoIn(m[1]), via = /^(?:il|la|lo|di|del|della|e|da|a|al|per|un|una|punto|impegno|appuntamento|che|ho|aggiunto|aggiunta|\d+)$/;
+  const w = norma(g ? m[1].replace(g.m, ' ') : m[1]).split(' ').filter(x => x && !via.test(x)); if (!w.length) return null; const o = oggiK(), v = [], si = n => { const q = norma(n).split(' '); return w.every(x => q.includes(x)); };
+  for (const k in PV.date) if (k >= o && (!g || g.k === k)) for (const x of PV.date[k].agg || []) if (si(x.t)) v.push({ k: k, n: x.t, fai: () => togliPunto(k, x.id, 'g') });
+  for (const e of PV.eventi) if (e.k >= o && (!g || g.k === e.k) && si(e.title)) v.push({ k: e.k, n: e.title, fai: () => { PV.eventi = PV.eventi.filter(y => y.id !== e.id); caricaEventi(); } });
+  if (!v.length || new Set(v.map(x => norma(x.n))).size > 1) return null; return v.map(x => ({ txt: 'Tolgo ' + x.n + ', ' + quandoP(x.k), fai: x.fai }));
+}
+function incastro(ctx, t, largo) {
+  if (['rapporto', 'storia', 'storie', 'dieta', 'workout'].includes(ctx.tipo) || ctx.solo || ctx.base || t.length > 400 || (largo && ['programma', 'piano', 'punto'].includes(ctx.tipo))) return null; const out = [];
+  const D = '(?:oggi|domani|dopodomani|(?:' + GG.join('|') + ')(?:\\s+\\d{1,2}(?:\\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre))?)?)(?![a-zà-ú])';
+  for (const f of t.split(/\n+|[.;]\s+|[.;]$/).map(x => x.trim()).filter(Boolean)) {
+    const o = oreIn(f); if (!o || !o.a || o.a <= o.da) return null; let r = f.replace(o.m, ' '), v = 'g', kk = [], m; if (oreIn(r) || DOPO_.test(r)) return null;
+    const g = x => { const y = giornoIn(x); return y && (y.k || y); };
+    if ((m = new RegExp('\\bd(?:a|al)\\s+(' + D + ')\\s+(?:a|al|fino\\s+a)\\s+(' + D + ')', 'i').exec(r))) { const a = g(m[1]); let z = g(m[2]); if (!a || !z) return null; if (z < a) z = kPiu(z, 7); for (let k = a; k <= z && kk.length < 15; k = kPiu(k, 1)) kk.push(k); r = r.replace(m[0], ' '); }
+    else if ((m = /\b(?:tutti\s+i\s+giorni|ogni\s+giorno)\b/i.exec(r))) { v = 't'; r = r.replace(m[0], ' '); }
+    else { if ((m = new RegExp('\\bogni\\s+(?=' + D + ')', 'i').exec(r))) { v = 'o'; r = r.replace(m[0], ' '); } r = r.replace(new RegExp('(?<![a-zà-ú])(?:(?:il|di|e|,)\\s*)*' + D, 'gi'), x => { const k = g(x); if (k) kk.push(k); return ' '; }); }
+    if (v === 't' && baseNo) { v = 'g'; kk = [ctx.lista ? 1 : 0, 1, 2, 3, 4, 5, 6].map((n, i) => kPiu(oggiK(), ctx.lista ? i + 1 : i)); }
+    if (v === 'o' && baseNo) { v = 'g'; kk = kk.flatMap(k => [0, 7, 14, 21].map(n => kPiu(k, n))); }
+    if (PERSEMPRE.test(r) || /\bsettiman/i.test(r)) return null; if (!kk.length) kk = [ctx.k && ctx.k >= oggiK() ? ctx.k : oggiK()];
+    r = r.replace(/\s+/g, ' ').replace(/^[\s,:]+|[\s,:]+$/g, ''); const via = ASSENTE.exec(r); if (!via && (!largo || !r || ORDINE.test(r) || /\b(?:ho|abbiamo|sono|siamo|è)\s+\S+(?:at|ut|it|tt|st)[oaie](?![a-zà-ú])/i.test(r) || /\?$/.test(r) || /\btask\b/i.test(r))) return null; if (kk.some(k => k < oggiK() || !puoEd(k))) return null;
+    const nome = maiu(taglio_(via ? r.replace(via[0], x => (/^\W*(?:\S+\s+)*?non\b/i.test(x) ? 'via' : (/(via|fuori|assente|impegnat[oa]|occupat[oa]|in\s+viaggio)$/i.exec(x) || ['via'])[0])) : r.replace(/^(?:(?:e|poi|io)\s+)*(?:(?:ho|avr[òo]|c'è|ci\s+sar[àa]|devo|vado\s+(?:a|al|dal|dalla))\s+)?(?:(?:il|lo|la|l'|un|una|uno)\s*(?=[a-zà-ú]))?/i, ''))); if (!nome) return null;
+    for (const k of v === 't' ? kk.slice(0, 1) : kk) out.push({ txt: nome + ' ' + oreP(o.da, o.a) + ', ' + (v === 't' ? 'tutti i giorni' : v === 'o' ? 'ogni ' + lungo(k).split(' ')[0] : quandoP(k)), fai: () => { if (routineFor(k).some(x => x.t === nome && x.da === o.da && x.a === o.a)) return; if (v === 'g') return incastra(k, nome, o.da, o.a); nuovoPunto(k, nome, o.da, o.a, v); settimanaCambiata(); prCache = {}; }, inc: true });
+  }
+  return out.length ? out : null;
+}
+const taglio_ = x => x.replace(/\s+/g, ' ').trim().replace(/[.,;:]+$/, '').slice(0, 60), DOPO_ = /\b(?:togli|cancella|elimina|rimuovi|sposta|salta|al\s+posto|invece|anticipa|posticipa|accorcia|allunga)\b/i;
+const RACC = /^\W*(?:\S+\s+){0,3}?(?:storia|racconto|resoconto|rapporto|esito|diario)(?![a-zà-ú])/i;   /* un racconto o un resoconto resta com'e' scritto */
+function regole_(ctx, t) {
+  const tutta = t;
+  const p = ctx.k && ctx.id ? puntoDi(ctx.k, ctx.id) : null, T = ctx.tipo, fine = az => { if (az.esi) az = [azEsito(az.esi.ctx, az.esi.t)]; return conFrase(az.length ? az : [ko('Non ho capito')], tutta); };
+  if (eParere(ctx, t)) return fine(azParere(t, ctx)); if (T === 'piano' && ctx.solo) return fine(azPianoCl(inFila(t), ctx));
+  if (eRacconto(ctx, t)) return azStoria(ctx, t); if (T === 'rapporto') return azRapporto(t, ctx);
+  const cen = T === 'storia' ? { tipo: T, id: ctx.id } : Object.assign({ tipo: 'centrale' }, ctx.k && T !== 'punto' ? { k: ctx.k } : {}, T === 'domani' ? { k: kPiu(oggiK(), 1) } : {}, ctx.base ? { base: true } : {}, ctx.ed ? { ed: true } : {});
+  /* i giorni si separano; l'allenamento e il programma di un cliente leggono la frase com'e' */
+  const aPezzi = () => (RACC.test(t) || eResoconto(t) ? t : pezziGiorno(inFila(aGiorni(comeParla(senzaTesta(t))))));
+  const centro = () => capisci(T === 'piano' || T === 'workout' ? aPezzi() : t, T === 'punto' ? ctx : cen), pasto = /^(?:a|per)\s+(?:colazione|pranzo|cena|merenda|spuntino)\b/i.test(t) && ['programma', 'task', 'piano', 'domani'].includes(T);
+  const mio = T === 'piano' ? () => azPianoCl(t, ctx) : T === 'programma' ? () => elencoTask(t, ctx.k, ctx.id) : T === 'domani' ? () => elencoTask(t, kPiu(oggiK(), 1)) : T === 'task' ? () => inTask(t) : T === 'dieta' ? () => azDieta(t)
+    : T === 'workout' ? () => capisci(t, { tipo: 'workout', solo: true }) : T === 'punto' && p && lavoro(p) && !/^\s*(?:alle|dalle|fino|finisc|chiamala|non|oggi non|domani non)/i.test(t) ? () => elencoTask(t, ctx.k, ctx.id) : null;
+  let piu = false; if (T !== 'piano' && T !== 'workout' && !eResoconto(t)) { t = aPezzi(); piu = t.includes('\n') && t.split('\n').filter(x => giornoIn(x)).length > 1; }
+  const f = pasto ? null : fraseIntera(t); if (f && !(mio && tuttiKo(f) && !f.esi)) return fine(f);
+  if (eResoconto(t) && T !== 'programma' && T !== 'piano') return fine(T === 'punto' && p && conRap(p) && ctx.k <= oggiK() ? azRapporto(t, ctx) : azRacconto(t, ctx, centro));
+  /* prima il posto, se la frase non parla chiaramente d'altro */
+  const altrove = !mio || piu || (T !== 'workout' && FORTE.test(t)) || (T === 'dieta' && FORTE.test(t) && !!oreIn(t)) || spezza(t).some(x => { const c = x.replace(VERBO, ''); return azApp(x, cen) || (T !== 'workout' && (azWorkout(c, cen) || azPiano(x, cen))); }) || (T !== 'workout' && T !== 'dieta' && T !== 'piano' && new RegExp('^' + PUNTOORA, 'i').test(t.trim())) || (T !== 'workout' && T !== 'piano' && t.search(ALTRO) >= 0 && spezza(t).some(x => new RegExp('^(?:' + PUNTOORA + '|' + NIENTE + ')', 'i').test(x))) || ((T === 'domani' || (T === 'task' && !!giornoIn(t))) && !!oreIn(t) && /\b(?:incontro|appuntamento|chiamata|call|riunione|visita)\b/i.test(t) && !/\btask\b/i.test(t));
+  if (T === 'piano') t = inFila(t);
+  const giri = !mio ? [centro] : altrove && !(T === 'dieta' && !oreIn(t) && !tuttiKo(azDieta(t))) ? [centro, mio] : [mio, centro], esiti = []; for (const g of giri) { const az = g(); if (!tuttiKo(az)) return fine(az); esiti.push(az); }
+  return fine(esiti[T === 'workout' && !/\d+\s*x\s*\d+|\bserie\b|\brecupero\b|\bscheda\b|\beserciz|\bworkout\b/i.test(t) ? giri.indexOf(centro) : 0]);
+}
+/* com'e' andato un appuntamento, detto a parole: fatto o saltato, e quanto e' durato */
+const azEsito = (c, t) => ({ txt: 'Esito di ' + c.nome + ': ' + (t || 'fatto'), fai: () => {
+  const e = childrenOf(c.k).flat().find(y => y.evId === c.ev), no = SALTATO.test(t); ricontaEv(c.k, c.ev, () => { PV.evst[c.ev] = no ? { s: 'no' } : { s: 'ok', min: durataDetta(t) || (e ? durataEv(e) : 0) || 30 }; }); if (t) PV.esiti[c.ev] = [PV.esiti[c.ev], maiu(t)].filter(Boolean).join(' ');
+} });
+
+/* ---- si applica subito: poche cose si illuminano, tante si vedono nel riepilogo. Tutto si annulla ---- */
+const nuovoGiro = (c, t) => ({ f: foto(), cl: JSON.stringify(CLIENTI), c: c, t: t, dubbi: [], az: [] });
+function salvaTutto(wk) { scopri(); prCache = {}; settimanaCambiata(); if (wk) { tstore.wk = WK.valida(tstore.wk); wkRicarica(); } inPool(); salvaT(); salvaArch(); salvaPV(); tutto(); }
+const pronta = a => !a.ko && !(a.scelte && a.sel == null);
+/* una task col giorno ma senza la sessione si mette subito, senza chiedere. Se nella frase una sessione e'
+   detta, anche una volta sola o al plurale, vale per tutte; con piu' sessioni, quella detta prima della task. Se no la prima di quel
+   giorno ancora vuota, o quella con meno task; oggi solo fra quelle non finite */
+const SENZA_S = a => a.sel == null && a.scelte && a.kk && /, in quale punto\?$/.test(a.txt || '') && !/non c'è una sessione, in quale punto\?$/.test(a.txt);
+/* scritta col + di una sessione: tutto il dettato resta li', con le sue parole, senza Claude e senza eccezioni (l’autore, 27 dicembre
+   2026: «se premo + in una sezione deve mettere tutto il dettato lì») */
+function restaQui(ctx) { const p = ctx && ctx.tipo === 'programma' && puntoDi(ctx.k, ctx.id); return p && lavoro(p) ? { k: ctx.k, id: ctx.id } : null; }
+function azQui(R, t) {
+  return t.replace(/,\s*(?=(?:con |di )?(?:importanza|priorit[aà])\s+[abc](?![a-zà-ú]))/gi, ' ').split(/\n+|;\s*|,\s+|[.!]\s+(?=[A-ZÀ-Ú])|\s+e poi\s+/).map(x => x.trim().replace(/[.,;]+$/, '').trim()).filter(Boolean).map(x => {
+    let rank = 'A', o = oreIn(x); x = x.replace(/[\s,]*(?:con |di )?(?:importanza|priorit[aà])\s+([abc])(?![a-zà-ú])/i, (_, q) => { rank = q.toUpperCase(); return ''; }).trim(); if (!x) return null;
+    const l = routineFor(R.k), i = l.findIndex(y => y.id === R.id), dentro = o && o.da >= l[i].da && o.da < fineTappa(l, i), nome = maiu((dentro ? x.replace(o.m, ' ') : x).replace(/\s+/g, ' ').trim() || x).slice(0, 200);
+    return { txt: 'Task: ' + nome + ' → ' + nomeP(R.k, R.id), fai: () => { const p = puntoDi(R.k, R.id), id = newId(); if (giaC(nome, R.k, p)) return; if (dentro) PV.orari[id] = o.a > o.da ? { da: o.da, a: o.a } : { da: o.da }; tstore.tasks.push({ id: id, nome: nome, desc: '', rank: rank, cliente: null, giorno: R.k, gws: [p.gws], creata: new Date().toISOString() }); riapriSessione({ giorno: R.k, gws: [p.gws] }); } };
+  }).filter(Boolean);
+}
+/* un'ora che cade fuori da quella sessione resta scritta nel nome */
+function oraNome(nome, k, id, da, a) { const l = routineFor(k), i = l.findIndex(x => x.id === id); return i >= 0 && da != null && (da < l[i].da || da >= fineTappa(l, i)) ? nome + (a > da ? ' ' + oreP(da, a) : ' alle ' + oraB(da)) : ''; }
+function mettiSubito(a, t) {
+  const k = a.kk, l = routineFor(k), q = norma(t), si = a.scelte.map(x => x[1]), dette = []; if (!si.length) return;
+  for (const [n, id] of a.scelte) { let i = q.indexOf(norma(n)); if (i < 0) { const p = puntiIn(t, k).find(x => x.id === id); if (p) i = norma(t.slice(0, p.i)).length; } if (i >= 0) dette.push([i, id]); }
+  const nome = norma((/^(?:.*?: )(.+?)(?: · importanza [ABC])? → /.exec(a.txt) || [])[1] || ''), gia_ = nome && tstore.tasks.find(x => !x.evento && x.giorno === k && norma(x.nome) === nome && a.scelte.some(y => y[1] === puntoTask(x)));
+  if (dette.length) {
+    dette.sort((x, y) => x[0] - y[0]); const i = nome ? q.indexOf(nome) : -1; a.sel = (dette.filter(x => i < 0 || x[0] <= i).pop() || dette[0])[1];
+  } else if (gia_) a.sel = puntoTask(gia_);      /* quel giorno c'e' gia': non se ne fa un'altra */
+  else {
+    const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), v = si.map(id => { const i = l.findIndex(x => x.id === id); return { id: id, fine: i < 0 ? 0 : fineTappa(l, i), n: i < 0 ? 99 : tstore.tasks.filter(x => !x.evento && x.giorno === k && gwsDi(x.gws).includes(l[i].gws)).length }; }), vive = k === oggiK() ? v.filter(x => x.fine > m) : v;
+    a.sel = (vive.length ? vive : v.slice(-1)).reduce((x, y) => (y.n < x.n ? y : x)).id;
+  }
+  a.txt = a.txt.replace(/, in quale punto\?$/, ', ' + nomeP(k, a.sel));
+}
+/* Claude a volte chiede invece di fare: quello che ha detto e' una task, con le sue parole, nel giorno detto prima */
+/* parla della giornata, non di una cosa da fare: se non si capisce si chiede, non diventa una task */
+const DI_ROUT = /(?<![a-zà-ú])(?:routine|session[ei]|g\s*-?\s*work|golden|checklist|punto|giornata|orari[oa]?|cena|pranzo|workout|allenament[oi]|wing\s*chun|come\s+(?:luned|marted|mercoled|gioved|venerd|sabato|domenica)|modific\w*|riprend\w*|(?:dalle|alle)\s+\d)(?![a-zà-ú])/i;
+function altraTask(a, t, lista) {
+  if (!a.ko || !a.frase || DI_ROUT.test(a.frase)) return a;
+  /* scritta in La settimana: se non e' un cambio della checklist e' una task, con le sue parole */
+  if (lista && /^Non ho capito/.test(a.txt) && !DOPO_.test(a.frase) && !/\?$/.test(a.frase.trim())) a = Object.assign({}, a, { risposte: ['x'], txt: 'altra' });
+  /* le altre domande di Claude restano domande, tranne «e' la stessa?» e «in quale sessione?», che non servono */
+  if (!a.risposte || !a.risposte.length || !/^altra$|(?<![a-zà-ú])(?:stess[oaie]|un altr[oa]|oltre|doppi[oae]|in\s+(?:quale|che)\s+(?:sessione|punto))(?![a-zà-ú])/i.test(a.txt) || (!lista && !/\S+\s+\S+/.test(a.frase.trim())) || /\?$|(?<![a-zà-ú])(?:togli|sposta|cancella)/i.test(a.frase)) return a;
+  const i = t.toLowerCase().indexOf(a.frase.toLowerCase()), prima = i < 0 ? t : t.slice(0, i + a.frase.length); let k = lista && settAperto || null; for (const x of prima.split(/[\n.;,]|\s+e\s+/)) { const g = giornoIn(x); if (g) k = g.k; } if (k && !canSchedule(k)) k = null;
+  const g = giornoIn(a.frase); return azTask(pul(g ? a.frase.replace(g.m, ' ') : a.frase), k, null, null);
+}
+function applica(v, crea, giro) {
+  if (v.par) { const _c = crea; crea = () => { const az = _c(); az.push(...conFrase(azParere(v.par, v.c), v.par)); return az; }; }   /* il parere va insieme al resto: un avviso solo, un Annulla solo */
+  if (v.scritto != null) mettiRap(v.c.k, v.c.id, v.era);
+  const g = giro || nuovoGiro(v.c, [v.t, v.par].filter(Boolean).join('\n')), qui = foto(); let az; if (v.scritto != null) g.scrittoLi = v.scritto;
+  const soloL = !!(v.c && v.c.lista); soloSett = soloL; baseNo = !(v.c && v.c.base);      /* solo dalla pagina dell'editor */ try { doppie = []; try { az = crea(); } finally { soloSett = baseNo = false; }
+    /* un «no» non chiaro: prima la lista, e si spunta solo dopo «È giusto» */
+    if (az.attesa && giro) az = [Object.assign(ko('Non è chiaro cosa non hai fatto'), { frase: v.t })];
+    if (az.attesa) { if (v.scritto != null) { mettiRap(v.c.k, v.c.id, v.scritto); salvaPV(); } Object.assign(g, { attesa: v, rap: { crea: crea, az: az } }); mostraGiro(g); return true; }
+    const vive = az.filter(a => !a.muta); if (!giro && vive.length === 1 && vive[0].scelte) vive[0].torna = v.t;      /* da sola: torna la frase com'era */
+    if (v.scritto != null) az.push({ muta: true, fai: () => mettiRap(v.c.k, v.c.id, v.scritto) }); for (let i = 0; i < az.length; i++) { const a = az[i] = altraTask(az[i], v.t || '', soloL); if (SENZA_S(a)) mettiSubito(a, v.t || ''); if (pronta(a)) { a.fai(); prCache = {}; g.az.push(a); } } if (az.some(pronta)) salvaTutto(az.some(a => a.wk && pronta(a))); }
+  catch (e) { console.error(e); rimetti(qui); if (!giro) ritorna(v, 'Qualcosa non ha funzionato: non ho cambiato niente. Il testo è qui.', true); return false; }
+  g.doppie = (g.doppie || []).concat(doppie); g.dubbi.push(...az.filter(a => !pronta(a))); g.rap = !giro && az.rap ? { crea: crea, az: az } : null; if (az.dopo) az.dopo(); if (!giro) mostraGiro(g); return true;
+}
+/* le cose da chiarire che hanno aspettato mentre scrivevi: tornano da sole appena il campo e' vuoto. Quello che era gia' fatto non c'entra
+   piu', se no «Annulla tutto» toglierebbe anche quello che hai fatto dopo */
+function riportaFrasi() {
+  if (!cm.sospesi.length || cm.va || cm.coda.length || cmQ.q.value.trim() || occupato() || document.querySelector('dialog[open]')) return;
+  const g = cm.sospesi.shift(), n = g.attesa ? g : Object.assign(nuovoGiro(g.c, g.t), { dubbi: g.dubbi }); if (cm.detto === 'vedi') dire(''); apriGiro(n);
+}
+function mostraGiro(g) {
+  if (g.attesa) { if (!cmQ.q.value.trim() && !document.querySelector('dialog[open]')) return apriGiro(g); cm.sospesi.push(g); return dire('Resoconto da confermare', { tipo: 'vedi', nome: 'Vedi', fa: () => { cm.sospesi = cm.sospesi.filter(x => x !== g); dire(''); apriGiro(g); } }); }
+  const r = differenze(g), n = r.filter(x => x.tipo !== 'rap').length; if (g.scrittoLi != null && !n) return; if (!r.length && !g.dubbi.length) return avvisa(g.doppie && g.doppie.length ? g.doppie.join(' · ') : 'Era già così');
+  if (!g.dubbi.length && (n <= 3 || g.c.lista || (r.length <= 12 && r.every(x => x.tipo === 'task' && x.segno === '+')) || (g.az.length && g.az.every(a => a.inc)) || (g.c.rev && r.every(x => x.tipo === 'parere')) || (g.rap && contoRap(g.rap.az).preso))) return avvisoGiro(g, r);
+  /* se intanto stai scrivendo o hai una finestra aperta, aspetta te */
+  if (cmQ.q.value.trim() || document.querySelector('dialog[open]')) { if (g.dubbi.length) cm.sospesi.push(g); return dire(contaCose(r.length, g), { tipo: 'vedi', nome: 'Vedi', fa: () => { cm.sospesi = cm.sospesi.filter(x => x !== g); dire(''); apriGiro(g); } }); }
+  apriGiro(g);
+}
+const contaCose = (n, g) => (n === 1 ? '1 cambio' : n + ' cambi') + (g.dubbi.length ? ', ' + (g.dubbi.length === 1 ? '1 cosa da chiarire' : g.dubbi.length + ' cose da chiarire') : '');
+function avvisoGiro(g, r) {
+  mostraUndo([riassunto(g, r)].concat(g.doppie || []).join(' · '), () => annullaGiro(g)); const u = $('undo'), t = u.querySelector('.undot'); u.querySelector('.undob').textContent = 'Annulla'; t.classList.add('tocca'); t.onclick = () => { nascondiUndo(); apriGiro(g); };
+  clearTimeout(undoTimer); undoTimer = setTimeout(nascondiUndo, 10000); accendi(r);
+}
+{ const _mu = mostraUndo; mostraUndo = (t, f) => { _mu(t, f); const x = $('undo').querySelector('.undot'); x.onclick = null; x.classList.remove('tocca'); }; }
+function annullaGiro(g) { rimetti(g.f); if (g.scrittoLi != null) { mettiRap(g.c.k, g.c.id, g.scrittoLi); salvaPV(); return tutto(); } if (!cmQ.q.value.trim()) ritorna(g, 'Annullato. Il testo è qui.'); }
+/* le righe cambiate si illuminano nella giornata aperta */
+function accendi(r) {
+  let primo = null; for (const x of r) for (const k of [x.k].concat(x.giorni || [])) {
+    const l = document.querySelector('#list li[data-tappa="' + x.p + '"]'), n = x.tipo === 'base' ? l && l.querySelector('.pr') : x.k == null ? document.querySelector('#drawer .trow[data-task="' + x.id + '"]') : k === viewKey && l ? [...l.querySelectorAll('[data-cosa]')].find(y => y.dataset.cosa === (x.tipo === 'riga' || x.riga ? x.riga || x.nome : x.id)) || l.querySelector('.pr') : null;
+    if (n) { n.classList.add('nuova-luce'); primo = primo || n; setTimeout(() => n.classList.remove('nuova-luce'), 2600); }
+  }
+  if (primo && primo.closest('#list') && !stb) { const b = primo.getBoundingClientRect(); if (b.top < 60 || b.bottom > innerHeight - 150) primo.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+}
+
+/* ---- cosa e' cambiato: si confronta com'era con com'e'. Cosi' il riepilogo dice quello che l'app ha fatto davvero,
+   e ogni riga si toglie da sola ---- */
+const uguali = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b), chiaviDi = (...o) => [...new Set(o.flatMap(x => Object.keys(x || {})))], copiaDi = x => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+function conStato(v, fn) {
+  const o = [tstore, checks, PV, archivio, mancate]; tstore = v.t; checks = v.c; PV = v.p; archivio = v.a; mancate = v.m; prCache = {}; settimanaCambiata();
+  try { return fn(); } finally { [tstore, checks, PV, archivio, mancate] = o; prCache = {}; settimanaCambiata(); }
+}
+const luogo = (k, id) => (k ? (id ? nomeP(k, id) + (k === oggiK() ? '' : ', ' + (k === kPiu(oggiK(), 1) ? 'domani' : corto(k))) : quandoP(k)) : 'pool');
+const puntoTask = x => { const t = x.giorno && routineFor(x.giorno).find(y => gwsDi(x.gws).includes(y.gws)); return t ? t.id : null; };
+const mettiO = (o, k, v) => { if (v === undefined) delete o[k]; else o[k] = copiaDi(v); };
+function differenze(g) {
+  const v = JSON.parse(g.f), out = []; v.p = normaPV(v.p); const di = o => { out.push(o); return o; }, aMano = chi => mano.has(chi) && mano.get(chi).n > (v.n || 0);   /* scritto a mano dopo: non e' di questo giro */
+  const T0 = new Map(v.t.tasks.filter(x => !x.evento).map(x => [x.id, x])), T1 = new Map(tstore.tasks.filter(x => !x.evento).map(x => [x.id, x])), viste = new Set(), cl0 = JSON.parse(g.cl);
+  const ver = chiaviDi(v.p.giovedi, PV.giovedi).filter(k => !!v.p.giovedi[k] !== !!PV.giovedi[k]), viaCl = cl0.filter(c => !CLIENTI.some(x => x.id === c.id));
+  const era = conStato(v, () => new Map([...T0.values()].map(x => [x.id, { luogo: x.giorno ? luogo(x.giorno, puntoTask(x)) : 'pool', p: puntoTask(x) }])));
+  const spunteDi = x => (x.giorno ? gwsDi(x.gws).map(q => chiaveTask(x, q)).filter(q => (v.c[x.giorno] || {})[q]) : []);
+  const torna = x => { const y = findTask(x.id); if (y) { togliSpunte(y); tstore.tasks = tstore.tasks.map(z => (z.id === x.id ? copiaDi(x) : z)); } else tstore.tasks.push(copiaDi(x)); mettiO(PV.orari, x.id, v.p.orari[x.id]); mettiO(PV.ordine, x.id, v.p.ordine[x.id]); for (const q of spunteDi(x)) setCheck(x.giorno, q, true); const pt = x.giorno && era.get(x.id).p, z = pt && (PV.tolte[x.giorno] || {})[pt], n0 = pt ? ((v.p.tolte[x.giorno] || {})[pt] || []).length : 0;
+    if (z && z.length > n0 && z.lastIndexOf(x.nome) >= n0) { z.splice(z.lastIndexOf(x.nome), 1); if (!z.length) delete PV.tolte[x.giorno][pt]; if (!Object.keys(PV.tolte[x.giorno]).length) delete PV.tolte[x.giorno]; } };
+  /* le cose da fare di un cliente nate insieme alla loro task sono una riga sola, quella della task */
+  const nuoveCose = new Map(), pulPiano = id => { const l = PV.piani[id], u = l && l[l.length - 1]; if (u && l.length > (v.p.piani[id] || []).length && !u.ob && !u.cose.length && !u.vis && !u.visT && !u.prob) { l.pop(); if (!v.p.piani[id]) delete PV.piani[id]; } };
+  for (const id in PV.piani) for (const p of PV.piani[id]) for (const y of p.cose) if (y.task && T1.has(y.task) && !T0.has(y.task) && !(v.p.piani[id] || []).some(q => q.cose.some(z => z.id === y.id))) nuoveCose.set(y.task, () => { for (const q of PV.piani[id] || []) q.cose = q.cose.filter(z => z.id !== y.id); pulPiano(id); });
+  /* task */
+  for (const x of T1.values()) {
+    const y = T0.get(x.id), o = PV.orari[x.id], base = { tipo: 'task', id: x.id, k: x.giorno || null, p: puntoTask(x), nome: x.nome, rank: x.rank, ora: x.giorno && o ? oraT(o) : '', cli: clienteCorto(x.cliente), on: fattaMenu(x) || (!!x.giorno && gwsDi(x.gws).some(q => dayChecks(x.giorno)[chiaveTask(x, q)])) }, pg = nuoveCose.get(x.id);
+    if (!y) { viste.add(x.id); di(Object.assign(base, { segno: '+', nota: pg ? 'programma' : '', via: () => { if (pg) pg(); const z = findTask(x.id); if (!z) return; togliSpunte(z); tstore.tasks = tstore.tasks.filter(q => q !== z); delete PV.orari[x.id]; delete PV.ordine[x.id]; } })); continue; }
+    const mossa = (x.giorno || '') !== (y.giorno || '') || (!uguali(gwsDi(x.gws), gwsDi(y.gws)) && !ver.includes(x.giorno)), cl = (x.cliente || '') !== (y.cliente || '') && !viaCl.some(c => c.id === y.cliente);
+    const c = [x.nome !== y.nome && 'era «' + y.nome + '»', x.rank !== y.rank && 'era ' + y.rank, cl && (y.cliente ? 'era di ' + (cl0.find(q => q.id === y.cliente) || { nome: '' }).nome : ''), (x.desc || '') !== (y.desc || '') && 'descrizione cambiata', mossa && (y.giorno ? 'era in ' + era.get(y.id).luogo : 'dalla pool'), !uguali(o, v.p.orari[x.id]) && v.p.orari[x.id] && !mossa && 'era alle ' + oraT(v.p.orari[x.id]), !x.giorno && !y.giorno && !!x.fatta !== !!y.fatta && (x.fatta ? 'fatta' : 'da rifare')].filter(q => typeof q === 'string');
+    if (!c.length && uguali(o, v.p.orari[x.id]) && !cl) continue; viste.add(x.id); di(Object.assign(base, { segno: '~', mossa: mossa, nota: c.filter(Boolean).join(' · '), via: () => torna(y) }));
+  }
+  for (const y of T0.values()) if (!T1.has(y.id)) {
+    viste.add(y.id); const fatta = Object.keys(archivio).find(k => archivio[k].some(q => q.nome === y.nome) && !(v.a[k] || []).some(q => q.nome === y.nome));
+    di({ tipo: 'task', segno: fatta ? 'ok' : '-', id: y.id, k: fatta || y.giorno || null, p: fatta ? null : era.get(y.id).p, nome: y.nome, rank: y.rank, via: () => { if (fatta) { mettiO(archivio, fatta, v.a[fatta]); mettiO(mancate, fatta, v.m[fatta]); } torna(y); } });
+  }
+  /* i punti della giornata, con la versione di adesso: un cambio di versione e' una riga sola */
+  for (const k of ver) { const si = !!PV.giovedi[k]; di({ tipo: 'ver', segno: '~', k: k, nome: si ? PV.ver[wdDi(k)].nome : 'Senza ' + PV.ver[wdDi(k)].nome, via: () => { giovediWC(k, !si); mettiO(PV.giovedi, k, v.p.giovedi[k]); for (const y of T0.values()) { const z = findTask(y.id); if (z && y.giorno === k && z.giorno === k) z.gws = copiaDi(y.gws); } } }); }
+  const gg = chiaviDi(v.p.date, PV.date).filter(k => !uguali(v.p.date[k], PV.date[k])), leggi = k => routineFor(k).map((t, i, l) => ({ id: t.id, nome: nomeTappa(t), ora: orario(l, i), o: [t.da, t.a == null ? null : t.a, !!t.linea], righe: righeP(k, t.id), nota: t.nota || '' })), g0 = v.p.giovedi;
+  v.p.giovedi = copiaDi(PV.giovedi); const P0 = conStato(v, () => new Map(gg.map(k => [k, leggi(k)]))); v.p.giovedi = g0;
+  const pulisci = k => { const d = PV.date[k]; if (!d) return; for (const i of Object.keys(d.cam || {})) if (!Object.keys(d.cam[i]).length) delete d.cam[i]; for (const n of ['cam', 'via', 'agg']) if (d[n] && !Object.keys(d[n]).length && !(v.p.date[k] || {})[n]) delete d[n]; if (!Object.keys(d).length && !v.p.date[k]) delete PV.date[k]; };
+  /* la Routine fissa: lo stesso cambio su piu' giorni e' una riga sola */
+  const basi = () => new Map(settimana().sess.map(x => ['b' + x.id, x]).concat(PV.gioWC.map(x => ['v' + x.id, x]))), B0 = new Map(JSON.parse(conStato(v, () => JSON.stringify([...basi()])))), B1 = basi(), perB = new Map(), dBase = new Set(), oraX = x => (x.linea ? oraB(x.da) : oraB(x.da) + '–' + oraB(x.a)), GB = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+  for (const q of new Set([...B0.keys(), ...B1.keys()])) {
+    const a = B0.get(q), b = B1.get(q); if (uguali(a, b)) continue; const x = b || a, id = idS(x), segno = !a ? '+' : !b ? '-' : '~', r0 = a && b ? righeB(a) : [], r1 = a && b ? righeB(b) : [];
+    const nota = [a && b && a.t !== b.t && 'era «' + a.t + '»', r1.filter(r => !r0.includes(r)).map(r => '+ ' + r).join(', '), r0.filter(r => !r1.includes(r)).map(r => '– ' + r).join(', ')].filter(Boolean).join(' · '), ora = segno === '-' ? '' : oraX(b), prima = segno === '-' ? oraX(a) : a && oraX(a) !== ora ? oraX(a) : '', ch = [id, segno, x.t, segno === '~' && !prima ? '' : ora, prima, nota].join('|');
+    if (segno === '~' && !nota && !prima && ['cat', 'pasto', 'linea', 'da', 'a', 'day'].every(n => (a[n] || '') === (b[n] || ''))) continue;
+    if (!perB.has(ch)) perB.set(ch, { id: id, segno: segno, x: x, nota: nota, ora: ora, prima: prima, l: [] }); perB.get(ch).l.push([q, a, x.day]); dBase.add(id);
+  }
+  for (const y of perB.values()) {
+    const gn = [...new Set(y.l.map(q => q[2]))].sort((a, b) => (a + 6) % 7 - (b + 6) % 7), dove = gn.length === 7 ? 'tutti i giorni' : gn.length === 1 ? 'ogni ' + GG[gn[0]].replace('[iì]', 'ì') : gn.map(q => GB[q]).join(', ');
+    di({ tipo: 'base', segno: y.segno, g: 'Routine fissa', p: y.id, nome: y.x.t, prima: y.prima, ora: y.ora, dove: dove, nota: [y.nota, dove].filter(Boolean).join(' · '), via: () => {
+      const w = settimanaDaScrivere(); for (const [q, a] of y.l) { const l = q[0] === 'b' ? w.sess : PV.gioWC, i = l.findIndex(z => z.id === q.slice(1)); if (!a) { if (i >= 0) l.splice(i, 1); } else if (i >= 0) l[i] = copiaDi(a); else { const o = [...B0.keys()].filter(z => z[0] === q[0]), n = o.slice(0, o.indexOf(q)).filter(z => l.some(e => e.id === z.slice(1))).length; l.splice(n, 0, copiaDi(a)); } }
+      if (!w.sess.concat(PV.gioWC).some(z => idS(z) === y.id)) mettiO(PV.dal, y.id, v.p.dal[y.id]);
+      for (const k in v.p.date) for (const n of ['cam', 'agg']) { const z = v.p.date[k][n], e = n === 'cam' ? z && z[y.id] : (z || []).find(q => q.id === y.id); if (!e) continue; const d = diData(k); if (n === 'cam') (d.cam = d.cam || {})[y.id] = copiaDi(e); else if (!(d.agg || []).some(q => q.id === y.id)) (d.agg = d.agg || []).push(copiaDi(e)); }
+      settimanaCambiata(); prCache = {}; if (y.segno === '-') for (const t of T0.values()) { const z = findTask(t.id); if (z && !z.giorno && t.giorno && era.get(t.id).p === y.id) torna(t); }
+    } });
+  }
+  for (const k of gg) {
+    const a = P0.get(k), b = leggi(k), d0 = v.p.date[k] || {}, rimettiP = (id, campi) => { const d = diData(k), x0 = (d0.agg || []).find(x => x.id === id), x1 = (d.agg || []).find(x => x.id === id); if (x0 && !x1) (d.agg = d.agg || []).push(copiaDi(x0)); else if (x1) for (const n of campi) mettiO(x1, n, x0 && x0[n]); else { d.cam = d.cam || {}; const c = d.cam[id] = d.cam[id] || {}; for (const n of campi) mettiO(c, n, ((d0.cam || {})[id] || {})[n]); } };
+    for (const x of a) if (!dBase.has(x.id) && !b.some(y => y.id === x.id)) di({ tipo: 'punto', segno: '-', k: k, p: x.id, nome: x.nome, prima: x.ora, da: x.o[0], via: () => { const d = diData(k); if ((d0.agg || []).some(y => y.id === x.id)) rimettiP(x.id, []); else d.via = (d.via || []).filter(y => y !== x.id); prCache = {}; for (const y of T0.values()) { const z = findTask(y.id); if (z && !z.giorno && y.giorno === k && era.get(y.id).p === x.id) torna(y); } pulisci(k); } });
+    for (const y of b) {
+      if (dBase.has(y.id)) continue; const x = a.find(q => q.id === y.id); if (!x) { di({ tipo: 'punto', segno: '+', k: k, p: y.id, nome: y.nome, ora: y.ora, via: () => { const d = diData(k); d.agg = (d.agg || []).filter(q => q.id !== y.id); pulisci(k); } }); continue; }
+      if (x.nome !== y.nome || !uguali(x.o, y.o)) di({ tipo: 'punto', segno: '~', k: k, p: y.id, nome: y.nome, nota: x.nome !== y.nome ? 'era «' + x.nome + '»' : '', prima: uguali(x.o, y.o) ? '' : x.ora, ora: y.ora, via: () => { rimettiP(y.id, ['t', 'da', 'a', 'linea']); pulisci(k); } });
+      const via = x.righe.filter(r => !y.righe.includes(r)), nu = y.righe.filter(r => !x.righe.includes(r)), sc = via.length === nu.length, scrivi = fn => { cambiaUno(k, y.id, { nota: fn(righeP(k, y.id)).join('\n') }); prCache = {}; if (uguali(righeP(k, y.id), x.righe)) rimettiP(y.id, ['nota']); pulisci(k); };
+      nu.forEach((r, i) => di({ tipo: 'riga', segno: sc ? '~' : '+', k: k, p: y.id, nome: r, nota: sc ? 'era «' + via[i] + '»' : '', via: () => scrivi(l => (sc ? l.map(q => (q === r ? via[i] : q)) : l.filter(q => q !== r))) }));
+      if (!sc) for (const r of via) di({ tipo: 'riga', segno: '-', k: k, p: y.id, nome: r, via: () => scrivi(l => { const q = l.slice(); q.splice(Math.min(x.righe.indexOf(r), q.length), 0, r); return q; }) });
+    }
+  }
+  /* appuntamenti */
+  const E0 = new Map(v.p.eventi.map(e => [e.id, e])), E1 = new Map(PV.eventi.map(e => [e.id, e])), oe = e => oraT({ da: minV(e.start.slice(11)), a: minV(e.end.slice(11)) }), pe = (k, id) => { const i = childrenOf(k).findIndex(l => l.some(e => e.evId === id)); return i < 0 ? null : routineFor(k)[i].id; };
+  const evento = (e, fn) => () => { fn(); caricaEventi(); };
+  for (const e of E1.values()) {
+    const x = E0.get(e.id); if (x && uguali(x, e)) continue;
+    if (!x) di({ tipo: 'ev', segno: '+', id: e.id, k: e.k, p: pe(e.k, e.id), nome: e.title, ora: oe(e), via: evento(e, () => { PV.eventi = PV.eventi.filter(q => q.id !== e.id); }) });
+    else di({ tipo: 'ev', segno: '~', id: e.id, k: e.k, p: pe(e.k, e.id), nome: e.title, prima: oe(x) === oe(e) ? '' : oe(x), ora: oe(e), nota: [x.title !== e.title && 'era «' + x.title + '»', x.k !== e.k && 'era ' + lungo(x.k)].filter(Boolean).join(' · '), via: evento(e, () => { PV.eventi = PV.eventi.map(q => (q.id === e.id ? copiaDi(x) : q)); }) });
+  }
+  for (const e of E0.values()) if (!E1.has(e.id)) di({ tipo: 'ev', segno: '-', id: e.id, k: e.k, p: null, nome: e.title, prima: oe(e), via: evento(e, () => { PV.eventi.push(copiaDi(e)); }) });
+  /* spunte, resoconti, esiti */
+  for (const k of chiaviDi(v.c, checks)) for (const q of chiaviDi(v.c[k], checks[k])) {
+    const on = !!(checks[k] || {})[q]; if (!!(v.c[k] || {})[q] === on || viste.has(q.split('@')[0])) continue; const l = routineFor(k), ch = childrenOf(k); let p = null, nome = '', riga = '', id = '', suo = false;
+    const t = l.find(x => x.id === q); if (t) { p = t.id; nome = nomeTappa(t); suo = true; } else l.forEach((x, i) => { const r = righeN(x).find(y => chiaveNota(x.id, y) === q), e = ch[i].find(y => y.id === q); if (r) { p = x.id; nome = riga = r; } else if (e && e.task) { p = x.id; nome = e.task.nome; id = e.task.id; } });
+    if (nome) di({ tipo: 'spunta', segno: on ? 'ok' : 'no', suo: suo, k: k, p: p, id: id, riga: riga, nome: nome, via: () => (suo ? setCheck(k, q, !on) : riconta(k, (c, x) => x.id === p, () => setCheck(k, q, !on))) });
+  }
+  for (const k of chiaviDi(v.p.rapporti, PV.rapporti)) for (const p of chiaviDi(v.p.rapporti[k], PV.rapporti[k])) if (!uguali((v.p.rapporti[k] || {})[p], (PV.rapporti[k] || {})[p]))
+    di({ tipo: 'rap', segno: '+', k: k, p: p, nome: 'Resoconto', nota: (PV.rapporti[k] || {})[p] || '', via: () => { mettiO(PV.rapporti[k] = PV.rapporti[k] || {}, p, (v.p.rapporti[k] || {})[p]); if (!v.p.rapporti[k] && !Object.keys(PV.rapporti[k]).length) delete PV.rapporti[k]; } });
+  for (const ev of chiaviDi(v.p.evst, PV.evst, v.p.esiti, PV.esiti)) {
+    if (uguali(v.p.evst[ev], PV.evst[ev]) && uguali(v.p.esiti[ev], PV.esiti[ev])) continue; const s = PV.evst[ev]; let k = null, e = null; for (let n = 1; n > -16 && !e; n--) { k = kPiu(oggiK(), n); e = childrenOf(k).flat().find(y => y.evId === ev); } if (!e) continue;
+    di({ tipo: 'esito', segno: s && s.s === 'no' ? 'no' : 'ok', id: ev, k: k, p: pe(k, ev), nome: e.title, ora: !s ? '' : s.s === 'no' ? 'saltato' : 'fatto · ' + durataP(s.min), nota: PV.esiti[ev] || '', via: () => ricontaEv(k, ev, () => { mettiO(PV.evst, ev, v.p.evst[ev]); mettiO(PV.esiti, ev, v.p.esiti[ev]); }) });
+  }
+  for (const k of chiaviDi(v.p.med, PV.med)) for (const i of [0, 1]) { const a = ((v.p.med || {})[k] || {})[i], b = ((PV.med || {})[k] || {})[i]; if (a !== b) { const t = routineFor(k).find(q => q.slot != null && (q.slot ? 1 : 0) === i); di({ tipo: 'med', segno: '~', k: k, p: t ? t.id : null, nome: b ? 'MED: ' + b : 'Torna il workout', nota: a ? 'era ' + a : '', via: () => mettiMed(k, i, a || '') }); } }
+  /* Red Lines, impostazioni, integratori */
+  const R0 = Array.isArray(v.p.rosse) ? v.p.rosse : ROSSE, R1 = rosse(), rV = R0.filter(r => !R1.includes(r)), rN = R1.filter(r => !R0.includes(r)), rS = rV.length === rN.length, scriviR = l => { PV.rosse = l; if (uguali(l, R0)) mettiO(PV, 'rosse', v.p.rosse); paintRosse(true); };
+  rN.forEach((r, i) => di({ tipo: 'rossa', segno: rS ? '~' : '+', g: 'Red Lines', nome: r, nota: rS ? 'era «' + rV[i] + '»' : '', via: () => scriviR(rS ? rosse().map(q => (q === r ? rV[i] : q)) : rosse().filter(q => q !== r)) }));
+  if (!rS) for (const r of rV) di({ tipo: 'rossa', segno: '-', g: 'Red Lines', nome: r, via: () => { const l = rosse().slice(); l.splice(Math.min(R0.indexOf(r), l.length), 0, r); scriviR(l); } });
+  if (v.h && (v.h === 'light') !== chiaroOra()) di({ tipo: 'imp', segno: '~', g: 'Impostazioni', nome: 'Tema ' + (chiaroOra() ? 'chiaro' : 'scuro'), via: () => FAI.tema(v.h === 'light') });
+  if ((v.p.mod.tinta || '') !== (PV.mod.tinta || '')) { const x = PV.mod.tinta || ORO; di({ tipo: 'imp', segno: '~', g: 'Impostazioni', nome: 'Colore: ' + (TINTE.find(q => q[1] === x) || ['nuovo'])[0].toLowerCase(), via: () => { mettiO(PV.mod, 'tinta', v.p.mod.tinta); paintMod(); } }); }
+  for (const n of SCHEDE_D) { const a = ((v.t.schede || {})[n] || {}).es || [], b = ((tstore.schede || {})[n] || {}).es || [], rimS = () => { mettiO(tstore.schede, n, (v.t.schede || {})[n]); }; if (uguali(a, b)) continue;
+    const l = b.filter(r => !a.some(q => uguali(q, r))).map(r => r[0] + (r[1] ? ' · ' + r[1] : '')), z = a.filter(r => !b.some(q => q[0] === r[0])).map(r => r[0]); di({ tipo: 'scheda', segno: l.length ? '~' : '-', g: 'Dieta', nome: nomeSch(n) + ': ' + (l.length ? l : z).join(', '), via: rimS }); }
+  /* i pareri */
+  for (const n of ['pareri', 'pareriS']) for (const k of chiaviDi(v.p[n], PV[n])) if (v.p[n][k] !== PV[n][k] && !aMano(n + k)) di(Object.assign({ tipo: 'parere', segno: '+', nome: 'Il mio parere', nota: PV[n][k] || '', detto: nomePar(n, k), via: () => mettiO(PV[n], k, v.p[n][k]) }, n === 'pareri' ? { k: k, p: null } : { g: 'Settimana ' + tratto(k, kPiu(k, 6)) }));
+  /* storie, clienti, dieta, workout */
+  for (const a of v.p.storie) { const i = PV.storie.findIndex(x => x.id === a.id), b = PV.storie[i]; if (!b) di({ tipo: 'storia', segno: '-', g: 'Storie', id: a.id, nome: a.titolo || 'Senza titolo', via: () => { PV.storie.splice(Math.min(v.p.storie.indexOf(a), PV.storie.length), 0, copiaDi(a)); } });
+    else if (a.titolo !== b.titolo || a.testo !== b.testo) di({ tipo: 'storia', segno: '~', g: 'Storie', id: a.id, nome: b.titolo || 'Senza titolo', nota: a.titolo !== b.titolo ? 'era «' + (a.titolo || 'Senza titolo') + '»' : 'testo aggiunto', via: () => { PV.storie[PV.storie.findIndex(x => x.id === a.id)] = copiaDi(a); } }); }
+  for (const s of PV.storie) if (!v.p.storie.some(x => x.id === s.id)) di({ tipo: 'storia', segno: '+', g: 'Storie', id: s.id, nome: s.titolo, via: () => { PV.storie = PV.storie.filter(x => x.id !== s.id); } });
+  const clienti = () => { tstore.clienti = CLIENTI.map(y => Object.assign({}, y)); if (uguali(tstore.clienti, cl0)) mettiO(tstore, 'clienti', v.t.clienti); };
+  for (const c of CLIENTI) if (!cl0.some(x => x.id === c.id)) di({ tipo: 'cl', segno: '+', g: 'Clienti', id: c.id, nome: c.nome, via: () => { togliCliente(c.id); clienti(); } });
+  for (const c of CLIENTI) { const a = cl0.find(x => x.id === c.id); if (!a) continue; const dov = p => (p.spenti[c.id] ? 'non gestito da me' : (p.fermi || {})[c.id] ? 'in stand-by' : 'attivo'), no = dov(v.p), ora = dov(PV); if (a.nome === c.nome && no === ora) continue; di({ tipo: 'cl', segno: '~', g: 'Clienti', id: c.id, nome: c.nome, nota: [a.nome !== c.nome && 'era «' + a.nome + '»', no !== ora && ora].filter(Boolean).join(' · '), via: () => { const x = CLIENTI.find(y => y.id === c.id); if (x) x.nome = a.nome; mettiO(PV.spenti, c.id, v.p.spenti[c.id]); mettiO(PV.fermi, c.id, (v.p.fermi || {})[c.id]); clienti(); } }); }
+  for (const c of viaCl) di({ tipo: 'cl', segno: '-', g: 'Clienti', id: c.id, nome: c.nome, via: () => { CLIENTI.splice(cl0.findIndex(x => x.id === c.id), 0, copiaDi(c)); for (const y of v.t.tasks) if (y.cliente === c.id) { const z = findTask(y.id); if (z) z.cliente = c.id; else if (y.evento) tstore.tasks.push(copiaDi(y)); } clienti(); } });
+  for (const id of chiaviDi(v.p.piani, PV.piani)) { const a = (v.p.piani[id] || []).slice(-1)[0], l = PV.piani[id] || [], b = l[l.length - 1], n = l.length > (v.p.piani[id] || []).length, x = n ? { ob: '', cose: [] } : a, nome = 'Cliente: ' + (CLIENTI.find(c => c.id === id) || { nome: '' }).nome; if (!b) continue;
+    const pul_ = () => pulPiano(id), ora = () => PV.piani[id][PV.piani[id].length - 1];
+    if ((x.ob || '') !== (b.ob || '')) di({ tipo: 'piano', segno: '~', g: nome, nome: 'Obiettivo: ' + b.ob, nota: x.ob ? 'era «' + x.ob + '»' : '', via: () => { ora().ob = x.ob || ''; pul_(); } });
+    if (!!x.prob !== !!b.prob || (b.prob && (x.probT || '') !== (b.probT || '') && !aMano('probT' + id))) di({ tipo: 'piano', segno: '~', g: nome, nome: 'Problema' + (b.prob ? (b.probT ? ': ' + b.probT : '') : ' risolto'), via: () => { const o = ora(); mettiO(o, 'prob', x.prob); mettiO(o, 'probT', x.probT); mettiO(o, 'probK', x.probK); mettiO(o, 'probQ', x.probQ); pul_(); } });
+    { const dt = (x.visT || '') !== (b.visT || '') && !aMano('visT' + id); if (!!x.vis !== !!b.vis || dt) di({ tipo: 'piano', segno: '~', g: nome, nome: dt && b.visT ? 'Visibilità: ' + b.visT : 'Check visibilità: ' + (b.vis ? 'fatto' : 'da fare'), via: () => { const o = ora(); mettiO(o, 'vis', x.vis); if (dt) { mettiO(o, 'visT', x.visT); mettiO(o, 'visQ', x.visQ); } pul_(); } }); }
+    for (const y of x.cose) if (!b.cose.some(q => q.id === y.id)) di({ tipo: 'piano', segno: '-', g: nome, nome: y.t, via: () => { const o = ora(); o.cose.splice(Math.min(x.cose.indexOf(y), o.cose.length), 0, copiaDi(y)); } });
+    for (const y of b.cose) if (!x.cose.some(q => q.id === y.id) && !nuoveCose.has(y.task)) di({ tipo: 'piano', segno: '+', g: nome, nome: y.t, via: () => { const o = ora(); o.cose = o.cose.filter(q => q.id !== y.id); pul_(); } }); }
+  const testi = n => [...new Set(g.az.filter(a => a[n]).map(a => a.txt))];
+  if (!uguali(v.t.dieta, tstore.dieta) || !uguali(v.p.dietaG, PV.dietaG)) di({ tipo: 'dieta', segno: '~', g: 'Dieta', nome: testi('dieta').map(x => maiu(x.replace(/^Dieta,?\s*/i, ''))).join('\n') || 'Dieta', via: () => { mettiO(tstore, 'dieta', v.t.dieta); mettiO(PV, 'dietaG', v.p.dietaG); } });
+  if (!uguali(v.t.wk, tstore.wk) && testi('wk').length) di({ tipo: 'wk', segno: '~', g: 'Workout', nome: testi('wk').map(x => maiu(x.replace(/^Workout:?\s*/i, ''))).join('\n'), wk: true, via: () => { tstore.wk = copiaDi(v.t.wk); } });
+  /* lo stesso cambio su piu' giorni e' una riga sola */
+  const fuse = []; for (const x of out) {
+    const y = ['punto', 'riga'].includes(x.tipo) && !(g.vicini && x.k <= g.vicini) && fuse.find(q => !(g.vicini && q.k <= g.vicini) && q.tipo === x.tipo && q.k !== x.k && ['segno', 'nome', 'prima', 'ora', 'nota'].every(n => (q[n] || '') === (x[n] || '')) && nomeP0(q) === nomeP0(x));
+    if (!y) { fuse.push(x); continue; } const a = y.via, b = x.via; y.via = () => { a(); b(); }; (y.giorni = y.giorni || []).push(x.k); y.giorni.sort(); if (x.k < y.k) { y.giorni.push(y.k); y.giorni = y.giorni.filter(q => q !== x.k).sort(); y.k = x.k; y.p = x.p; }
+  }
+  return fuse;
+}
+const nomeP0 = r => (r.tipo === 'punto' ? '' : r.k && r.p ? nomeP(r.k, r.p) : '');
+/* «fino a domenica 3», «e altri 3 giovedì» */
+function altriGiorni(r) {
+  const l = [r.k].concat(r.giorni), u = l[l.length - 1], tutti = l.every((k, i) => !i || giorniTra(l[i - 1], k) === 1), sett = l.every(k => wdDi(k) === wdDi(l[0]));
+  return tutti ? 'fino a ' + lungo(u) : sett ? 'per ' + l.length + ' ' + piuGiorni(r.k) : 'in ' + l.length + ' giorni';
+}
+/* in una riga: cosa e' cambiato */
+function riassunto(g, r) {
+  if (g.rap && g.rap.az.rap) { const y = contoRap(g.rap.az), a = y.tot - y.fatte; return nomeP(g.rap.az.rap.k, g.rap.az.rap.id) + ': ' + (y.tot ? y.fatte + (y.fatte === 1 ? ' fatta' : ' fatte') + (a ? ', ' + a + (a === 1 ? ' aperta' : ' aperte') : '') : 'resoconto salvato'); }
+  const v = r.filter(x => x.tipo !== 'rap' && !x.suo), x = v[0] || r[0], ne = r.filter(y => y.tipo === 'task'); if (ne.length === r.length && r.length > 1 && ne.every(y => y.segno === '+' && y.k === x.k && y.p === x.p)) return r.length + ' task ' + (x.k ? 'in ' + luogo(x.k, x.p) : 'nella pool');
+  { const i = g.az.filter(a => a.inc); if (i.length && i.length === g.az.length) { const z = r.filter(y => y.tipo === 'punto' && y.segno === '-').map(y => y.nome); return i.map(a => a.txt).join(' · ') + (z.length ? '. Tolti quel giorno: ' + (z.length > 3 ? z.slice(0, 2).join(', ') + ' e altri ' + (z.length - 2) : z.join(', ')) : ''); } }
+  /* task in posti diversi: dove e' finita ognuna */
+  if (r.length > 1 && ne.length === r.length && ne.every(y => y.segno === '+')) { const m = new Map(); for (const y of ne) { const l = y.k ? luogo(y.k, y.p) : 'pool'; m.set(l, (m.get(l) || []).concat(y.nome)); } return ne.length + ' task aggiunte. ' + [...m].slice(0, 4).map(([l, n]) => maiu(l) + ': ' + (ne.length > 4 ? n.length : n.join(', '))).join('. ') + (m.size > 4 ? '…' : ''); }
+  if (v.length > 1) return v.length + ' cambi'; const q = x.k && x.k !== oggiK() ? ', ' + quandoP(x.k) : '';
+  switch (x.tipo) {
+    case 'task': return x.segno === '+' ? (x.k ? 'Aggiunta a ' + luogo(x.k, x.p) : 'Aggiunta alla pool') : x.segno === '-' ? 'Tolta: ' + x.nome : x.segno === 'ok' ? 'Fatta: ' + x.nome : x.mossa ? (x.k ? 'Messa in ' + luogo(x.k, x.p) : 'Rimessa nella pool') : 'Cambiata: ' + x.nome;
+    case 'punto': return x.nome + (x.segno === '-' ? ' tolto' : ' ' + (x.ora || '')) + (x.giorni ? ', ' + altriGiorni(x) : q);
+    case 'riga': return (x.segno === '-' ? 'Tolto: ' : '') + x.nome + ' · ' + nomeP(x.k, x.p) + (x.giorni ? ', ' + altriGiorni(x) : q);
+    case 'ev': return x.nome + (x.segno === '-' ? ' tolto' : q + ' ' + x.ora);
+    case 'esito': return x.nome + ': ' + x.ora; case 'spunta': return (x.segno === 'ok' ? 'Fatta: ' : 'Non fatta: ') + x.nome;
+    case 'base': return x.nome + (x.segno === '-' ? ' tolto' : x.prima || x.segno === '+' ? ' ' + x.ora : '') + ', ' + x.dove; case 'med': return x.nome; case 'rossa': return (x.segno === '-' ? 'Tolta: ' : 'Red Lines: ') + x.nome;
+    case 'parere': return x.detto; case 'rap': return 'Resoconto salvato'; case 'storia': return x.segno === '-' ? 'Storia eliminata' : x.segno === '~' ? 'Storia: ' + x.nome : 'Storia salvata'; case 'cl': return x.segno === '~' ? x.nome + ': ' + x.nota : x.nome + (x.segno === '+' ? ' aggiunto ai clienti' : ' tolto dai clienti');
+    case 'ver': return maiu(quandoP(x.k)) + ': ' + x.nome; case 'piano': return x.g.replace('Cliente: ', '') + ': ' + x.nome; default: return x.nome.split('\n')[0];
+  }
+}
+
+/* ---- il riepilogo: gia' applicato, giorno per giorno. Una × toglie quella riga, un tocco apre la task ---- */
+function listaPrima(g) {
+  cm.aperto = g; const box = el('div', 'chiusura-box rie'), h = el('div', 'rie-t'), l = el('div', 'rie-l'), z = el('div', 'chiusura-btn'); box.tabIndex = -1; box.autofocus = true;
+  h.appendChild(el('h2', 'chiusura-tit', 'È giusto?')); box.appendChild(h); l.appendChild(el('p', 'nt', '«' + g.attesa.t + '»')); foglioRapporto(g, l); box.appendChild(l);
+  z.appendChild(bt('btn', 'Annulla', () => dlgV.close())); z.appendChild(bt('btn btn-ok', 'È giusto', () => {
+    const v = g.attesa, crea = g.rap.crea, sc = g.rap.az.filter(a => a.tg).map(a => [a.on, a.via, a.salt, a.min]); cm.aperto = null; dlgV.close();
+    applica(v, () => { const nu = crea(), t = nu.filter(a => a.tg); delete nu.attesa; if (t.length === sc.length) t.forEach((a, i) => { [a.on, a.via, a.salt, a.min] = sc[i]; }); return nu; });
+  })); box.appendChild(z); dlgV.textContent = ''; dlgV.appendChild(box); if (!dlgV.open) dlgV.showModal();
+}
+function apriGiro(g) {
+  if (g.attesa) return listaPrima(g);
+  const r = differenze(g); if (!r.length && !g.dubbi.length) { cm.aperto = null; if (dlgV.open) dlgV.close(); return; }
+  const y0 = dlgV.querySelector('.rie-l'), su = y0 && cm.aperto === g ? y0.scrollTop : 0; cm.aperto = g;
+  const box = el('div', 'chiusura-box rie'), h = el('div', 'rie-t'), gg = [...new Set(r.filter(x => x.k).flatMap(x => [x.k].concat(x.giorni || [])))].sort(), solo = gg.length === 1 && r.every(x => x.k), l = el('div', 'rie-l'); box.tabIndex = -1; box.autofocus = true;
+  h.appendChild(el('h2', 'chiusura-tit', !r.length ? 'Da chiarire' : solo ? maiu(quandoP(gg[0])) : gg.length > 1 ? maiu(corto(gg[0])) + ' – ' + corto(gg[gg.length - 1]) : r.every(x => x.tipo === 'task') ? 'Task' : 'Fatto')); if (r.length && !g.rap) h.appendChild(el('span', null, r.length === 1 ? '1 cambio' : r.length + ' cambi')); box.appendChild(h); box.appendChild(l);
+  const rifai = wk => { salvaTutto(wk); apriGiro(g); };
+  if (g.rap) foglioRapporto(g, l); else {
+    for (const k of [...new Set(r.filter(x => x.k).map(x => x.k))].sort()) {
+      if (!solo) l.appendChild(el('h3', null, lungo(k))); const v = r.filter(x => x.k === k), ord = routineFor(k), pp = [...new Set(v.map(x => x.p))].sort((a, b) => dovePunto(a) - dovePunto(b));
+      function dovePunto(p) { const i = ord.findIndex(t => t.id === p), x = v.find(q => q.p === p && q.segno === '-' && q.tipo === 'punto'); return p == null ? -1 : i >= 0 ? ord[i].da : x ? x.da : 9999; }
+      for (const p of pp) {
+        const t = v.find(x => x.p === p && x.tipo === 'punto'), ok = v.find(x => x.p === p && x.suo), i = ord.findIndex(q => q.id === p);
+        if (t) l.appendChild(rigaGiro(t, g, rifai, true)); else if (p != null) { const d = el('div', 'rie-p'); d.appendChild(el('b', null, (ok && ok.segno === 'ok' ? '✓ ' : '') + (i >= 0 ? nomeTappa(ord[i]) : ''))); if (i >= 0) d.appendChild(el('span', 'ptime', orario(ord, i))); l.appendChild(d); }
+        for (const x of v) if (x.p === p && x !== t && !x.suo) l.appendChild(rigaGiro(x, g, rifai));
+      }
+    }
+    const altri = r.filter(x => !x.k), nomi = [...new Set(altri.map(x => x.g || 'Pool'))]; for (const n of nomi) { if (gg.length || nomi.length > 1 || n !== 'Pool') l.appendChild(el('h3', null, n)); for (const x of altri) if ((x.g || 'Pool') === n) l.appendChild(rigaGiro(x, g, rifai)); }
+  }
+  for (const n of g.doppie || []) l.appendChild(el('p', 'cmt', n));
+  for (const a of g.dubbi) l.appendChild(rigaDubbio(a, g));
+  const st = el('p', 'cmt'), c = quadro('Correggi o aggiungi', 'Correggi o aggiungi', () => correggi(g, c, st)); c.metti(g.scritto || ''); c.q.addEventListener('input', () => { g.scritto = c.q.value; st.textContent = ''; }); g.campo = c; box.appendChild(st); box.appendChild(c.z);
+  const z = el('div', 'chiusura-btn'); z.appendChild(bt('btn', 'Annulla tutto', () => { cm.aperto = null; dlgV.close(); annullaGiro(g); })); z.appendChild(bt('btn btn-ok', 'Va bene', () => dlgV.close())); box.appendChild(z);
+  dlgV.textContent = ''; dlgV.appendChild(box); if (!dlgV.open) dlgV.showModal(); l.scrollTop = su;
+}
+/* chiuso, in qualunque modo: quello fatto resta, quello non capito torna nel campo */
+dlgV.addEventListener('close', () => {
+  const g = cm.aperto; cm.aperto = null; setTimeout(riportaFrasi, 80); if (!g) return;
+  if (g.attesa) { if (g.attesa.scritto == null) ritorna(g.attesa, 'Non salvato: non hai confermato la lista'); return; }
+  const r = differenze(g), t = g.dubbi.map(a => a.torna || a.frase || '').filter(Boolean), punto = t.length && g.dubbi.every(a => a.scelte && /in quale punto\?$/.test(a.txt)); if (r.length) avvisoGiro(g, r); if (g.scritto && g.scritto.trim()) t.push(g.scritto.trim());
+  if (t.length) ritorna({ t: t.join('\n'), c: g.c }, punto ? (t.length > 1 ? 'Non salvate: manca il punto' : 'Non salvata: manca il punto') : g.dubbi.length ? 'Questo non l\'ho applicato' : ''); g.dubbi = []; g.scritto = '';
+});
+dlgV.addEventListener('click', e => { if (e.target === dlgV && cm.aperto) dlgV.close(); });
+$('editor').addEventListener('close', () => { if (cm.aperto) apriGiro(cm.aperto); });
+function rigaGiro(x, g, rifai, testa) {
+  const task = x.tipo === 'task' && x.segno !== '-' && x.segno !== 'ok' && findTask(x.id), ap = task && g.apre === x.id, d = el('div', (testa ? 'rie-p' : 'rie-r') + (x.segno === '-' ? ' tolta' : '') + (ap ? ' ap' : '')), s = el('div', 'rie-s');
+  const seg = (x.tipo === 'spunta' || x.tipo === 'esito' || x.segno === 'ok' ? (x.segno === 'no' ? '○ ' : '✓ ') : x.on ? '✓ ' : ''), n = task ? bt('rie-n', '', () => { g.apre = ap ? null : x.id; apriGiro(g); }) : x.tipo === 'storia' && x.segno !== '-' ? bt('rie-n', '', () => { dlgV.close(); vai('storia', x.id); }) : el('div', 'rie-n');
+  n.appendChild(el(testa ? 'b' : 'span', null, seg + x.nome)); const no = [x.nota, x.cli, x.giorni && altriGiorni(x)].filter(Boolean).join(' · '); if (no) n.appendChild(el('small', null, no)); if (task) n.setAttribute('aria-expanded', !!ap); s.appendChild(n);
+  if (x.segno === '-') s.appendChild(el('span', 'ptime', ['task', 'storia', 'rossa'].includes(x.tipo) ? 'tolta' : 'tolto')); else { if (x.prima) s.appendChild(el('s', null, x.prima)); if (x.ora) s.appendChild(el('span', 'ptime', x.ora)); } if (x.rank && x.segno !== '-') s.appendChild(rango(x.rank, x.tipo === 'task' ? x.id : ''));
+  s.appendChild(bt('tk', '×', () => { x.via(); rifai(x.wk); }, null, (x.segno === '-' ? 'Rimetti ' : 'Togli ') + x.nome.split('\n')[0])); d.appendChild(s); if (ap) d.appendChild(schedaTask(task, rifai, g)); return d;
+}
+/* la task aperta: nome, importanza, cliente, quando e a che ora. «Altro» apre la finestra con la descrizione */
+function schedaTask(x, rifai, g) {
+  const z = el('div', 'rie-c'), riga = (n, ...v) => { const r = el('div'); r.appendChild(el('span', null, n)); const q = el('div'); for (const y of v) q.appendChild(y); r.appendChild(q); z.appendChild(r); };
+  const nm = el('input'); nm.value = x.nome; nm.maxLength = 200; nm.setAttribute('aria-label', 'Nome'); nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } }); nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== x.nome) { x.nome = v; rifai(); } }); riga('Nome', nm);
+  riga('Importanza', ...['A', 'B', 'C'].map(v => { const b = bt('chip' + (x.rank === v ? ' sel' : ''), v, () => { x.rank = v; rifai(); }); b.setAttribute('aria-pressed', x.rank === v); return b; }));
+  const sel = (lab, gruppi, val, fn) => { const s = el('select'); s.setAttribute('aria-label', lab); const met = (p, [v, n]) => { const q = el('option', null, n); q.value = v; q.selected = v === val; p.appendChild(q); }; for (const y of gruppi) if (y.g) { const q = el('optgroup'); q.label = y.g; y.v.forEach(w => met(q, w)); s.appendChild(q); } else met(s, y); s.addEventListener('change', () => fn(s.value)); return s; };
+  riga('Cliente', sel('Cliente', [['', 'Nessuno']].concat(CLIENTI.filter(y => attivo(y) || y.mia || y.id === x.cliente).map(y => [y.id, y.nome])), x.cliente || '', v => { x.cliente = v || null; rifai(); }));
+  const gg = giorniAv(); riga('Quando', sel('Quando', [['', 'Pool, senza data']].concat(gg.map(k => ({ g: k === oggiK() ? 'Oggi' : maiu(lungo(k)), v: sessioniDi(k).map(s => [k + '|' + s.g, s.nome + (k === oggiK() ? '' : ' · ' + corto(k))]) }))), x.giorno ? x.giorno + '|' + gwsDi(x.gws)[0] : '', v => { togliSpunte(x); const [k, s] = v.split('|'); x.giorno = v ? k : null; x.gws = v ? [+s] : null; if (!v) delete PV.orari[x.id]; rifai(); }));
+  if (x.giorno) { const o = PV.orari[x.id] || {}, h = m => (m == null ? '' : pad(Math.floor(m / 60)) + ':' + pad(m % 60)), mk = (lab, v) => { const i = el('input'); i.type = 'time'; i.step = 300; i.value = h(v); i.setAttribute('aria-label', lab); i.addEventListener('change', () => { const s = minV(da.value), f = minV(al.value); if (s == null) delete PV.orari[x.id]; else PV.orari[x.id] = f != null && f > s ? { da: s, a: f } : { da: s }; if (s != null || !al.value) rifai(); }); return i; }, da = mk('Dalle', o.da), al = mk('Alle', o.a); riga('Orario', da, el('i', null, '–'), al); }
+  riga('', bt('pb', 'Altro', () => openEditor(x.id))); return z;
+}
+/* quello che non e' chiaro: in rosso, con le risposte da toccare. Non e' applicato */
+function rigaDubbio(a, g) {
+  const d = el('div', 'rie-d'), v = el('div', 'chips'), via = () => { g.dubbi = g.dubbi.filter(y => y !== a); }, chiudi = () => { const r = differenze(g); if (!g.dubbi.length && r.length <= 3 && !(g.scritto || '').trim()) dlgV.close(); else apriGiro(g); };
+  d.appendChild(el('p', null, (a.ko && a.frase && a.frase.length < 90 && !a.txt.includes(a.frase) ? '«' + a.frase + '» ' : '') + a.txt));
+  if (a.scelte) for (const [n, x] of a.scelte) v.appendChild(bt('chip', n, () => {
+    a.sel = x; via(); const z = a.rapporto && a.rapporto(x); if (z && z.crea().attesa) { if (!g.dubbi.length && !differenze(g).length) { cm.aperto = null; dlgV.close(); } else apriGiro(g); return applica(z, z.crea); }
+    doppie = []; a.fai(); prCache = {}; g.az.push(a); salvaTutto(a.wk); chiudi(); if (doppie.length) avvisa(doppie.join(' · ')); }));
+  else for (const n of a.risposte || []) v.appendChild(bt('chip', n, () => { g.campo.metti('«' + (a.frase || a.txt) + '»: ' + n); g.scritto = g.campo.q.value; g.risponde = a; g.campo.manda(); }));
+  /* non capita: va nella pool con le sue parole, ma solo se lo tocco */
+  const dette = (a.torna || a.frase || '').trim(); if (a.ko && dette && !(a.risposte || []).length && (/^Non ho capito|: (?:che giorno|a che ora)\?$/.test(a.txt))) v.appendChild(bt('chip', 'Salva com\'è', () => {
+    via(); tstore.tasks.push({ id: newId(), nome: maiu(dette.replace(/\s*\n\s*/g, ' ')).slice(0, 200), desc: dette.length > 200 ? dette : '', rank: 'A', cliente: null, giorno: null, gws: null, creata: new Date().toISOString() }); salvaTutto(); chiudi(); }));
+  if (a.ko && !(a.risposte || []).length) v.appendChild(bt('chip', 'Rispondi', () => { g.risponde = a; g.campo.metti(a.frase ? a.frase + ' ' : ''); g.scritto = g.campo.q.value; g.campo.q.focus(); }));
+  v.appendChild(bt('chip', 'Lascia', () => { via(); chiudi(); })); d.appendChild(v); return d;
+}
+async function correggi(g, c, st) {
+  const t = c.q.value.trim(); if (!t || g.va) return t || c.q.focus(); const v = { c: eStorie(g.c) ? { tipo: 'centrale' } : g.c, t: t }, ri = g.risponde; [v.t, v.par] = staccaPar(v.c, t); let crea = () => regole(v.c, v.t);
+  if (window.VoceIA && VoceIA.capisce(v.c) && !eParere(v.c, v.t)) {
+    g.va = true; c.z.classList.add('va'); st.className = 'cmt va'; st.textContent = 'Capisco…'; const r = await VoceIA.chiedi(v.c, v.t, { prima: { frase: g.t, fatto: differenze(g).map(x => (x.k ? quandoP(x.k) + (x.p ? ', ' + nomeP(x.k, x.p) : '') + ': ' : '') + (x.segno === '-' ? 'tolto ' : '') + x.nome + (x.ora ? ' ' + x.ora : '')), dubbi: g.dubbi.map(a => a.txt + (a.frase ? ' («' + a.frase + '»)' : '')) } }).catch(e => { console.error(e); return { ko: 'la risposta non è valida' }; });
+    g.va = false; if (cm.aperto !== g) return; c.z.classList.remove('va'); if (r.ko || r.resto) { st.className = 'cmt male'; st.textContent = 'Non è andata: ' + (r.ko || r.perche) + '. Riprova.'; return; } crea = r.crea;
+  }
+  /* il dubbio a cui rispondi se ne va: se resta, torna con la risposta nuova */
+  g.dubbi = g.dubbi.filter(a => a !== ri && !(a.ko && a.frase && simile(a.frase, t) >= .5)); g.risponde = null; g.rap = null; if (!applica(v, crea, g)) { st.className = 'cmt male'; st.textContent = 'Non ha funzionato: non ho cambiato niente.'; return; } g.t += '\n' + t; g.scritto = ''; apriGiro(g);
+}
+
+/* ---- il campo resta dov'e' la mano: segue la tastiera, il posto in cui sei e l'ora ---- */
+{
+  const q = cmQ.q, VV = window.visualViewport, mv = document.querySelector('meta[name=viewport]'); let alto = 0, largo = 0; if (mv && !/interactive-widget/.test(mv.content)) mv.content += ', interactive-widget=resizes-content';
+  q.addEventListener('input', () => { cm.ctx = q.value.trim() ? cm.ctx || cm.fisso || postoCampo() : null; if (!cm.va && cm.detto && cm.detto !== 'vedi') dire(''); salvaB(); disCampo(); });
+  q.addEventListener('focus', disCampo); q.addEventListener('blur', () => setTimeout(disCampo, 120)); q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); chiudiPiu(); } });
+  document.addEventListener('pointerdown', e => { if (cm.fisso && !q.value.trim() && !cmB.contains(e.target) && !dlgV.contains(e.target) && !(e.target.closest && e.target.closest('.undo'))) chiudiPiu(); });
+  /* la tastiera aperta: via le schede in basso, il campo le sta attaccato */
+  const misura = () => { if (largo !== innerWidth) { largo = innerWidth; alto = 0; } alto = Math.max(alto, innerHeight); const h = VV ? VV.height : innerHeight, z = VV && VV.scale > 1.01; document.body.classList.toggle('tasti', !topo.matches && !z && alto - h > 120); cmB.style.setProperty('--su', (VV && !z ? Math.max(0, Math.round(innerHeight - VV.offsetTop - VV.height)) : 0) + 'px'); };
+  window.addEventListener('resize', misura); if (VV) for (const n of ['resize', 'scroll']) VV.addEventListener(n, misura); misura();
+  new ResizeObserver(() => document.body.style.setProperty('--cmh', cmB.offsetHeight + 'px')).observe(cmB);
+  new ResizeObserver(() => document.body.style.setProperty('--sopra', $('top').offsetHeight - 6 + 'px')).observe($('top'));   /* dove si ferma il selettore della checklist in modifica */
+  /* sul PC si incolla senza cliccare: se non c'e' un altro campo attivo, il testo arriva qui */
+  document.addEventListener('paste', e => {
+    const a = document.activeElement; if (a && (/^(?:INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return; const t = e.clipboardData && e.clipboardData.getData('text'); if (!t || !t.trim()) return;
+    const w = cm.aperto ? cm.aperto.campo.q : document.querySelector('dialog[open]') ? null : (pagina && pagina.n === 'storia' && document.querySelector('.pagc textarea.commento')) || q; if (!w) return;
+    e.preventDefault(); w.focus(); w.setSelectionRange(w.value.length, w.value.length); w.setRangeText((w.value && !/\s$/.test(w.value) ? ' ' : '') + t.trim(), w.value.length, w.value.length, 'end'); w.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const _pn = paintNav; paintNav = () => { _pn(); disCampo(); }; const _as = apriSotto, _cs = chiudiSotto; apriSotto = (k, id, m) => { _as(k, id, m); disCampo(); }; chiudiSotto = () => { _cs(); disCampo(); };
+  setInterval(() => { if (!cmQ.q.value.trim()) disCampo(); }, 60000);
+  /* quello che era rimasto a meta' l'ultima volta */
+  const b = readStore(BOZZAK), coda = Array.isArray(b.coda) ? b.coda.flatMap(x => (x ? [x.t, x.par] : [])).filter(x => typeof x === 'string') : [], testo = coda.concat(typeof b.t === 'string' ? b.t : '').filter(Boolean).join('\n');
+  if (testo) { const c = coda.length ? (b.coda[0] || {}).c : b.x; cm.ctx = c && c.tipo && !(c.k && c.k < kPiu(oggiK(), -1)) ? c : { tipo: 'centrale' }; cmQ.metti(testo); if (coda.length) dire('L\'app si è chiusa prima di finire. Il testo è qui.', { male: true }); }
+}
+
+/* ------------------------------------------------------------------ MED --- */
+const dlgM = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'med'; document.body.appendChild(d); return d; })();
+/* la scelta di un giorno, senza domande: la usa anche il widget (collega.js). v vuoto = torna il workout */
+const mettiMed = (k, slot, v) => {
+  const s = slot ? 1 : 0, m = PV.med = PV.med || {}, g = m[k] = m[k] || {}; if (v && !MED[s].some(x => x[1].includes(v))) return false;
+  if (v) g[s] = v; else delete g[s]; if (!Object.keys(g).length) delete m[k]; prCache = {};
+  (PV.sts = PV.sts || {})[k + '|med:' + s] = Date.now(); salvaPV(); return true;   /* l'ora: fra app e widget vince la scelta piu' nuova */
+};
+window.medOggi = slot => medDi(oggiK(), slot);
+window.apriMed = (slot, nome) => {
+  const k = oggiK(), s = slot ? 1 : 0, ora = medDi(k, s), box = el('div', 'chiusura-box'), z = el('div', 'chiusura-btn'); dlgM.textContent = ''; dlgM.appendChild(box);
+  const metti = v => {
+    const f = foto(); mettiMed(k, s, v); dlgM.close(); tutto(); paintW(); annullabile(v ? 'Oggi: ' + v : 'Torna il workout di oggi', f);
+  };
+  const h = el('div', 'vtit'); h.appendChild(el('h2', 'chiusura-tit', 'MED ' + (s + 1))); h.appendChild(el('span', null, 'solo oggi, al posto di ' + (WK.workoutDi(tstore.wk, k, slot) || nome))); box.appendChild(h);
+  for (const [q, l] of MED[s]) { box.appendChild(el('p', 'commento-lab', q)); const c = el('div', 'chips'); for (const v of l) { const b = bt('chip' + (v === ora ? ' sel' : ''), v, () => metti(v)); b.setAttribute('aria-pressed', v === ora); c.appendChild(b); } box.appendChild(c); }
+  z.appendChild(bt('btn', 'Annulla', () => dlgM.close())); if (ora) z.appendChild(bt('btn', 'Torna al workout', () => metti(''))); box.appendChild(z); dlgM.showModal();
+};
+
+/* ------------------------------------------------------------ si parte --- */
+vista = 'day'; paintVista(); paintMod();
+/* i nomi nuovi delle sessioni. Una volta sola, e solo dove il nome era ancora quello di prima */
+if (window.PROVA && !PV.mod.nomiGW) {
+  const N = { 'Seconda G Session Work': 'G-Work Session 2', 'Terza G Session Work': 'G-Work Session 3', 'Easiest G Session Work': 'Easiest G-Work Session' }, cambia = x => { if (x && N[x.t]) x.t = N[x.t]; }, w = settimanaDaScrivere();
+  w.sess.forEach(cambia); PV.gioWC.forEach(cambia);
+  for (const k in PV.date) { const d = PV.date[k]; Object.values(d.cam || {}).forEach(cambia); (d.agg || []).forEach(cambia); }
+  PV.mod.nomiGW = 1; settimanaCambiata(); saveLocal(); salvaPV();
+}
+/* via anche la merenda delle 17. Una volta sola: se la rimette lui, resta */
+if (window.PROVA && !PV.mod.noMer) {
+  const via = x => idS(x) !== 'merenda', w = settimanaDaScrivere(); w.sess = w.sess.filter(via); PV.gioWC = PV.gioWC.filter(via);
+  for (const k in PV.date) if (PV.date[k].cam) delete PV.date[k].cam.merenda;
+  PV.mod.noMer = 1; settimanaCambiata(); saveLocal(); salvaPV();
+}
+/* la merenda delle 10 non c'e' piu': si toglie da dove era gia' stata messa */
+if (PV.mod.sp10) {
+  const via = x => idS(x) !== 'spuntino', w = settimanaDaScrivere(); w.sess = w.sess.filter(via); PV.gioWC = PV.gioWC.filter(via);
+  for (const k in PV.date) if (PV.date[k].cam) delete PV.date[k].cam.spuntino;
+  delete PV.dal.spuntino; delete PV.mod.sp10; settimanaCambiata(); saveLocal(); salvaPV();
+}
+caricaEventi(); aperti = {}; ultimoAdesso = adesso(); if (!PV.mod.visto) { mostra.w = true; PV.mod.visto = 1; salvaPV(); }
+render(); paintDrawer(); vaiAdesso();
+
+/* ---- il tasto indietro del telefono ----
+   Chiude quello che sta piu' in alto: prima la finestra, poi la pagina, poi si e' alla checklist, e da li' si esce. Ogni cosa aperta e' un
+   passo della cronologia, messo quando si apre: messo mentre si torna indietro, Chrome lo salterebbe e uscirebbe dall'app. Chiuse da un
+   tasto, i passi in piu' si tolgono da soli. L'editor dei workout mette i suoi, che stanno sopra a questi e tornano per primi. */
+{
+  history.scrollRestoration = 'manual';      /* togliere un passo non deve spostare la pagina sotto il dito */
+  let ordine = [], viaggio = 0, tra = 0; const prof = () => (history.state && history.state.gw) || 0, SOPRA = { storia: 'storie', widget: 'impostazioni' };
+  const strati = () => {
+    const v = []; if (fissa) v.push(() => modoFissa(false)); if (modL && !fissa) v.push(matita);
+    if (pagina) { const n = pagina.n; v.push(chiudiTutto); if (n === 'storia') v.push(tornaDaStoria); else if (SOPRA[n]) v.push(() => vai(SOPRA[n])); } else if ($('wdrawer').classList.contains('open') || (!suPC.matches && $('drawer').classList.contains('open'))) v.push(chiudiTutto);
+    if (stb) v.push(chiudiSotto); if ($('pmenu')) v.push(() => $('pmenu').remove());
+    const d = [...document.querySelectorAll('dialog[open]')]; ordine = ordine.filter(x => d.includes(x)); ordine.push(...d.filter(x => !ordine.includes(x)));
+    for (const x of ordine) v.push(() => { if (x.dispatchEvent(new Event('cancel', { cancelable: true })) && x.open) x.close(); }); return v;
+  };
+  const arriva = () => { clearTimeout(viaggio); viaggio = 0; controlla(); };
+  function controlla() {
+    if (viaggio) return; const n = strati().length, d = prof();
+    if (n > d) for (let i = d + 1; i <= n; i++) history.pushState({ gw: i }, '');
+    else if (n < d && !tra) tra = setTimeout(() => { tra = 0; const n1 = strati().length, d1 = prof(); if (viaggio || n1 >= d1) return controlla(); viaggio = setTimeout(arriva, 300); history.go(n1 - d1); }, 60);
+  }
+  window.addEventListener('popstate', () => {
+    if (viaggio) return arriva(); const d = prof(); let l = strati(); for (let n = 0; l.length > d && n < 9; n++) { l[l.length - 1](); l = strati(); } controlla();
+  });
+  const oss = new MutationObserver(m => { for (const x of m) for (const n of x.addedNodes) if (n.tagName === 'DIALOG') guarda(n); controlla(); }), guarda = n => oss.observe(n, { attributes: true, attributeFilter: ['open'] });
+  oss.observe(document.body, { childList: true }); document.querySelectorAll('dialog').forEach(guarda); for (const n of [$('drawer'), $('wdrawer')]) oss.observe(n, { attributes: true, attributeFilter: ['class'] });
+  const _pn = paintNav, _pm = paintMat; paintNav = () => { _pn(); controlla(); }; paintMat = () => { _pm(); controlla(); }; controlla();
+}

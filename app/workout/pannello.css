@@ -1,0 +1,124 @@
+/* ============================================================================================
+   IL PANNELLO WORKOUT E DIETA nella pagina principale, stile The Real World: le due linguette, la Dieta (pasti, integratori,
+   info), le sue finestre (Gruppi, descrizione) e la finestra MED. Si carica dopo pezzi.css. Colori e misure da tema.css.
+   Quello che sta dentro la cornice del Workout ha il suo foglio: workout/giornata.css
+   ============================================================================================ */
+
+/* ---------- le linguette ---------- */
+#wdrawer .wtabs{width:100%;margin:0 auto;display:flex;align-items:center;gap:12px;padding:calc(10px) 16px 6px;border:0}
+#wdrawer .wseg{flex:1;min-width:0}
+#wdrawer .wtab{flex:1 1 0;min-height:42px;border:0;font-size:var(--t-m)!important;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text-secondary)}
+#wdrawer .wtab.on{color:var(--text-primary);font-weight:800}
+#wdrawer .wchiudi{width:var(--tocco);height:var(--tocco);border-radius:50%}
+#wdrawer .wswitch{display:flex;align-items:center;gap:12px;min-height:0;max-height:none;margin:0 auto;padding:4px 16px 8px;border:0}
+#wdrawer .wswitch .switch{flex:1;display:flex;align-items:center;gap:11px;height:auto;min-height:var(--tocco);padding:0 4px;border:0;background:none;box-shadow:none;font-size:.875rem;font-weight:700;color:var(--text-secondary)}
+/* la spunta come interruttore */
+#wMostra{appearance:none;-webkit-appearance:none;position:relative;flex:0 0 46px;width:46px;height:28px;margin:0;border-radius:var(--r-pill);background:var(--seg-on);box-shadow:inset 0 0 0 1px var(--border-strong);cursor:pointer;transition:background .15s}
+#wMostra::before{content:"";position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform .15s}
+#wMostra:checked{background:var(--pieno);box-shadow:none}#wMostra:checked::before{transform:translateX(18px);background:var(--su-pieno)}
+#wdrawer .wedit{margin:0}#wdrawer .schbtn{letter-spacing:0;text-transform:none}#wdrawer .schbtn::first-letter,#gruppo .schbtn::first-letter{text-transform:uppercase}
+#wdrawer .wframe{background:transparent;margin:0 auto}
+/* una finestra aperta nella cornice: la cornice copre tutto lo schermo */
+#wdrawer.foglio{z-index:41}#wdrawer.foglio .wframe{position:fixed;inset:0;width:100%;height:100%;max-width:none}
+#wdrawer.ed-largo .wtabs,#wdrawer.ed-largo .wswitch{display:none}#wdrawer.ed-largo{padding-bottom:0}#wdrawer.ed-largo>*{max-width:none}
+
+/* ---------- la Dieta: un pannello per tabella, una riga per voce ---------- */
+#wdrawer #wlist{padding:6px 16px 22px}
+#wdrawer #wlist .tab,#wdrawer #wlist .schapri{margin:0 0 18px;padding:12px 10px 13px;border:0;border-radius:var(--r-foglio);background:var(--bg-surface);box-shadow:var(--rilievo);overflow:visible;font-size:var(--t-m)}
+#wdrawer #wlist .tab-d,#wdrawer #wlist .tab-i{display:flex;flex-direction:column;gap:9px}
+#wdrawer #wlist .schapri>.tab{margin:0 0 9px;padding:0;border-radius:0;background:none;box-shadow:none}
+#wdrawer #wlist .tabr{border:0}#wdrawer #wlist .tabc{padding:0;border:0}
+#wdrawer #wlist .schcapo{display:flex;align-items:center;gap:8px;min-height:var(--tocco);padding:0 0 0 8px;background:none}
+#wdrawer #wlist .schcapo .tabc:first-child{flex:1;min-width:0;font-size:var(--t-l);font-weight:800;letter-spacing:0;text-transform:none;white-space:normal;color:var(--text-primary)}
+#wdrawer #wlist .schcapo .val{color:var(--text-secondary)}
+#wdrawer #wlist .schcapo .tabbtn{overflow:visible}#wdrawer #wlist .schcapo .schbtn{min-height:40px;margin:0;padding:0 16px;font-size:.875rem}
+#wdrawer #wlist .schapri .schcapo .schbtn{background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
+#wdrawer #wlist .tabr:not(.capo){display:grid;align-items:center;gap:12px;min-height:52px;padding:7px 18px;border-radius:26px;background:var(--fondo-riga);box-shadow:var(--rilievo)}
+#wdrawer #wlist .tab-d .tabr:not(.capo){grid-template-columns:auto minmax(0,1fr);gap:1px 10px;padding:9px 20px 10px}
+/* un pasto: nome e ora sopra, cosa si mangia sotto, piu' grande */
+#wdrawer #wlist .tab-d .tabr:not(.capo) .eti{grid-row:1;grid-column:1;font-size:var(--t-s);font-weight:700;letter-spacing:0;text-transform:none;color:var(--accent)}
+#wdrawer #wlist .tab-d .tabr:not(.capo) .ora{grid-row:1;grid-column:2;font-size:var(--t-s);font-weight:700;color:var(--text-muted);text-align:left;font-variant-numeric:tabular-nums}
+#wdrawer #wlist .tab-d .tabr:not(.capo) .tabc:nth-child(3){grid-row:2;grid-column:1/-1;font-size:var(--t-b);font-weight:700;line-height:1.3;white-space:normal;overflow-wrap:break-word;color:var(--text-primary)}
+#wdrawer #wlist .tab-d .tabr:not(.capo) .tabc.vuota{color:var(--text-muted)}
+/* integratori e info: la cosa a sinistra, quanto a destra */
+#wdrawer #wlist .tab-i .tabr:not(.capo){grid-template-columns:minmax(0,1fr) fit-content(58%)}#wdrawer #wlist .tab-i .tabr.solo{grid-template-columns:minmax(0,1fr)}
+#wdrawer #wlist .tab-i .tabr:not(.capo) .tabc{font-size:var(--t-b);font-weight:700;letter-spacing:0;text-transform:none;white-space:normal;overflow-wrap:break-word;color:var(--text-primary)}
+#wdrawer #wlist .tab-i .tabr:not(.capo) .val{text-align:right;font-weight:800}
+#wdrawer #wlist .tab-i .tabr.condesc{position:relative;padding-right:42px;cursor:pointer}
+#wdrawer #wlist .desfrec{position:absolute;right:18px;top:50%;width:9px;height:9px;margin:-5px 0 0;border:solid var(--text-muted);border-width:0 2.5px 2.5px 0;transform:rotate(-45deg);font-size:0}
+#wdrawer #wlist .grpbox{display:flex;flex-direction:column;gap:9px;margin:2px 0;padding:10px 7px 11px;border:0;border-radius:var(--r-riga);background:var(--bg-fondo);box-shadow:none}
+#wdrawer #wlist .grpbox::before,#wdrawer #wlist .grpbox::after{content:none}
+#wdrawer #wlist .grpeti{order:-1;position:static;align-self:flex-start;max-width:100%;height:auto;min-height:0;margin:0 0 0 9px;padding:0;border:0;background:none;transform:none;font-size:var(--t-s);font-weight:800;letter-spacing:0;text-transform:none;color:var(--accent)}
+#wdrawer #wlist .schapri .grpeti{min-height:36px;padding:0 14px;border-radius:var(--r-pill);background:var(--bg-hover)}
+#wdrawer #wlist .grpcorpo{display:flex;flex-direction:column;gap:9px}
+/* «Tutti» e il giorno diverso */
+#wdrawer #wlist .dgio{display:flex;gap:2px;margin:0 8px 0 0;padding:4px;border:0;border-radius:var(--r-pill);background:var(--seg);overflow:visible}
+#wdrawer #wlist .dgio button{min-height:40px;min-width:44px;padding:0 12px;border:0;border-radius:var(--r-pill);font-size:var(--t-s);font-weight:700;color:var(--text-secondary)}
+#wdrawer #wlist .dgio .on{background:var(--seg-on);box-shadow:inset 0 0 0 1px var(--seg-on-bordo),0 2px 0 var(--labbro);color:var(--text-primary);font-weight:800}
+/* mentre si scrive */
+#wdrawer #wlist .wrow{display:flex;align-items:center;gap:8px;margin:0 0 9px;padding:6px;border:0;border-radius:22px;background:var(--fondo-riga);box-shadow:var(--rilievo)}
+#wdrawer #wlist .grpcorpo .wrow{margin:0}
+#wdrawer #wlist .wcampo{flex:1 1 0;width:auto;min-width:0;min-height:44px;padding:0 12px;border:1.5px solid var(--border-subtle);border-radius:var(--r-campo);background:var(--campo);color:var(--text-primary);font-size:var(--t-b);font-weight:600;text-align:left}
+#wdrawer #wlist .wcampo:focus{outline:none;border-color:var(--accent)}
+#wdrawer #wlist .wcampo::placeholder,#gruppo .wcampo::placeholder{color:var(--text-muted);opacity:1;font-weight:500}
+/* integratori e info: spunta, nome, descrizione e × sopra; quanto sotto */
+#wdrawer #wlist .schapri:not(.mangia) .wrow:not(.wgrp){display:grid;grid-template-columns:34px minmax(0,1fr) 36px 38px;gap:8px 4px;padding:6px 6px 9px}
+#wdrawer #wlist .schapri:not(.mangia) .wcampo{width:100%;font-weight:800}
+#wdrawer #wlist .schapri:not(.mangia) .wcampo+.wcampo{grid-row:2;grid-column:2/-1;font-weight:600}
+#wdrawer #wlist .schx{flex:0 0 38px;width:38px;height:44px;border-radius:50%;background:none;font-size:22px;color:var(--text-muted)}
+#wdrawer #wlist .schsel,#gruppo .schsel{appearance:none;-webkit-appearance:none;flex:0 0 26px;width:26px;height:26px;margin:0 2px 0 6px;border:2px dashed var(--text-muted);border-radius:50%;background:none;display:grid;place-items:center}
+#wdrawer #wlist .schsel:checked,#gruppo .schsel:checked{border:0;background:var(--pieno)}
+#wdrawer #wlist .schsel:checked::after,#gruppo .schsel:checked::after{content:"";width:11px;height:6px;margin-top:-4px;border:solid var(--su-pieno);border-width:0 0 3px 3px;transform:rotate(-45deg)}
+#wdrawer #wlist .schdesc{flex:0 0 34px;min-width:0;min-height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;font-size:16px;color:var(--text-muted)}#wdrawer #wlist .schdesc.piena{color:var(--accent)}
+#wdrawer #wlist .wgrp{flex-wrap:wrap;justify-content:flex-end;padding:0;background:none;box-shadow:none}
+#wdrawer #wlist .wgrp .schbtn{min-height:42px;margin:0;border:0;color:var(--text-primary)}#wdrawer #wlist .schfrec{min-width:44px;padding:0}
+#wdrawer #wlist .lpiu{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:var(--tocco);margin:3px 8px 0 0;padding:0 18px;border:0;border-radius:var(--r-pill);background:none;box-shadow:inset 0 0 0 2px var(--border-strong);font-size:.875rem;font-weight:700;color:var(--text-primary)}
+/* un pasto mentre si scrive: nome, ora e × sopra, cosa si mangia sotto */
+#wdrawer #wlist .mangia .wrow{display:grid;grid-template-columns:minmax(0,1fr) 72px 40px;gap:8px;padding:6px 8px 9px}
+#wdrawer #wlist .mangia .pfn,#wdrawer #wlist .mangia .pnn{grid-row:1;grid-column:1;width:auto;font-size:var(--t-b);font-weight:800}
+#wdrawer #wlist .mangia .pfn{padding:0 0 0 12px;line-height:44px;color:var(--text-primary)}
+#wdrawer #wlist .mangia .pfo,#wdrawer #wlist .mangia .pno{grid-row:1;grid-column:2;width:auto;padding:0;text-align:center;font-size:var(--t-m);font-weight:700;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+#wdrawer #wlist .mangia .pnw{grid-row:2;grid-column:1/-1;width:100%}
+#wdrawer #wlist .mangia .pvia{grid-row:1;grid-column:3}#wdrawer #wlist .mangia .pfx{display:none}
+
+/* ---------- le finestre: MED, Gruppi, descrizione ---------- */
+.fotesta{display:flex;align-items:center;gap:12px}.fotesta .chiusura-tit{flex:1}
+#med .vtit{display:block;margin:0 0 4px}#med .vtit span{display:block;margin-top:3px;font-size:.875rem;font-weight:600;color:var(--text-muted)}
+#med .commento-lab{margin:18px 0 10px}#med .chips{gap:10px}
+#med .chip{min-height:46px;padding:0 18px;font-size:var(--t-m);color:var(--text-primary)}#med .chip.sel{color:var(--su-pieno)}
+#med .chiusura-btn{margin-top:24px}
+#gruppo .gchips{gap:10px;margin:16px 0 4px}#gruppo .gchips .chip{min-height:42px;padding:0 16px;font-size:.875rem}
+#gruppo .gchips .chipnuovo{background:none;box-shadow:inset 0 0 0 2px var(--border-strong);color:var(--text-primary)}
+#gruppo .gtesta{display:flex;gap:8px;margin:16px 0 0}#gruppo .gtesta .campo{min-width:0;min-height:46px}#gruppo .gsel{padding:0 12px;font-size:.875rem;color:var(--text-secondary)}
+#gruppo .commento-lab{margin:20px 0 10px;letter-spacing:0;text-transform:none}
+#gruppo .glista{display:grid;gap:8px;max-height:none;margin:0 0 14px;overflow:visible}
+#gruppo .grigar{gap:12px;min-height:48px;padding:4px 16px 4px 8px;border-radius:24px;background:var(--fondo-riga);box-shadow:var(--rilievo);cursor:pointer}
+#gruppo .grinome{font-size:var(--t-m);font-weight:700}#gruppo .grival{font-size:var(--t-m);font-weight:800;color:var(--text-primary)}#gruppo .grialtro{font-size:var(--t-xs);font-weight:700;letter-spacing:0;text-transform:none}
+#gruppo .gnuovo{display:grid;grid-template-columns:minmax(0,1fr) 88px auto;gap:8px;margin:0;padding:0}
+#gruppo .wcampo{width:100%;min-width:0;min-height:46px;padding:0 12px;border:1.5px solid var(--border-subtle);border-radius:var(--r-campo);background:var(--campo);color:var(--text-primary);font-size:.875rem;font-weight:600}#gruppo .wcampo:focus{outline:none;border-color:var(--accent)}
+#gruppo .gnuovo .schbtn{margin:0;padding:0 14px}#gruppo .btn-largo{width:100%;margin:14px 0 0}#gruppo .chiusura-btn{margin-top:14px}
+/* la descrizione di un integratore o di un'info */
+#descrizione{height:auto;border:0;background:var(--bg-surface);color:var(--text-primary);box-shadow:inset 0 1px 0 var(--filo),var(--ombra-foglio)}
+#descrizione::backdrop{background:var(--velo);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#descrizione .descbox-in{display:block;height:auto;max-width:none;padding:10px 18px calc(18px + env(safe-area-inset-bottom))}
+#descrizione .desctit{margin:0 0 14px;padding:0;border:0;font-size:1.375rem;font-weight:800;letter-spacing:0;text-transform:none;text-align:left;color:var(--text-primary)}
+#descrizione .desctesto{font-size:1.0625rem;font-weight:500;line-height:1.55}
+#descrizione .desccampo{width:100%;min-height:38vh;padding:14px;border:1.5px solid var(--border-subtle);border-radius:var(--r-campo);background:var(--campo);color:var(--text-primary);font-size:var(--t-b);font-weight:500}#descrizione .desccampo:focus{outline:none;border-color:var(--accent)}
+/* sul telefono salgono dal basso, con la maniglia; sul PC stanno al centro */
+@media(max-width:759px){
+  #med,#gruppo,#descrizione{position:fixed;inset:auto 0 0;width:auto;max-width:none;max-height:calc(100dvh - 34px - env(safe-area-inset-top));margin:0;border-radius:30px 30px 0 0;overflow:hidden auto}
+  #med[open],#gruppo[open],#descrizione[open]{animation:sale 180ms cubic-bezier(.2,.7,.3,1)}
+  #med .chiusura-box,#gruppo .chiusura-box{padding:10px 18px calc(18px + env(safe-area-inset-bottom))}
+  #med .chiusura-box::before,#gruppo .chiusura-box::before,#descrizione .descbox-in::before{content:"";display:block;width:40px;height:4px;margin:0 auto 10px;border-radius:2px;background:var(--border-strong)}
+}
+@media(min-width:760px){#descrizione{inset:0;width:min(560px,calc(100vw - 40px));max-width:none;height:fit-content;max-height:86vh;margin:auto;border-radius:var(--r-foglio)}#descrizione .descbox-in{padding:24px}#gruppo{width:min(540px,calc(100vw - 40px))}}
+#gruppo .undo{bottom:14px;margin:0}
+
+@media(max-width:359px){#wdrawer .wtabs,#wdrawer .wswitch{padding-left:10px;padding-right:10px}#wdrawer #wlist{padding-left:10px;padding-right:10px}#gruppo .gnuovo{grid-template-columns:minmax(0,1fr) 74px}#gruppo .gnuovo .schbtn{grid-column:1/-1}}
+/* sul PC il pannello e' gia' una card: le vasche dentro sono piu' scure */
+@media(min-width:1000px){
+  #wdrawer .wtabs{padding:16px 20px 8px}#wdrawer .wchiudi{display:none}body.settimana #wdrawer .wchiudi{display:grid}#wdrawer .wswitch{padding:2px 20px 8px}#wdrawer #wlist{padding:8px 20px 22px}
+  #wdrawer #wlist .tab,#wdrawer #wlist .schapri{background:var(--bg-fondo);box-shadow:none}#wdrawer #wlist .grpbox{background:var(--bg-surface)}#wdrawer #wlist .schapri>.tab{background:none}
+  #wdrawer .wtab:hover{color:var(--text-primary)}#wdrawer .schbtn:hover,#wdrawer .lpiu:hover,#wdrawer .condesc:hover,#gruppo .schbtn:hover{filter:var(--luce);cursor:pointer}
+}
+#wdrawer .wswitch .switch span{white-space:normal;overflow:visible;line-height:1.25}

@@ -1,0 +1,1676 @@
+/* G Work — la base delle forme. I valori stanno in tema.css, le forme The Real World in pezzi.css. */
+
+/* colori, spazi, raggi e caratteri stanno in tema.css, che si carica prima */
+:root[data-theme="light"] .row:active,
+:root[data-theme="light"] .grpcli:active{background:rgba(0,0,0,.05)}
+:root[data-theme="light"] .rA{color:#b3140b}
+:root[data-theme="light"] .velo{background:rgba(0,0,0,.35)}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+/* hidden vince sempre, anche su chi ha un display proprio (.chips, .commento-lab) */
+[hidden]{display:none!important}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font:15px/1.35 var(--font);
+  -webkit-text-size-adjust:100%;
+  overscroll-behavior-y:contain;
+}
+
+button{font:inherit;color:inherit;background:none;border:0;padding:0}
+
+/* Il fuoco da tastiera non si toglie mai. */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+
+.sr-only{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
+}
+
+/* ---------- testata ---------- */
+
+.top{
+  position:sticky;top:0;z-index:5;
+  background:var(--bg);
+  border-bottom:1px solid var(--line);
+  padding:var(--s2) var(--s3) var(--s1);
+  padding-top:calc(var(--s2) + env(safe-area-inset-top));
+}
+/* La sirena e' appoggiata sopra la barra, in alto a sinistra: fa posto solo
+   alla riga del battito, che le sta sotto. Spostare tutta la barra stringerebbe
+   anche i giorni, la progressione e i numeri, che non c'entrano niente. */
+.top.has-siren .bar{padding-left:46px}
+
+.siren{
+  position:absolute;
+  left:var(--s2);
+  top:calc(var(--s2) + env(safe-area-inset-top));
+  width:40px;height:40px;
+}
+.siren-svg{display:block;width:40px;height:40px}
+.beam{fill:var(--danger);opacity:.32}
+.dome{fill:var(--danger)}
+.glint{fill:#fff;opacity:.5}
+.base{fill:#39404d}
+.siren-rot{
+  animation:siren-spin 1.4s linear infinite;
+  transform-origin:24px 30px;
+  transform-box:view-box;
+}
+@keyframes siren-spin{to{transform:rotate(360deg)}}
+
+/* la riga alta: battito a sinistra, Salva e menu` a destra */
+.bar{display:flex;align-items:center;gap:var(--s2);margin:0 0 2px}
+.fresh{
+  flex:1;min-width:0;
+  display:flex;align-items:center;gap:var(--s2);
+  margin:0;
+  padding:var(--s1) var(--s2);
+  border-radius:var(--radius);
+  font-size:12px;color:var(--muted);
+  min-height:24px;
+}
+.menu{
+  flex:0 0 auto;width:40px;height:40px;
+  border-radius:var(--radius);font-size:20px;color:var(--text-2);
+}
+.menu:active{background:var(--surface-2)}
+/* il segno del pannello e' piu' minuto del panino: si ingrandisce, e sta
+   attaccato all'altro invece che a mezza barra di distanza */
+#wBtn{font-size:27px;margin-right:calc(2px - var(--s2))}
+/* compare solo quando c'e` qualcosa da salvare; rosso quando non ci riesce */
+.salva{
+  flex:0 0 auto;min-height:36px;padding:0 var(--s3);
+  border-radius:var(--radius);
+  background:var(--pieno);color:var(--su-pieno);
+  font-size:13px;font-weight:700;
+}
+.salva:disabled{opacity:.6}
+.salva.err{background:var(--rosso);color:#fff}
+.fresh::before{
+  content:"";flex:0 0 auto;
+  width:7px;height:7px;border-radius:50%;
+  background:var(--accent);
+}
+.fresh.stale{background:rgba(245,165,36,.14);color:var(--stale);font-weight:600}
+.fresh.stale::before{background:var(--stale)}
+.fresh.down{background:rgba(255,69,58,.16);color:var(--danger);font-weight:700}
+.fresh.down::before{background:var(--danger);animation:blink 1s steps(2,end) infinite}
+/* battito non verificabile: non so, che e` diverso da e` rotto. Niente allarme */
+.fresh.muto::before{background:var(--muted)}
+@keyframes blink{50%{opacity:0}}
+
+.daybar{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:var(--s2)}
+.nav{
+  height:30px;border-radius:var(--radius);
+  font-size:26px;line-height:1;color:var(--muted);
+}
+.nav:active{background:var(--surface-2);color:var(--text)}
+.date{
+  display:flex;align-items:baseline;justify-content:center;gap:6px;
+  height:30px;border-radius:var(--radius);
+  font-size:17px;font-weight:600;
+  line-height:30px;
+}
+.rel{font-size:12px;font-weight:500;color:var(--muted)}
+/* fuori dalla finestra: e` una scelta, non un guasto */
+.rel.ro{
+  padding:1px 6px;border:1px solid var(--line);border-radius:4px;
+  font-size:11px;letter-spacing:.03em;
+}
+
+.prog{
+  height:4px;margin-top:0;
+  background:var(--surface-2);border-radius:2px;overflow:hidden;
+}
+.prog-fill{
+  display:block;height:100%;width:0;
+  background:var(--accent);
+  transition:width 250ms cubic-bezier(.2,.7,.3,1);
+}
+
+.stats{
+  display:flex;align-items:baseline;gap:var(--s2);
+  margin:2px 0 0;
+  font-size:12px;color:var(--muted);
+}
+.pct{font-size:15px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.sep{opacity:.4}
+.act{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.streak{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.streak.hot{color:var(--accent);font-weight:600}
+
+/* ---------- elenco ---------- */
+
+.list{list-style:none;margin:0;padding:var(--s1) var(--s2) 0}
+
+/* sola lettura: le caselle restano visibili e leggibili, ma spente */
+.list.ro .row{cursor:default}
+.list.ro .row:active{background:none}
+.list.ro input[type=checkbox]{opacity:.35}
+
+/* La tappa non e' piu' un riquadro solo: e' un contenitore trasparente con
+   dentro due riquadri staccati — la tappa da una parte, il gruppo delle
+   sottotappe dall'altra, rientrato. Cosi' ognuno dei due si chiude sui suoi
+   angoli, e la barra verde della tappa attiva fa la sua parentesi intera come
+   nelle tappe che non hanno sottotappe. */
+.tappa{
+  background:transparent;
+  border:0;
+  border-radius:0;
+  margin-bottom:var(--s2);
+}
+/* Il riquadro della tappa: tutto tranne i due gruppi che vanno per conto loro,
+   le sottotappe e gli eventi della sessione. */
+.tappa > :not(.sub):not(.evs){
+  background:var(--surface);
+  border-left:1px solid var(--line);
+  border-right:1px solid var(--line);
+  overflow:hidden;
+}
+.tappa > :first-child{border-top:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0}
+.tappa > :last-child:not(.sub):not(.evs){border-bottom:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius)}
+/* dove finisce il primo riquadro: l'ultima riga prima del gruppo staccato */
+.tappa > :first-child:last-child:not(.sub):not(.evs),
+.tappa > :first-child:has(+ .sub):not(.sub):not(.evs),
+.tappa > :first-child:has(+ .evs):not(.sub):not(.evs){border:1px solid var(--line);border-radius:var(--radius)}
+.tappa > :not(:first-child):not(.sub):not(.evs):has(+ .sub),
+.tappa > :not(:first-child):not(.sub):not(.evs):has(+ .evs){
+  border-bottom:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);
+}
+.tappa.active > :first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.tappa.done{opacity:.62}
+/* tappa chiusa: le figlie sono congelate come stanno, non si toccano piu' */
+.tappa.closed input[type=checkbox]:disabled{opacity:.35}
+
+.row{
+  display:flex;align-items:center;gap:var(--s3);
+  min-height:var(--row);
+  padding-right:var(--s3);
+  cursor:pointer;
+}
+.row input[type=checkbox]{
+  flex:0 0 auto;
+  width:19px;height:19px;margin:0 0 0 var(--s3);
+  accent-color:var(--accent);
+}
+.row .ttl{flex:1;min-width:0;font-size:14px;letter-spacing:.02em}
+.row-t{min-height:var(--row)}
+.row-t .ttl{font-size:15px;font-weight:600}
+.row.on .ttl{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
+
+/* la nota della tappa: si legge e basta, non si spunta. Il pallino sta dove
+   starebbe la casella, cosi' il testo resta in colonna con le sottotappe. */
+.info .row{cursor:default}
+.pallino{
+  flex:0 0 auto;
+  width:9px;height:9px;margin:0 5px 0 calc(var(--s3) + 5px);
+  background:var(--accent);border-radius:50%;
+}
+.info .ttl{color:var(--text-2)}
+.row:active{background:rgba(255,255,255,.04)}
+
+/* Il secondo riquadro: staccato dal primo e rientrato da sinistra, con dentro
+   il filo verticale che tiene insieme le righe. Vale per le sottotappe e per
+   gli eventi di una G Work Session: sono la stessa cosa, un livello sotto. */
+.sub,
+.evs{
+  position:relative;
+  list-style:none;
+  margin:3px 0 0 var(--s4);
+  padding:0;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  overflow:hidden;
+}
+.sub::before,
+.evs::before{
+  content:'';position:absolute;z-index:1;
+  left:9px;top:6px;bottom:6px;width:2px;
+  background:var(--line);border-radius:2px;
+}
+.sub .row{min-height:var(--row-sub);padding-left:10px}
+.sub .row input[type=checkbox]{width:16px;height:16px}
+.sub .ttl{font-size:13px;color:var(--text-2)}
+
+/* FULL | MED — alternative: spuntarne una esclude l'altra, insieme valgono 1 */
+.choice{display:flex;gap:var(--s2);padding-right:var(--s3)}
+.choice .row{flex:1;gap:var(--s2)}
+.choice .row .ttl{flex:0 1 auto}
+
+/* ---------- eventi del calendario ---------- */
+
+/* Quello che arriva dal calendario si riconosce dal blu: barra davanti e ora
+   dello stesso colore. Le task no: quelle hanno gia' la pastiglia del rank. */
+.ev{border-left:3px solid transparent}
+.ev:not(.task){border-left-color:var(--blu)}
+.ev:not(.task) .time{color:var(--blu)}
+/* in finestra protetta cambia solo il colore: barra e ora in rosso, niente
+   fondo, cosi' la riga resta leggera come le altre */
+.ev.alarm{border-left-color:var(--danger)}
+
+.evrow{display:flex;align-items:center}
+.evrow .row{flex:1;min-width:0;min-height:var(--row-sub);padding-right:var(--s2);padding-left:10px}
+.time{
+  flex:0 0 auto;font-size:12px;color:var(--muted);
+  font-variant-numeric:tabular-nums;letter-spacing:.01em;
+}
+.ev.alarm .time{color:var(--danger)}
+.ev .ttl{font-size:13px;color:var(--text-2)}
+
+.toggle{
+  flex:0 0 auto;width:36px;height:36px;
+  color:var(--muted);font-size:11px;line-height:1;
+  border-radius:var(--radius);
+  transition:transform 100ms ease-out;
+}
+.toggle[aria-expanded=true]{transform:rotate(180deg)}
+
+.desc{
+  margin:0;
+  padding:0 var(--s3) var(--s3) calc(var(--s3) + 19px + var(--s3));
+  font-size:13px;line-height:1.45;color:var(--text-2);
+  white-space:pre-wrap;overflow-wrap:anywhere;
+}
+
+.nocov{
+  border-top:1px solid var(--line);
+  background:var(--surface-2);
+  padding:var(--s2) var(--s3);
+  margin:0;
+  font-size:12px;color:var(--muted);font-style:italic;
+}
+
+/* ---------- task ---------- */
+
+/* la riga di una sessione: la tappa a sinistra, il + a destra, fuori dalla
+   label perche' un tocco sul + non deve spuntare la tappa */
+.head{display:flex;align-items:center}
+.head .row{flex:1;min-width:0}
+.plus{
+  flex:0 0 auto;width:40px;height:40px;
+  border-radius:var(--radius);
+  font-size:22px;line-height:1;color:var(--accent);
+}
+.plus:active{background:var(--surface-2)}
+.tappa.closed .plus{display:none}   /* sessione chiusa: non ci si aggiunge piu` niente */
+
+.rank{
+  flex:0 0 auto;
+  width:20px;height:20px;border-radius:5px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;letter-spacing:0;
+}
+.rA{background:rgba(255,69,58,.22);color:#ff8a80}
+.rB{background:rgba(245,165,36,.2);color:var(--stale)}
+.rC{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+
+.more{
+  flex:0 0 auto;width:36px;height:36px;
+  border-radius:var(--radius);
+  color:var(--muted);font-size:18px;line-height:1;letter-spacing:1px;
+}
+.more:active{background:var(--surface-2)}
+/* lasciata indietro: e` tornata nel serbatoio, qui resta solo il ricordo */
+.ev.mancata{opacity:.55}
+.ev.mancata .row{cursor:default}
+.ev.mancata .row:active{background:none}
+
+/* ---------- menu` laterale ---------- */
+
+.velo{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55)}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;z-index:21;
+  width:min(340px,88vw);
+  display:flex;flex-direction:column;
+  background:var(--surface);
+  border-left:1px solid var(--line);
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:env(safe-area-inset-bottom);
+  transform:translateX(100%);visibility:hidden;
+  transition:transform 200ms cubic-bezier(.2,.7,.3,1),visibility 0s 200ms;
+}
+/* il piano dei workout entra da sinistra: il dito va a destra e il pannello lo
+   segue, altrimenti due pannelli dallo stesso lato con gesti opposti confondono */
+.drawer.sx{
+  left:0;right:auto;
+  border-left:0;border-right:1px solid var(--line);
+  transform:translateX(-100%);
+}
+.drawer.open{transform:none;visibility:visible;transition:transform 200ms cubic-bezier(.2,.7,.3,1)}
+body.menu-open{overflow:hidden}
+
+.drawer-top{
+  display:flex;align-items:center;gap:var(--s1);
+  padding:var(--s1) var(--s2) var(--s1) var(--s3);
+  border-bottom:1px solid var(--line);
+}
+.drawer-tit{flex:1;margin:0;font-size:15px}
+.chiudi{
+  flex:0 0 auto;width:34px;height:34px;
+  border-radius:var(--radius);font-size:22px;line-height:1;color:var(--muted);
+}
+.chiudi:active{background:var(--surface-2)}
+
+.drawer-top .plus{width:34px;height:34px;font-size:20px}
+.drawer-top .salva{min-height:30px;font-size:12px}
+
+/* i due filtri affiancati: mezza riga per uno, una linea sola sotto */
+.switches{display:flex;border-bottom:1px solid var(--line)}
+.switch{
+  flex:1;min-width:0;
+  display:flex;align-items:center;gap:var(--s2);
+  min-height:38px;padding:0 var(--s3);
+  font-size:13px;color:var(--text-2);
+}
+.switch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.switch + .switch{border-left:1px solid var(--line)}
+.switch input{width:19px;height:19px;margin:0;accent-color:var(--giallo)}
+
+.drawer-list{flex:1;overflow-y:auto;padding:var(--s2) 0 var(--s4)}
+
+/* ---------- piano dei workout ---------- */
+
+/* il selettore fra piano dei workout e dieta: quello acceso e' verde */
+.wtabs{display:flex;border-bottom:1px solid var(--line)}
+.wtab{
+  flex:1;min-height:38px;
+  background:none;border:0;border-bottom:2px solid transparent;
+  font-size:13px;font-weight:600;color:var(--muted);
+}
+.wtab.on{color:var(--accent);border-bottom-color:var(--accent)}
+/* la chiusura sta in fondo alla riga del selettore: sopra non c'e' piu' niente */
+.wchiudi{flex:0 0 auto;width:40px;height:38px;border-radius:0}
+/* flex:0 0 auto: dentro il pannello, che e' una colonna flessibile, il flex:1
+   della classe .switch la farebbe crescere fino a riempire tutta l'altezza.
+   Scorrendo in giu' si ritira, come una barra che si toglie di mezzo. */
+.wswitch{
+  flex:0 0 auto;overflow:hidden;
+  display:flex;align-items:center;
+  max-height:44px;
+  transition:max-height 180ms ease,opacity 180ms ease;
+}
+.wswitch{border-bottom:1px solid var(--line)}
+.wswitch .switch{flex:1;min-width:0}
+/* il bottone edit sta sulla riga della spunta, in fondo: nessuna riga sua */
+.wedit{flex:0 0 auto;margin:0 var(--s3) 0 var(--s2)}
+.wswitch.via{min-height:0;max-height:0;opacity:0;border-bottom-color:transparent;pointer-events:none}
+.wswitch input{accent-color:var(--accent)}
+
+/* L'app dei workout, nella sua cornice: prende tutto quello che resta sotto la
+   riga della spunta. Con l'editor aperto la tendina va a tutto schermo, e la
+   riga della spunta si toglie: l'editor ha la sua testata. */
+.wframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg)}
+.wframe[hidden]{display:none}
+.drawer.sx.ed-largo{width:100vw;border-right:0}
+.drawer.sx.ed-largo .wswitch{display:none}
+
+/* la testata di una casella: nome della tappa, poi orario e durata in chiaro */
+.wcapo{
+  margin:0;padding:var(--s2) var(--s3) 2px;
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);
+}
+
+/* la riga di un pasto: nome, orario e durata a sinistra, la casella accanto */
+.dgiorno{
+  margin:0;padding:var(--s2) var(--s3) 2px;
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);
+}
+.dora{font-weight:400;letter-spacing:0;text-transform:none}
+.wgiorno{
+  margin:0;padding:var(--s2) var(--s3) 2px;
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);
+}
+.wgiorno.oggi{color:var(--accent)}
+.wrow{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3) var(--s1)}
+.wslot{
+  flex:0 0 34px;font-size:11px;color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.wcampo{
+  flex:1;min-width:0;min-height:34px;padding:0 var(--s2);
+  background:var(--surface-2);color:var(--text);
+  border:1px solid var(--line);border-radius:var(--radius);
+  font:inherit;font-size:13px;
+}
+.wcampo:focus{outline:none;border-color:var(--accent)}
+.wcampo::placeholder{color:var(--line)}
+
+/* aperta la descrizione, sopra c'e' il titolo intero: nella riga sta stretto */
+.desctit{display:block;margin-bottom:2px;color:var(--text);font-weight:600}
+
+/* il cliente sopra il suo gruppo di task, dentro un blocco RANK */
+.grpsub{
+  margin:0;padding:var(--s2) var(--s3) 2px var(--s4);
+  font-size:11px;color:var(--muted);
+}
+
+/* ---------- le tabelle di lettura ---------- */
+
+/* Sopra le caselle, quello che c'e' scritto tutto insieme: si legge in un
+   colpo, senza scorrere sette giorni di caselle. */
+.tab{
+  margin:0 var(--s3) var(--s3);
+  border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;font-size:12px;
+}
+.tabr{display:grid;align-items:stretch;border-top:1px solid var(--line)}
+.tabr:first-child{border-top:0}
+.tab-w .tabr{grid-template-columns:38px 1fr 1fr}
+.tab-d .tabr{grid-template-columns:92px 38px minmax(0,1fr)}
+.tab-i .tabr{grid-template-columns:1fr 1.2fr}
+.tabr.tocca{cursor:pointer}
+.tabr.tocca:active{background:var(--surface-2)}
+.tabc.val{color:var(--accent)}
+.tabc{
+  min-width:0;padding:6px var(--s2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--text-2);
+}
+.tabc + .tabc{border-left:1px solid var(--line)}
+/* la testata e la colonna di sinistra: piccole, maiuscole, grigie */
+.tabr.capo{background:var(--surface-2)}
+.tabr.capo .tabc,
+.tabc.eti{
+  font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);
+}
+.tabc.ora{padding-left:2px;padding-right:2px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:center}
+/* la testata di una scheda: il nome sta nella riga grigia, come 1st e 2nd nel
+   piano, e il bottone per modificarla si appoggia in fondo alla stessa riga */
+.tab-i .tabr.schcapo{grid-template-columns:1fr auto auto}
+/* dentro la banda del nome non ci vanno linee di mezzo */
+.tabr.schcapo .tabc + .tabc{border-left:0}
+/* una quantita' scritta li' dentro resta verde come nelle righe */
+.tabr.capo .tabc.val{color:var(--accent)}
+/* il nome sta a sinistra ma a meta' altezza: il bottone e' piu' alto di lui e
+   senza questo resterebbe appiccicato in cima */
+.tabr.schcapo{align-items:center}
+.tabr.schcapo .tabc{padding-top:3px;padding-bottom:3px}
+.tabc.tabbtn{display:flex;align-items:center;justify-content:flex-end;border-left:0}
+/* un esercizio senza quantita' si prende tutta la riga */
+.tab-i .tabr.solo{grid-template-columns:1fr}
+/* il recupero sta in fondo alla scheda e a destra, sia nell'elenco sia nelle
+   schede tirate fuori dal piano: cosi' non si confonde con gli esercizi, che
+   hanno due colonne. */
+.tab-i .tabr.recgiu{grid-template-columns:1fr}
+.tabr.recgiu .tabc{text-align:right}
+.recval.vuota{color:var(--line)}
+.receti{
+  margin-right:var(--s2);
+  font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);
+}
+.recval{color:var(--accent)}
+/* il nome del workout si scrive in verde, dovunque stia la scheda: nella banda
+   grigia si riconosce al volo e non si legge come l'etichetta di un esercizio */
+.tabr.schcapo .tabc{color:var(--accent)}
+.tabr.oggi .tabc.eti{color:var(--accent)}
+.tabc.vuota{color:var(--line)}
+
+/* il bottone di una scheda, in fondo alla sua testata */
+.wcapo{display:flex;align-items:center;gap:var(--s2)}
+.schbtn{
+  margin-left:auto;min-height:26px;padding:0 var(--s2);
+  border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--surface-2);color:var(--muted);
+  font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;
+}
+/* La riga sotto le righe spuntate: raggruppa, sgruppa, e le due frecce per
+   cambiare l'ordine. Con quattro bottoni lo spazio non basta per spargerli:
+   stanno tutti a destra, uno di fianco all'altro. */
+.wgrp{justify-content:flex-end}
+.wgrp .schbtn{margin-left:0}
+.schfrec{min-width:34px;text-align:center;font-size:13px;line-height:1}
+
+/* La scheda che si sta scrivendo: testata e campi in un riquadro solo, col
+   bordo verde e il fondo un filo piu' chiaro. Le altre restano come sono. */
+.schapri{
+  margin:0 var(--s3) var(--s3);
+  padding-bottom:var(--s2);
+  background:var(--surface-2);
+  border:1px solid var(--accent);border-radius:var(--radius);
+  overflow:hidden;
+}
+.schapri .tab{margin:0 0 var(--s2);border:0;border-radius:0}
+.schapri .tabr.capo{background:color-mix(in srgb,var(--accent) 14%,transparent);border-bottom:1px solid var(--line)}
+.schapri .tabr.capo .tabc{color:var(--accent)}
+.schapri .schbtn{border-color:var(--accent);color:var(--accent)}
+/* dentro il riquadro il fondo e' gia' chiaro: le caselle si staccano scurendo */
+.schapri .wcampo{background:var(--surface)}
+
+/* in modifica il recupero sta sopra gli esercizi, staccato da una linea che
+   sta dentro i margini delle tabelle, non da un bordo a tutta larghezza */
+.wrec{position:relative;padding-bottom:var(--s3);margin-bottom:var(--s2)}
+.wrec::after{
+  content:'';position:absolute;bottom:0;
+  left:var(--s3);right:var(--s3);height:1px;background:var(--line);
+}
+/* Un raggruppamento: il bordo delle righe che stanno insieme, verde leggero, e
+   il nome scritto di lato per lungo. Di lato per due motivi: non ruba nemmeno
+   una riga in altezza, e non somiglia al nome della scheda, che e' una banda
+   orizzontale in cima. Il bordo e' un'ombra interna, non un border: non sposta
+   niente, quindi le righe restano allineate a quelle fuori. */
+/* ---------- i gruppi dentro una scheda ---------- */
+
+/* Una scatola non sposta niente e non ruba una riga: e' un velo di verde sulle
+   sue righe, una barra sottile lungo il fianco destro, e una targhetta sulla
+   prima riga. Le linee sopra e sotto sono ombre interne, non bordi: niente si
+   allunga. Una scatola dentro un'altra ha il velo un po' piu' pieno e la sua
+   barra un passo piu' a sinistra. */
+.grpbox{
+  position:relative;
+  background:color-mix(in srgb,var(--accent) 4%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--accent) 30%,transparent), inset 0 -1px 0 color-mix(in srgb,var(--accent) 30%,transparent);
+}
+/* Due gruppi attaccati mettevano una linea l'uno sotto e l'altro sopra, e nel
+   punto in cui si toccano il segno veniva doppio. Il secondo la sua sopra non
+   la disegna: la linea che chiude il primo basta per tutti e due. */
+.grpbox + .grpbox{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--accent) 30%,transparent)}
+.grpcorpo{min-width:0}
+.grpbox .tabr:first-of-type{border-top:0}
+.grpbox::before{
+  content:'';position:absolute;top:2px;bottom:2px;right:2px;width:2px;
+  border-radius:2px;background:color-mix(in srgb,var(--accent) 60%,transparent);pointer-events:none;
+}
+.grpbox .grpbox::before{right:6px}
+.grpbox .grpbox .grpbox::before{right:10px}
+.grpbox .grpbox .grpbox .grpbox::before{right:14px}
+
+/* La targhetta: orizzontale, si legge al volo, a cavallo della linea che apre
+   il gruppo. Sta sopra, non dentro: non occupa posto. */
+.grpeti{
+  position:absolute;z-index:1;top:-6px;right:10px;
+  height:12px;padding:0 5px;
+  display:inline-flex;align-items:center;
+  background:var(--surface);
+  border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:8px;
+  font:inherit;font-size:9px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--accent);
+  white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis;
+}
+.grpbox .grpbox .grpeti{right:14px}
+.grpbox .grpbox .grpbox .grpeti{right:18px}
+/* fra i campi la targhetta e' un bottone, e il fondo e' quello del riquadro */
+.schapri .grpeti{background:var(--surface-2);cursor:pointer}
+.schapri .grpeti:active{background:var(--pieno);color:var(--su-pieno)}
+/* Fra i campi, dove all'estremita' destra c'e' la croce, lo spazio per le barre
+   lo lasciano tutte le righe, dentro e fuori dai gruppi: `--gres` e' la
+   larghezza che serve, e la mette la scheda contando quanto e' annidata. Senza
+   gruppi non toglie niente a nessuno. */
+/* Nella scheda aperta lo spazio e' dei due campi. Tutto il resto si stringe:
+   spazi piu' stretti fra un pezzo e l'altro, croce e freccia piu' magre, e la
+   quantita' — che e' corta, "4x8", "60\"" — smette di prendersi meta' riga. */
+.schapri .wrow{
+  gap:var(--s1);
+  padding-left:var(--s2);
+  padding-right:calc(var(--s2) + var(--gres, 0px));
+}
+.schapri .wcampo{padding:0 6px}
+.schapri .wcampo + .wcampo{flex:0 1 78px}
+.schapri .schsel{margin:0 2px 0 0}
+.schapri .schx{width:24px}
+.schapri .schdesc{min-width:18px;margin-left:0}
+
+/* il pannello dei gruppi */
+.gchips{margin-bottom:var(--s3)}
+.gchips .chip{min-height:32px;padding:0 var(--s3);font-size:12px}
+.gchips .chipnuovo{border-style:dashed;color:var(--muted)}
+.gtesta{display:flex;gap:var(--s2);margin-bottom:var(--s2)}
+.gtesta .campo{min-height:36px}
+.gsel{flex:0 1 50%;-webkit-appearance:none;appearance:none;font-size:13px;color:var(--muted)}
+.gnuovo{padding:var(--s2) 0 var(--s3)}
+.grialtro{flex:0 0 auto;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+
+/* l'elenco degli esercizi gia' scritti, dentro la finestra di un gruppo */
+.glista{max-height:34vh;overflow:auto;margin-bottom:var(--s2)}
+.grigar{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 0}
+.grinome{
+  flex:1;min-width:0;font-size:13px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.grival{flex:0 0 auto;font-size:12px;color:var(--accent)}
+
+/* la croce che toglie un esercizio */
+.schx{
+  flex:0 0 auto;width:30px;height:34px;
+  border-radius:var(--radius);color:var(--muted);font-size:18px;line-height:1;
+}
+.schx:active{background:var(--surface-2)}
+
+/* il bottone per aggiungere una info */
+.lpiu{
+  display:block;width:calc(100% - 2 * var(--s3));margin:var(--s2) var(--s3);
+  min-height:36px;border-radius:var(--radius);
+  background:var(--surface-2);border:1px dashed var(--line);
+  font-size:13px;font-weight:600;color:var(--muted);
+}
+
+/* la durata della tappa: piccola, grigia, all'estremita' della riga */
+.dur{flex:0 0 auto;margin-right:var(--s3);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.grp{margin:0;padding:var(--s3) var(--s4) var(--s1);font-size:11px;letter-spacing:.08em;color:var(--muted)}
+/* lo stacco fra un rank e l'altro: una linea, senza scritta sopra */
+.rankgap{height:1px;margin:var(--s3) var(--s4);background:var(--line)}
+.grpcli{display:flex;align-items:center;gap:var(--s2);width:100%;
+  background:none;border:0;text-align:left;letter-spacing:0;font-size:13px;
+  padding:var(--s3) var(--s4);color:var(--fg);cursor:pointer;font-family:inherit}
+.grpcli:active{background:rgba(255,255,255,.05)}
+.grpcli.open{color:var(--accent)}
+.grpfrec{width:1em;flex:none;color:var(--muted)}
+.grpnome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* L'etichetta del cliente: verde per il tipo di lavoro, oro per l'agenzia. */
+.grptag{flex:none;font-size:10px;letter-spacing:.04em;color:var(--accent)}
+.grptag.oro{color:var(--gold)}
+.grproot{font-size:11px;letter-spacing:.08em;color:var(--muted)}
+/* le due tendine affiancate, dove lo spazio in altezza e' poco */
+.radici{display:flex}
+.radici .grproot{flex:1;min-width:0}
+/* sotto la riga delle tendine la linea sta stretta: li' il vuoto si vedeva */
+.radici + .rankgap{margin-top:var(--s1);margin-bottom:var(--s1)}
+.grproot.open{color:var(--muted)}
+/* le attivita' mie si distinguono dal colore del titolo */
+.grproot.oro,
+.grproot.oro.open{color:var(--gold)}
+.grpfiglio{padding-left:var(--s5,28px)}
+.vuotocli{padding-left:44px;padding-top:0;font-size:12px}
+.trows{list-style:none;margin:0;padding:0}
+.trow{
+  display:flex;align-items:center;gap:var(--s3);
+  min-height:44px;padding:0 var(--s1) 0 var(--s4);
+  border-bottom:1px solid var(--line);
+  cursor:pointer;
+}
+.trow:active{background:var(--surface-2)}
+.tcheck{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+/* Nella riga di una task il titolo comanda: il cliente si stringe per primo e
+   non passa mai il 40% della riga. */
+.tcli{flex:0 1 auto;min-width:0;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.tsep{flex:none;color:var(--line)}
+/* riga di un evento col cliente: c'e' anche l'orario, quindi gli spazi si
+   stringono, altrimenti si taglierebbero sia il cliente sia il titolo */
+.ev:has(.tcli) .row{gap:var(--s2)}
+.ev:has(.tcli) .tcli{max-width:34%}
+.ev.task .ttl,
+/* un evento col cliente davanti: il titolo sta su una riga sola come nelle
+   task, altrimenti va a capo e la riga cresce */
+.ev:has(.tcli) .ttl{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tname{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.twhen{flex:0 0 auto;font-size:11px;color:var(--muted)}
+/* Task messa su un giorno: bordino verde, ma corto e centrato. Gli eventi del
+   calendario hanno il bordino per tutta l'altezza: la lunghezza diversa li
+   distingue prima ancora del colore. */
+.trow.sched{position:relative}
+.trow.sched::before{
+  content:'';position:absolute;left:0;top:50%;
+  width:3px;height:16px;margin-top:-8px;
+  background:var(--accent);border-radius:0 2px 2px 0;
+}
+/* evento del calendario: blu, e rosso se cade in finestra protetta. Sono gli
+   stessi colori che l'evento ha dentro la giornata. */
+.trow.evento{box-shadow:inset 3px 0 0 var(--blu)}
+.trow.evento.alarm{box-shadow:inset 3px 0 0 var(--danger)}
+.vuoto{margin:0;padding:var(--s4);font-size:13px;color:var(--muted);font-style:italic}
+
+.drawer-foot{
+  display:flex;align-items:center;gap:var(--s2);
+  padding:var(--s2) var(--s4);
+  border-top:1px solid var(--line);
+  font-size:12px;color:var(--muted);
+}
+/* senza niente da dire il piede del menu' sparisce, invece di lasciare una
+   striscia vuota dove prima stava Settings */
+.drawer-foot:has(.sync:empty){display:none}
+.link{min-height:36px;color:var(--text-2);text-decoration:underline;text-underline-offset:3px}
+.sync{flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sync.err{color:var(--danger)}
+
+/* ---------- editor ---------- */
+
+.campo{
+  display:block;width:100%;min-height:40px;padding:0 var(--s2);
+  background:var(--surface-2);color:var(--text);
+  border:1px solid var(--line);border-radius:var(--radius);
+  font:inherit;
+}
+.chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.chip{
+  min-height:36px;padding:0 var(--s3);
+  border:1px solid var(--line);border-radius:18px;
+  background:var(--surface-2);color:var(--text-2);
+  font-size:13px;font-weight:600;
+}
+.chip.sel{background:var(--pieno);border-color:var(--pieno);color:var(--su-pieno)}
+/* Le pastiglie che scelgono quali schede si vedono. Stanno dentro al pannello,
+   dove una fila di pastiglie verdi piene griderebbe: qui il verde e' solo il
+   bordo e la scritta. Devono venire dopo .chip, che e' piu' grossa. */
+/* Se gli allenamenti sono tanti la fila non va a capo: resta una riga sola che
+   si scorre col dito. La barra di scorrimento sta nascosta, sotto pastiglie
+   alte 26 pixel sarebbe piu' ingombro che aiuto. */
+.chiprow{display:flex;align-items:center;gap:var(--s1);padding:0 var(--s2) var(--s3)}
+.chipsch{
+  flex:1;min-width:0;padding:0;gap:var(--s1);
+  flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+.chipsch::-webkit-scrollbar{display:none}
+.chips.chipsch .chip{flex:0 0 auto}
+/* le frecce ai lati: ci sono solo se la fila deborda, e si spengono al capolinea */
+.chipfrec{
+  flex:0 0 auto;width:20px;height:26px;
+  color:var(--muted);font-size:18px;line-height:1;
+}
+.chipfrec.spenta{opacity:.25}
+.chipfrec:active{color:var(--text)}
+.chips.chipsch .chip{
+  min-height:26px;padding:0 var(--s2);border-radius:13px;
+  font-size:11px;
+  background:var(--surface-2);border-color:var(--line);color:var(--muted);
+}
+.chips.chipsch .chip.sel{border-color:var(--accent);color:var(--accent)}
+.btn-del{flex:0 0 auto;color:var(--danger);border-color:rgba(255,69,58,.45)}
+.btn-largo{width:100%;margin-bottom:var(--s3)}
+.nota{margin:var(--s2) 0 0;font-size:12px;line-height:1.4;color:var(--muted)}
+.nota.ok{color:var(--accent)}
+.nota.err{color:var(--danger)}
+
+/* con le tendine dei clienti sopra, l'elenco ha bisogno di un po' piu' di
+   altezza, se no restano in vista tre righe */
+.pesca-list{max-height:58vh;overflow-y:auto;margin:0 calc(-1 * var(--s4))}
+.pesca-list .trow{padding-right:var(--s4)}
+
+/* ---------- piede ---------- */
+
+.foot{
+  padding:0 var(--s2) var(--s5);
+  padding-bottom:calc(var(--s5) + env(safe-area-inset-bottom));
+  text-align:left;
+}
+/* lo storico e' chiuso: in fondo resta solo la parolina che lo apre */
+.foot-row{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s2);
+  padding-top:var(--s2);margin-top:var(--s2);
+  border-top:1px solid var(--line);
+}
+.storico-box{flex:1 1 auto;min-width:0}
+.foot-row .link{flex:0 0 auto;min-height:36px;line-height:36px;font-size:13px;color:var(--muted)}
+.storico-tit{
+  display:inline-block;list-style:none;cursor:pointer;
+  min-height:36px;line-height:36px;padding:0 var(--s2) 0 0;
+  font-size:13px;color:var(--muted);
+  text-decoration:underline;text-underline-offset:3px;
+}
+.storico-tit::-webkit-details-marker{display:none}
+.storico-box[open] .storico-tit{color:var(--text-2)}
+/* scegli il mese, poi scaricalo: due pezzi dello stesso oggetto */
+.storico{display:flex;justify-content:flex-start;gap:var(--s2);margin-top:var(--s2)}
+.mese,.scarica{
+  min-height:44px;padding:0 var(--s3);
+  background:var(--surface);color:var(--text-2);
+  border:1px solid var(--line);border-radius:var(--radius);
+  font-size:13px;
+}
+.mese{flex:0 1 220px;min-width:0}
+.scarica{flex:0 0 auto;font-weight:600}
+.scarica:active{background:var(--surface-2);color:var(--text)}
+.mese:disabled,.scarica:disabled{opacity:.45}
+
+/* ---------- chiusura della giornata ---------- */
+
+.chiusura{
+  width:min(420px,calc(100vw - 2 * var(--s3)));
+  padding:0;
+  background:var(--surface);color:var(--text);
+  border:1px solid var(--line);border-radius:12px;
+}
+.chiusura::backdrop{background:rgba(0,0,0,.66)}
+.chiusura-box{padding:var(--s4)}
+
+/* testata: titolo e data, poi una linea che chiude l'intestazione */
+.chiusura-head{
+  margin:0 0 var(--s4);padding-bottom:var(--s3);
+  border-bottom:1px solid var(--line);
+}
+.chiusura-tit{margin:0;font-size:17px;letter-spacing:-.01em}
+.chiusura-day{margin:2px 0 0;font-size:12px;color:var(--muted)}
+
+/* etichetta di campo: piccola, maiuscola, spaziata. Uguale sopra il voto e
+   sopra il commento, cosi' i due blocchi si leggono come fratelli. */
+.campo-lab{
+  display:block;margin:0 0 var(--s2);
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);
+}
+
+/* il voto sta nel suo riquadro, come una scheda dentro il pop-up */
+.voto-box{
+  padding:var(--s3);margin:0 0 var(--s4);
+  background:var(--surface-2);
+  border:1px solid var(--line);border-radius:var(--radius);
+}
+.voto-num{
+  display:flex;align-items:baseline;justify-content:center;gap:4px;
+  margin:0;line-height:1;
+}
+.voto-num > span:first-child{
+  font-size:40px;font-weight:700;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;
+  color:var(--voto-col,var(--accent));
+}
+.voto-su{font-size:15px;font-weight:600;color:var(--muted)}
+
+/* la barra e' neutra: si colora solo la parte gia' percorsa. Niente arcobaleno:
+   il colore lo porta il numero, e la barra dice soltanto quanto sei avanti. */
+.voto{
+  -webkit-appearance:none;appearance:none;
+  display:block;width:100%;height:26px;margin:var(--s3) 0 0;
+  background:none;
+}
+.voto::-webkit-slider-runnable-track{
+  height:6px;border-radius:3px;
+  background:linear-gradient(90deg,
+    var(--voto-col,var(--accent)) 0 var(--voto-pct,50%),
+    var(--line) var(--voto-pct,50%) 100%);
+}
+.voto::-moz-range-track{
+  height:6px;border-radius:3px;
+  background:linear-gradient(90deg,
+    var(--voto-col,var(--accent)) 0 var(--voto-pct,50%),
+    var(--line) var(--voto-pct,50%) 100%);
+}
+.voto::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:20px;height:20px;margin-top:-7px;border-radius:50%;
+  background:var(--voto-col,var(--accent));
+  border:3px solid var(--surface-2);
+  box-shadow:0 0 0 1px var(--line);
+}
+.voto::-moz-range-thumb{
+  width:20px;height:20px;border-radius:50%;
+  background:var(--voto-col,var(--accent));
+  border:3px solid var(--surface-2);
+  box-shadow:0 0 0 1px var(--line);
+}
+.voto:focus-visible{outline:none}
+.voto-scala{
+  display:flex;justify-content:space-between;
+  margin:2px 0 0;font-size:11px;
+  font-variant-numeric:tabular-nums;color:var(--muted);
+}
+
+.commento{
+  display:block;width:100%;padding:var(--s2) var(--s3);
+  background:var(--surface-2);color:var(--text);
+  border:1px solid var(--line);border-radius:var(--radius);
+  font:inherit;font-size:14px;line-height:1.45;resize:vertical;
+}
+.commento::placeholder{color:var(--muted)}
+.commento:focus{outline:none;border-color:var(--accent)}
+
+.chiusura-btn{display:flex;gap:var(--s2);margin-top:var(--s4)}
+.btn{
+  flex:1;min-height:44px;border-radius:var(--radius);
+  background:var(--surface-2);border:1px solid var(--line);
+  font-size:14px;font-weight:600;color:var(--text-2);
+}
+.btn-ok{background:var(--pieno);border-color:var(--pieno);color:var(--su-pieno)}
+.btn:active{opacity:.8}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+  }
+  /* la sirena si ferma ma resta leggibile: bagliore rosso fisso */
+  .siren-rot{animation:none}
+  .dome{filter:drop-shadow(0 0 5px var(--danger))}
+}
+
+/* I due campi a tendina dell'editor. Sono bottoni, non <select>: la tendina di
+   sistema non si puo' vestire. Deve stare dopo .campo: la scorciatoia
+   `background` di quella regola cancellerebbe l'immagine della freccetta. */
+button.tendina{
+  display:flex;align-items:center;text-align:left;
+  padding-right:26px;cursor:pointer;
+  background-color:var(--surface-2);
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
+                   linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 16px) calc(50% - 2px),calc(100% - 11px) calc(50% - 2px);
+  background-size:5px 5px,5px 5px;
+  background-repeat:no-repeat;
+}
+button.tendina:active{background-color:var(--line)}
+
+/* ---------- la descrizione di un esercizio ---------- */
+
+/* A tutto schermo, testo grande: si legge da lontano, con il telefono appoggiato
+   per terra e le mani occupate. */
+.descbox{
+  width:100vw;max-width:100vw;height:100vh;max-height:100vh;
+  margin:0;padding:0;border:0;border-radius:0;
+  background:var(--bg);color:var(--text);
+}
+.descbox::backdrop{background:var(--bg)}
+.descbox-in{
+  display:flex;flex-direction:column;height:100%;
+  padding:var(--s4) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));
+}
+.descbox .desctit{
+  display:block;margin:0 0 var(--s3);padding-bottom:var(--s2);
+  font-size:16px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--accent);
+  /* la linea sotto: e' la banda del nome delle tabelle, ridotta a una riga */
+  border-bottom:1px solid var(--line);
+}
+.descbox .desctit{text-align:center}
+.desctesto{
+  flex:1;margin:0;overflow-y:auto;
+  font-size:19px;line-height:1.5;
+}
+/* una riga per riga scritta; quelle vuote restano, ma valgono meno spazio */
+.desriga{margin:0;white-space:pre-wrap}
+.desriga.vuota{height:.55em}
+/* una voce di elenco: il segno da una parte, il testo dall'altra, cosi' quando
+   la riga va a capo resta incolonnata sotto la prima lettera */
+.desriga.conpunto{display:flex;gap:4px;align-items:flex-start}
+/* Il segno e' piccolo: serve a dire dove comincia la voce, non a farsi leggere.
+   La larghezza fissa tiene i numeri incolonnati anche oltre il nove, e l'altezza
+   di riga uguale a quella del testo (19 x 1.5) lo mette a meta' della prima
+   riga invece che appoggiato sotto. */
+.despunto{
+  flex:0 0 auto;min-width:16px;
+  font-size:11px;font-weight:700;color:var(--accent);
+  line-height:28.5px;
+}
+.destesto{min-width:0}
+.desccampo{
+  flex:1;width:100%;resize:none;
+  padding:var(--s3);
+  background:var(--surface);color:var(--text);
+  border:1px solid var(--line);border-radius:var(--radius);
+  font:inherit;font-size:17px;line-height:1.45;
+}
+/* La freccia che dice "qui sotto c'e' scritto qualcosa". Nella tabella da
+   leggere sta in fondo alla riga, all'estremita' destra, non attaccata al
+   numero: cosi' le frecce di tutte le righe stanno incolonnate. */
+.desfrec{margin-left:6px;font-size:14px;font-weight:700;line-height:1;color:var(--accent)}
+.tabr.condesc .tabc:last-child{display:flex;align-items:center}
+.tabr.condesc .desfrec{margin-left:auto}
+.tabr.condesc{cursor:pointer}
+/* Il bottone della descrizione e' solo la freccia: niente cornice, niente
+   fondo. Spento e' un accenno grigio, con una descrizione dentro e' verde. */
+/* Nell'editor la freccia sta all'inizio della riga, di fianco alla spunta:
+   dall'altra parte era attaccata alla croce e si sbagliava bottone. */
+.schdesc,
+.schapri .schdesc{
+  min-width:18px;min-height:26px;padding:0;margin-left:0;
+  border:0;background:none;color:var(--muted);font-size:11px;
+}
+.schdesc.piena,
+.schapri .schdesc.piena{border:0;background:none;color:var(--accent)}
+
+/* ---------- la tendina dei tre puntini ---------- */
+
+/* Il pannello di scelta: righe alte come quelle del menu', quella scelta
+   accesa come una pastiglia selezionata. */
+.picklist{
+  list-style:none;margin:0;padding:0;
+  max-height:min(60vh,420px);overflow-y:auto;
+  border:1px solid var(--line);border-radius:var(--radius);
+}
+.pickrow{
+  display:flex;align-items:center;gap:var(--s3);min-height:52px;
+  padding:0 var(--s3);font-size:16px;cursor:pointer;
+  border-bottom:1px solid var(--line);
+}
+.pickrow:last-child{border-bottom:0}
+.pickrow:active{background:var(--surface-2)}
+/* il pallino: vuoto, e pieno di verde su quella scelta */
+.pickrow::before{
+  content:'';flex:none;box-sizing:border-box;
+  width:20px;height:20px;border-radius:50%;
+  border:2px solid var(--muted);
+}
+.pickrow.sel{color:var(--accent);font-weight:600}
+/* l'intestazione che divide le mie attivita' dai clienti: oro come nel menu' */
+.pickhead{
+  padding:var(--s3) var(--s3) var(--s1);
+  font-size:11px;font-weight:600;letter-spacing:.09em;
+  color:var(--gold);background:var(--surface);
+  border-bottom:1px solid var(--line);
+}
+.pickrow.sel::before{
+  border-color:var(--accent);
+  background:radial-gradient(circle at center, var(--accent) 0 5px, transparent 5px);
+}
+/* "‹ Day": torna al pannello di prima. Non e' una scelta: niente pallino */
+.pickrow.pickback{min-height:44px;font-size:14px;color:var(--muted)}
+.pickrow.pickback::before{display:none}
+
+/* ---------- l'editor della routine giornaliera ---------- */
+
+/* Sta in una finestra a tutto schermo, come la descrizione di un esercizio, e
+   dentro riusa i riquadri dell'editor delle schede: cosi' si scrive nello
+   stesso modo in tutti e due i posti. */
+.rtscroll{flex:1;overflow-y:auto;margin:0 calc(-1 * var(--s4))}
+.rtscroll > .nota{padding:0 var(--s4) var(--s2)}
+.rtblocco{margin-top:var(--s3)}
+/* la banda in cima: l'orario a sinistra, il ripristino a destra, sulla stessa
+   riga */
+.rtblocco .tabr.capo{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.rtblocco .tabr.capo .tabc{border:0}
+/* l'orario nella banda del nome: si cambia, con l'orologio del telefono */
+.rtora{
+  flex:0 0 96px;min-height:30px;margin:4px 0;
+  color:var(--accent);font-variant-numeric:tabular-nums;
+  font-weight:600;letter-spacing:.04em;
+}
+/* i giorni in cima all'editor: sette pastiglie e la data */
+.rtgiorni{flex-wrap:nowrap;padding:0 var(--s4) var(--s2);gap:4px}
+.rtgiorni .chip{flex:1 1 0;min-width:0;min-height:32px;padding:0 2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtgiorni .chip[data-rtd]{flex-grow:2.2}
+.rtdata{margin:0 var(--s4) var(--s2);width:calc(100% - 2 * var(--s4))}
+.rtnome{font-weight:600;color:var(--accent)}
+/* le due frecce dell'ordine, strette perche' la riga ha gia' il campo */
+.rtfrec{min-width:28px;margin-left:0}
+/* la croce che sta per togliere una riga chiede conferma: diventa un punto
+   interrogativo rosso per tre secondi */
+.schx.conferma{color:var(--danger);font-weight:700}
+
+.rtsez{
+  margin:var(--s4) 0 var(--s2);padding:0 var(--s4);
+  font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);
+}
+/* il registro sta chiuso: si apre toccando il titolo, con la freccia che gira */
+.rtlogbox > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:var(--s1);min-height:36px}
+.rtlogbox > summary::-webkit-details-marker{display:none}
+.rtlogbox > summary::after{content:"\25B8";transition:transform .15s}
+.rtlogbox[open] > summary::after{transform:rotate(90deg)}
+/* una tappa tolta: spenta, col nome barrato, e il tasto per rimetterla */
+.rtvia{opacity:.55}
+.rtvianome{
+  flex:1;min-width:0;margin:4px 0;line-height:30px;
+  color:var(--muted);text-decoration:line-through;
+  font-variant-numeric:tabular-nums;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.rtlog{
+  list-style:none;margin:0;padding:0 var(--s4) var(--s3);
+  font-size:12px;line-height:1.4;
+}
+.rtlog li{
+  display:flex;gap:var(--s2);align-items:baseline;
+  padding:var(--s1) 0;border-bottom:1px solid var(--line);
+}
+.rtlogq{flex:0 0 auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.rtlogt{flex:1;min-width:0;color:var(--text-2)}
+
+/* ---------- impostazioni ---------- */
+
+/* Token e chiave chiusi in una tendina, come nell'app dei workout. */
+.sviluppo{margin-top:var(--s4);border-top:1px solid var(--line);padding-top:var(--s2)}
+.sviluppo-tit{
+  display:flex;align-items:center;gap:var(--s2);min-height:38px;cursor:pointer;
+  font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  list-style:none;
+}
+.sviluppo-tit::-webkit-details-marker{display:none}
+.sviluppo-tit::before{content:'\25b8';color:var(--muted)}
+.sviluppo[open] .sviluppo-tit::before{content:'\25be'}
+.sviluppo-corpo .commento-lab:first-child{margin-top:var(--s1)}
+/* il token col suo bottone per copiarlo, sulla stessa riga */
+.campo-riga{display:flex;align-items:center;gap:var(--s2)}
+.campo-riga .campo{flex:1;min-width:0}
+.campo-riga .schbtn{flex:0 0 auto}
+
+/* ---------- la giornata come un calendario ---------- */
+
+/* I colori delle categorie: fondo, scritta e bordino. Scuri di base, chiari
+   nel tema chiaro. k0 e' la sessione senza categoria. */
+:root{
+  --k0b:#171b22; --k0f:var(--text);  --k0d:#6f7a89;
+  --k1b:#1d2b4f; --k1f:#c8d6ff; --k1d:#6d90ff;
+  --k2b:#123a36; --k2f:#a9e8de; --k2d:#2fbfa9;
+  --k3b:#1f3618; --k3f:#c3e8b0; --k3d:#6cc046;
+  --k4b:#3a2f0c; --k4f:#f3dc95; --k4d:#e0b12a;
+  --k5b:#43230f; --k5f:#ffc9a6; --k5d:#f08a4b;
+  --k6b:#431a28; --k6f:#ffbfd0; --k6d:#ee6a92;
+  --k7b:#2d2150; --k7f:#d8c8ff; --k7d:#9d7af0;
+  --k8b:#262c35; --k8f:#cfd6e0; --k8d:#8b96a6;
+  --cx:rgba(0,0,0,.26);
+}
+:root[data-theme="light"]{
+  --k0b:#f4f6f8; --k0f:var(--text);  --k0d:#8b96a6;
+  --k1b:#dce6ff; --k1f:#1b3a8a; --k1d:#3b6ae0;
+  --k2b:#d2f0eb; --k2f:#0d5a50; --k2d:#159a88;
+  --k3b:#def2d4; --k3f:#2f5a1a; --k3d:#4b9a2c;
+  --k4b:#fcefc4; --k4f:#6b4d04; --k4d:#c9930a;
+  --k5b:#ffe0cd; --k5f:#7a3410; --k5d:#e06a28;
+  --k6b:#fadae2; --k6f:#7d1d3a; --k6d:#d2416b;
+  --k7b:#e7ddfb; --k7f:#4a2a8c; --k7d:#7d52d9;
+  --k8b:#e2e6ec; --k8f:#323a46; --k8d:#6b7584;
+  --cx:rgba(255,255,255,.7);
+}
+.k0{--kb:var(--k0b);--kf:var(--k0f);--kd:var(--k0d)}
+.k1{--kb:var(--k1b);--kf:var(--k1f);--kd:var(--k1d)}
+.k2{--kb:var(--k2b);--kf:var(--k2f);--kd:var(--k2d)}
+.k3{--kb:var(--k3b);--kf:var(--k3f);--kd:var(--k3d)}
+.k4{--kb:var(--k4b);--kf:var(--k4f);--kd:var(--k4d)}
+.k5{--kb:var(--k5b);--kf:var(--k5f);--kd:var(--k5d)}
+.k6{--kb:var(--k6b);--kf:var(--k6f);--kd:var(--k6d)}
+.k7{--kb:var(--k7b);--kf:var(--k7f);--kd:var(--k7d)}
+.k8{--kb:var(--k8b);--kf:var(--k8f);--kd:var(--k8d)}
+
+/* la griglia: le ore a sinistra, i blocchi a destra */
+.list.cal{position:relative;margin:14px 4px 0;padding:0}
+.hora{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--line)}
+.hora span{
+  position:absolute;left:0;top:0;transform:translateY(-50%);
+  width:32px;padding-right:4px;text-align:right;
+  background:var(--bg);
+  font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;
+}
+.blk{
+  position:absolute;left:36px;right:0;
+  display:flex;flex-direction:column;overflow:hidden;
+  background:var(--kb);color:var(--kf);
+  border-left:3px solid var(--kd);border-radius:var(--radius);
+  cursor:pointer;
+}
+.blk.k0{box-shadow:inset 0 0 0 1px var(--line)}
+.blk:active{filter:brightness(1.08)}
+.blk .row{
+  flex:0 0 auto;min-height:0;height:28px;gap:6px;padding-left:var(--s2);padding-right:var(--s2);
+  cursor:pointer;
+}
+.blk .row:active{background:none}
+.blk .ttl{
+  flex:1 1 auto;min-width:0;
+  font-size:13.5px;font-weight:700;letter-spacing:0;color:inherit;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.blk .row.on .ttl{color:inherit;opacity:.75}
+.blk .bt{flex:0 0 auto;font-size:10.5px;font-variant-numeric:tabular-nums;opacity:.75}
+.blk .bn{
+  flex:0 0 auto;min-width:17px;height:17px;padding:0 5px;border-radius:9px;
+  background:var(--cx);font-size:10.5px;font-weight:700;line-height:17px;text-align:center;
+}
+.blk.ha-alarm .bn{background:var(--rosso);color:#fff}
+.blk.corta .row{height:100%}
+.blk.corta .bcorpo{display:none}
+.blk.done{opacity:.5}
+.blk.ora-qui{box-shadow:0 0 0 2px var(--accent)}
+.blk.ora-qui.k0{box-shadow:0 0 0 2px var(--accent)}
+
+/* dentro il blocco: quello che non ci sta resta tagliato */
+.bcorpo{
+  flex:1 1 auto;min-height:0;overflow:hidden;
+  display:flex;flex-direction:column;gap:3px;
+  padding:0 var(--s2) 4px var(--s2);
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 8px),transparent);
+          mask-image:linear-gradient(to bottom,#000 calc(100% - 8px),transparent);
+}
+.bx{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;flex:0 0 auto}
+.cx{
+  display:flex;align-items:baseline;gap:6px;min-width:0;
+  padding:1px 6px;border-left:3px solid var(--accent);border-radius:4px;
+  background:var(--cx);
+  font-size:12px;line-height:1.35;
+}
+.cx .cttl{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cx .ccli{flex:0 1 auto;max-width:38%;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cx .ctime{flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:600}
+/* dal calendario: blu; in finestra protetta: rosso; le task: verde */
+.cx.cev{border-left-color:var(--blu)}
+.cx.cev .ctime{color:var(--blu)}
+.cx.cev.alarm{border-left-color:var(--danger)}
+.cx.cev.alarm .ctime{color:var(--danger)}
+.cx.ctask.fatta .cttl{text-decoration:line-through;opacity:.6}
+.cx.mancata{opacity:.55}
+.bnota{
+  flex:0 0 auto;margin:0;
+  font-size:12px;line-height:1.35;opacity:.85;
+  white-space:pre-line;overflow-wrap:anywhere;
+}
+
+/* una linea: un momento senza durata, sopra i blocchi */
+.linea{position:absolute;left:36px;right:0;height:0;border-top:2px dashed var(--kd);z-index:2;pointer-events:none}
+.lineal{
+  position:absolute;right:6px;top:-10px;max-width:78%;
+  display:inline-flex;align-items:center;gap:5px;overflow:hidden;white-space:nowrap;
+  padding:0 8px;border:1px solid var(--kd);border-radius:999px;
+  background:var(--bg);color:var(--kf);
+  font-size:10.5px;font-weight:700;line-height:17px;
+}
+.linea.k0 .lineal{color:var(--text-2)}
+.lineal b{font-weight:600;font-variant-numeric:tabular-nums}
+.lineal i{font-style:normal;font-weight:500;opacity:.8;overflow:hidden;text-overflow:ellipsis}
+
+/* l'ora di adesso */
+.adesso{position:absolute;left:30px;right:0;height:0;border-top:2px solid var(--danger);z-index:3;pointer-events:none}
+.adesso::before{content:"";position:absolute;left:-1px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--danger)}
+
+/* ---------- la sessione aperta ---------- */
+
+.seshead{display:flex;align-items:flex-start;gap:var(--s3)}
+.sestt{flex:1;min-width:0}
+.sesfatto{flex:0 0 auto}
+.sesinfo{
+  margin:0 0 var(--s3);padding:var(--s2) var(--s3);
+  background:var(--surface-2);border-radius:var(--radius);
+  font-size:13px;line-height:1.4;color:var(--text-2);white-space:pre-line;
+}
+.seslab{margin-top:var(--s4)}
+.seslista{list-style:none;margin:0;padding:0;max-height:48vh;overflow-y:auto;border:1px solid var(--line);border-radius:var(--radius)}
+/* le task sono la parte importante: titolo e righe piu' grandi */
+.sestasks{font-size:14px;font-weight:700;color:var(--text);text-transform:none;letter-spacing:0}
+.seslista .ev .row{min-height:46px}
+.seslista .ev .ttl{font-size:15.5px;font-weight:600;color:var(--text)}
+.seslista .ev.task{border-left-width:4px}
+/* la descrizione: piccola e fissa, si modifica col tasto */
+.sesnota-head{display:flex;align-items:center;justify-content:space-between;margin-top:var(--s4)}
+.sesnota-lab{font-size:12px;color:var(--muted)}
+.sesnota-edit{padding:2px 10px;border:1px solid var(--line);border-radius:999px;background:none;font-size:12px;color:var(--muted)}
+.sesnota-testo{
+  margin:var(--s1,4px) 0 0;font-size:12.5px;line-height:1.4;color:var(--muted);
+  white-space:pre-line;overflow-wrap:anywhere;
+}
+.sesnota-testo.vuota{opacity:.6;font-style:italic}
+.seslista .ev + .ev{border-top:1px solid var(--line)}
+.seslista .ev.task{border-left-color:var(--accent)}
+.seslista .row{cursor:default}
+.seslista .row.on .ttl{text-decoration:line-through;color:var(--muted)}
+.seslista .desc{padding-left:calc(var(--s3) + 3px)}
+.sesaz{display:flex;gap:var(--s2);margin-top:var(--s3)}
+.sesaz .btn{flex:1}
+
+/* ---------- trascinare una task dal menu' in una sessione ---------- */
+
+#drawerList .trow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dragghost{
+  position:fixed;left:0;top:0;z-index:60;pointer-events:none;
+  max-width:70vw;padding:8px 12px;border-radius:var(--radius);
+  background:var(--pieno);color:var(--su-pieno);
+  font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  box-shadow:0 8px 22px rgba(0,0,0,.45);
+}
+/* mentre si trascina il menu' si fa da parte e la giornata torna a scorrere */
+body.trascina{overflow:auto}
+body.trascina .velo{display:none}
+body.trascina .drawer{transform:translateX(100%);pointer-events:none}
+@media (min-width:760px){
+  /* su uno schermo largo il menu' resta a lato, in trasparenza */
+  body.trascina .drawer{transform:none;opacity:.3}
+}
+.blk.posa{box-shadow:0 0 0 2px var(--accent);opacity:1}
+.blk.posa-qui{box-shadow:0 0 0 4px var(--accent);filter:brightness(1.25)}
+body.trascina .blk:not(.posa){opacity:.35}
+
+/* il + sulle sessioni di lavoro, dentro il blocco */
+.blk .bpiu{
+  flex:0 0 auto;width:30px;height:26px;margin:0 -2px;
+  border-radius:var(--radius);
+  font-size:20px;font-weight:600;line-height:1;color:inherit;
+  background:var(--cx);
+}
+.blk .bpiu:active{filter:brightness(1.2)}
+.blk.done .bpiu{display:none}
+.sesaz{flex-wrap:wrap}
+.sesaz .btn{flex:1 1 40%}
+
+/* ---------- l'editor della task: un foglio dal basso, righe strette ---------- */
+
+#editor{
+  margin:auto auto 0;
+  width:min(480px,100vw);max-width:100vw;max-height:92vh;
+  border-radius:16px 16px 0 0;border-bottom:0;
+  overflow-y:auto;scrollbar-width:none;
+}
+#editor::-webkit-scrollbar{display:none}
+#editor[open]{animation:foglio-su 180ms cubic-bezier(.2,.7,.3,1)}
+@keyframes foglio-su{from{transform:translateY(48px);opacity:.3}}
+#editor .chiusura-box{
+  display:grid;grid-template-columns:78px minmax(0,1fr);align-items:stretch;
+  padding:6px var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
+}
+/* la maniglia in cima: dice che il foglio si tira giu' */
+#editor .chiusura-box::before{
+  content:"";grid-column:1/-1;justify-self:center;
+  width:38px;height:4px;margin:2px 0 8px;border-radius:2px;background:var(--line);
+}
+#editor .chiusura-box > *{grid-column:1/-1}
+#editorTit{
+  margin:0 0 2px;
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+}
+#tCampiTask,#tCampiGiorno{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:stretch}
+/* nome e descrizione: senza etichetta, senza riquadro, una riga sotto */
+#tCampiTask > label{display:none}
+#tNome,#tDesc{
+  grid-column:1/-1;
+  background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;
+}
+#tNome{min-height:46px;font-size:17px;font-weight:600}
+#tDesc{height:56px;min-height:0;padding:8px 0;font-size:14px;resize:none}
+#tNome:focus,#tDesc:focus{outline:none;border-bottom-color:var(--accent)}
+/* una riga per campo: l'etichetta a sinistra, il valore a destra */
+#editor p.commento-lab{
+  grid-column:1;display:flex;align-items:center;
+  margin:0;min-height:46px;border-bottom:1px solid var(--line);
+  font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted);
+}
+#editor .chiusura-box > #tCliente,#tRank,#tGiorno,#tGws{grid-column:2;min-height:46px;border-bottom:1px solid var(--line)}
+#tRank{
+  display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:6px;
+  overflow-x:auto;scrollbar-width:none;
+}
+#tRank::-webkit-scrollbar{display:none}
+#tRank .chip{flex:0 0 auto;min-height:30px;padding:0 12px;border-radius:15px;font-size:13px}
+#tRank .chip{min-width:38px}
+#tCliente,#tGiorno,#tGws{
+  display:block;width:100%;padding:0 16px 0 0;
+  background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;
+  text-align:right;font-size:15px;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  position:relative;
+}
+#tCliente::after,#tGiorno::after,#tGws::after{
+  content:"\203A";position:absolute;right:2px;top:50%;transform:translateY(-52%);
+  color:var(--muted);font-size:18px;
+}
+#editor #tEvento{margin:0 0 6px}
+#editor .chiusura-btn{margin-top:var(--s3)}
+#editor #tElimina{flex:0 0 auto;min-height:44px;padding:0 var(--s2);background:none;border:0}
+
+/* la voce rossa della tendina dei tre puntini */
+
+/* la riga che fa tornare una task eliminata */
+.undo{
+  position:fixed;left:50%;transform:translateX(-50%);z-index:70;
+  bottom:calc(18px + env(safe-area-inset-bottom));
+  display:flex;align-items:center;gap:var(--s2);
+  max-width:calc(100vw - 24px);padding:8px 8px 8px 14px;border-radius:10px;
+  background:var(--text);color:var(--bg);
+  font-size:13px;box-shadow:0 8px 22px rgba(0,0,0,.45);
+}
+.undot{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.undob{flex:0 0 auto;padding:6px 10px;border-radius:6px;font-weight:700;color:var(--bg);text-decoration:underline}
+
+/* il cestino, in fondo allo schermo mentre si trascina */
+.cestino{
+  position:fixed;left:0;right:0;bottom:0;z-index:59;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;
+  height:calc(84px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
+  background:linear-gradient(to top,rgba(255,69,58,.28),rgba(255,69,58,0));
+  border-top:2px dashed var(--danger);
+  color:var(--danger);font-size:14px;font-weight:700;
+}
+.cestino.qui{background:var(--rosso);color:#fff;border-top-style:solid}
+.dragghost.via{background:var(--rosso);color:#fff}
+
+/* ---------- piu' tenue e piu' sobrio ---------- */
+
+/* I bottoni: angoli appena smussati, niente pastiglie piene. Quello che conta
+   e' il testo; il verde resta un segno, non un fondo acceso. */
+.btn{min-height:40px;border-radius:6px;font-weight:600}
+.btn-ok{background:var(--pieno);border-color:var(--pieno);color:var(--su-pieno)}
+.salva{border-radius:6px;font-weight:600}
+.chip{min-height:32px;border-radius:6px;font-weight:500}
+.chip.sel{background:transparent;border-color:var(--accent);color:var(--accent);font-weight:600}
+#tRank .chip,#tGws .chip{border-radius:6px}
+.sesfatto.sel{background:transparent;border-color:var(--accent);color:var(--accent)}
+.blk{border-radius:6px}
+.rC{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.dragghost{border-radius:6px}
+
+/* il + sulle sessioni: solo il segno, bianco e sottile, senza riquadro */
+.blk .bpiu{
+  width:24px;height:26px;margin:0;
+  background:none;border-radius:0;color:var(--text);
+}
+.blk .bpiu:active{filter:none;opacity:.6}
+
+/* la nota accanto al nome, nei blocchi corti */
+.blk .bi{
+  flex:0 1 46%;min-width:0;
+  font-size:12px;opacity:.8;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;
+}
+
+/* l'etichetta di una linea sta sopra la riga, non a cavallo: cosi' non copre
+   l'orario del blocco che comincia li' */
+.lineal{top:-19px}
+
+/* ---------- la finestra del +: un foglio dal basso ---------- */
+
+#pesca{
+  margin:auto auto 0;
+  width:min(480px,100vw);max-width:100vw;max-height:88vh;
+  border-radius:16px 16px 0 0;border-bottom:0;
+  overflow:hidden;
+}
+#pesca[open]{animation:foglio-su 180ms cubic-bezier(.2,.7,.3,1)}
+#pesca .chiusura-box{padding:6px var(--s4) calc(var(--s2) + env(safe-area-inset-bottom))}
+#pesca .chiusura-box::before{
+  content:"";display:block;
+  width:38px;height:4px;margin:2px auto 8px;border-radius:2px;background:var(--line);
+}
+#pescaTit{
+  margin:0;
+  font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+}
+#pescaDay{margin:2px 0 var(--s2);font-size:15px;font-weight:600;color:var(--text)}
+#pescaNuova{
+  width:100%;min-height:40px;margin:0 0 var(--s2);
+  background:none;border:1px solid var(--line);border-radius:6px;
+  color:var(--text);font-weight:600;text-align:center;
+}
+#pesca .pesca-list{max-height:54vh}
+#pesca .chiusura-btn{margin-top:var(--s2)}
+#pescaAnnulla{min-height:36px;background:none;border:0;color:var(--muted);font-weight:500}
+
+/* ---------- il verde resta, ma piano ---------- */
+
+/* I bottoni che confermano non sono piu' un blocco verde pieno: un velo di
+   verde, il bordo e la scritta. Il verde dice dove si conferma, senza gridare. */
+.btn-ok,.salva{
+  background:color-mix(in srgb,var(--accent) 14%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);
+  color:var(--accent);
+}
+.salva.err{background:var(--rosso);border-color:var(--rosso);color:#fff}
+.dragghost{background:var(--surface-2);color:var(--text);border:1px solid var(--accent)}
+.dragghost.via{background:var(--rosso);color:#fff;border-color:var(--rosso)}
+.blk.ora-qui,.blk.ora-qui.k0{box-shadow:0 0 0 1.5px var(--accent)}
+.blk.posa{box-shadow:0 0 0 1.5px var(--accent)}
+.blk.posa-qui{box-shadow:0 0 0 3px var(--accent)}
+
+/* ---------- la sessione aperta: si modifica li', come in un calendario ---------- */
+
+#sessione{
+  margin:auto auto 0;
+  width:min(480px,100vw);max-width:100vw;max-height:92vh;
+  border-radius:16px 16px 0 0;border-bottom:0;
+  overflow-y:auto;scrollbar-width:none;
+}
+#sessione::-webkit-scrollbar{display:none}
+#sessione[open]{animation:foglio-su 180ms cubic-bezier(.2,.7,.3,1)}
+#sessione .chiusura-box{padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom))}
+#sessione .seshead{margin:0;padding:0;border-bottom:0;align-items:center}
+.sesnome{
+  min-height:44px;padding:0;
+  background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;
+  font-size:18px;font-weight:600;
+}
+.sesnome:focus{outline:none;border-bottom-color:var(--accent)}
+#sessione #sesQuando{margin:4px 0 0}
+.sesr{
+  display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;
+  min-height:46px;border-bottom:1px solid var(--line);
+}
+.sesrl{font-size:13px;color:var(--muted)}
+.sesore{display:flex;align-items:center;justify-content:flex-end;gap:var(--s2)}
+.sesore .campo{width:auto;min-width:104px;min-height:34px;padding:0 var(--s2);font-size:15px;font-variant-numeric:tabular-nums}
+.sestr{color:var(--muted)}
+.sescol{display:flex;align-items:center;justify-content:flex-end;gap:7px}
+.sw{
+  flex:0 0 auto;width:22px;height:22px;border-radius:50%;
+  background:var(--kd);border:2px solid transparent;
+}
+.sw.k0{background:var(--surface-2);border-color:var(--line)}
+.sw.sel{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--text)}
+.sesgiorni{display:flex;align-items:center;justify-content:flex-end;gap:5px}
+.gd{
+  flex:0 0 auto;width:30px;height:30px;border-radius:6px;
+  border:1px solid var(--line);background:var(--surface-2);
+  font-size:12.5px;font-weight:600;color:var(--muted);
+}
+.gd.sel{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.gd.manca{border-style:dashed;background:none;opacity:.6}
+.gd.gdtutti{width:auto;padding:0 8px;font-weight:500}
+#sessione .campo-lab{margin-top:var(--s3)}
+#sessione .sesinfo{margin:var(--s3) 0 0}
+#sessione #sesVia{flex:0 0 auto;padding:0 var(--s2);background:none;border:0}
+
+/* un blocco a mezza larghezza: il nome prima di tutto */
+.blk.stretta .bt,.blk.stretta .bi{display:none}
+/* i giorni stanno su una riga anche sul telefono piu' stretto */
+.sesgiorni{gap:4px}
+.gd{width:28px;height:30px}
+
+/* ---------- Day / Week nella schermata ---------- */
+.vista{flex:0 0 auto;display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.vista button{min-height:20px;padding:0 6px;font-size:10.5px;font-weight:600;line-height:20px;color:var(--muted);background:transparent}
+.vista button + button{border-left:1px solid var(--line)}
+.vista button[aria-pressed="true"]{background:var(--pieno);color:var(--su-pieno)}
+/* Week: i 7 giorni in una cornice che prende lo schermo fra la testata e il fondo */
+body.settimana .daybar, body.settimana #list, body.settimana .redlines{display:none}
+body.settimana{overflow:hidden}
+body.settimana .foot{padding-bottom:calc(var(--s1) + env(safe-area-inset-bottom))}
+body.settimana .foot-row{margin-top:0}
+.settframe{display:block;width:100%;border:0;background:var(--bg)}
+
+/* ---------- l'editor della routine: la cornice a tutto schermo ---------- */
+
+#routineEd.rtfoglio{
+  width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;
+  margin:0;padding:0;border:0;border-radius:0;
+  background:var(--bg);overflow:hidden;
+}
+.rtframe{display:block;width:100%;height:100%;border:0}
+#sessione .sesaz .btn{flex:1 1 30%}
+
+/* ---------- sessione e +: al centro dello schermo ----------
+   Il pannello della sessione e quello del + stanno in mezzo allo schermo, con
+   la stessa larghezza, gli stessi bordi, lo stesso titolo, righe strette.
+   Il pannello della task (#editor) resta com'era: un foglio dal basso. */
+
+#sessione,#pesca{
+  margin:auto;
+  width:min(440px,calc(100vw - 2 * var(--s3)));max-width:none;
+  max-height:min(88vh,760px);
+  border:1px solid var(--line);border-radius:12px;
+  overflow-y:auto;scrollbar-width:none;
+  box-shadow:0 18px 48px rgba(0,0,0,.5);
+}
+#sessione::-webkit-scrollbar,#pesca::-webkit-scrollbar{display:none}
+#sessione[open],#pesca[open]{animation:pannello-in 140ms ease-out}
+@keyframes pannello-in{from{transform:scale(.97);opacity:0}}
+#pesca .chiusura-box::before{display:none}
+#sessione .chiusura-box,#pesca .chiusura-box{padding:var(--s3) var(--s4)}
+
+#sessione .chiusura-tit,#pescaTit{
+  margin:0;font-size:15px;font-weight:600;letter-spacing:0;
+  text-transform:none;color:var(--text);
+}
+#sessione .chiusura-day,#pesca .chiusura-day{margin:1px 0 var(--s2);font-size:12px;color:var(--muted)}
+#pescaDay{font-size:12px;font-weight:400;color:var(--muted)}
+
+/* bottoni: bassi, sottili, uguali */
+#sessione .btn,#pesca .btn{min-height:32px;font-size:13px;font-weight:500;border-radius:6px}
+#sessione .btn-ok,#pesca .btn-ok{font-weight:600}
+#sessione .sesfatto{min-height:28px;padding:0 var(--s3);font-size:12.5px}
+#sessione .sesaz{margin-top:var(--s2);gap:var(--s2)}
+#sessione .sesaz .btn{flex:1 1 0;padding:0 var(--s2);white-space:nowrap;background:none}
+#sessione .chiusura-btn,#pesca .chiusura-btn{margin-top:var(--s2)}
+#sessione .seslab{margin-top:var(--s3);margin-bottom:var(--s1)}
+#sessione .sesnota-head{margin-top:var(--s3)}
+#sessione .sesinfo{margin:var(--s2) 0 0}
+#pescaNuova{min-height:32px}
+.pesca-list{margin:0 calc(-1 * var(--s4))}
+.pesca-list .trow{min-height:38px}
+
+/* la lista delle task: righe di 34 px, solo una linea fra l'una e l'altra */
+.seslista{border:0;border-top:1px solid var(--line);border-radius:0}
+.seslista .ev + .ev{border-top:1px solid var(--line)}
+.seslista .ev{border-bottom:0}
+.seslista .ev .row{min-height:34px;padding-top:0;padding-bottom:0}
+.seslista .ev .ttl{font-size:14.5px;font-weight:500}
+.seslista .ev.task{border-left-width:2px}
+.seslista .ev .more{min-width:30px;min-height:30px}
+.sestasks{margin-bottom:var(--s1)}
+
+/* ---------- la giornata: etichette e pallino centrati sulla riga ---------- */
+
+/* l'etichetta di una linea sta a cavallo della linea tratteggiata, al centro */
+.lineal{top:-1px;transform:translateY(-50%)}
+.linea.su .lineal{top:0;transform:translateY(-100%)}      /* li' comincia un blocco: non gli copre l'orario */
+
+/* la riga dell'ora: una barra di 2 px piena, non un bordo, e il pallino sta al
+   suo centro con un calcolo, non con un numero a occhio */
+.adesso{height:2px;border-top:0;background:var(--danger)}
+.adesso::before{top:50%;left:-1px;transform:translateY(-50%)}
+
+/* ---------- la testata, piu' bassa ---------- */
+
+.top{padding:var(--s1) var(--s3) 3px;padding-top:calc(var(--s1) + env(safe-area-inset-top))}
+.bar{margin:0}
+.fresh{min-height:20px;padding:2px var(--s2);font-size:11.5px}
+.menu{width:34px;height:34px;font-size:19px}
+#wBtn{font-size:24px}
+.salva{min-height:30px}
+.daybar{grid-template-columns:34px 1fr 34px;gap:var(--s1)}
+.nav{height:26px;font-size:24px}
+.date{height:26px;line-height:26px;font-size:16px}
+/* la barretta di completamento non serve: resta la percentuale in numeri */
+.prog{display:none}
+.stats{margin:0;font-size:11.5px}
+.pct{font-size:13px}
+.top.has-siren .bar{padding-left:46px}
+
+/* percentuale e streak non servono: in testata resta solo l'attivita' di adesso */
+.stats .pct,.stats .streak,.stats .sep{display:none}
+
+/* ---------- Red lines: le regole fisse, sotto la giornata ---------- */
+
+.redlines{
+  margin:var(--s4) 4px var(--s2);padding:var(--s3) var(--s4);
+  border:1px solid rgba(255,69,58,.4);border-radius:var(--radius);
+  background:rgba(255,69,58,.06);
+}
+.red-tit{
+  margin:0 0 var(--s2);
+  font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--danger);
+}
+.red-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:var(--s2) var(--s3)}
+.red-list li{display:flex;align-items:baseline;gap:var(--s2);min-width:0;font-size:13.5px;font-weight:500;line-height:1.25;color:var(--text)}
+.red-list li::before{content:"\00d7";flex:0 0 auto;font-weight:700;color:var(--danger)}
+
+/* il numero della versione, in fondo */
+.ver{flex:0 0 auto;margin-left:auto;font-size:11px;color:var(--muted);opacity:.7;font-variant-numeric:tabular-nums}
+
+/* La dieta in modifica: la stessa tabella dei pasti, la colonna "What" e' la
+   casella da scrivere */
+.tab-d-mod .tabc-campo{padding:0;display:flex}
+.tab-d-mod .tabc-campo .wcampo{flex:1 1 auto;width:100%;min-width:0;height:auto;min-height:44px;border:0;border-radius:0;background:transparent;padding:10px var(--s2);font-size:inherit;color:var(--text)}
+.tab-d-mod .tabc-campo .wcampo:focus{background:var(--surface);outline:2px solid var(--accent);outline-offset:-2px}
+.tab-d-mod .ddur{display:block;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+.tab-d-mod .tabc.eti{white-space:normal}

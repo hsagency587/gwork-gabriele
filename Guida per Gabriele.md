@@ -1,18 +1,19 @@
 # G Work di Gabriele: come si accende
 
 - Cosa è: i passi per mettere online la G Work di Gabriele e riempirla. È separata da quella di Simone e dalla «Routine» che Gabriele usa già.
-- Ultimo aggiornamento: venerdì 25 dicembre 2026, Claude (Claude Code) sul PC di Simone, chiesto da Simone.
+- Ultimo aggiornamento: domenica 27 dicembre 2026, Claude (Claude Code) sul PC di Simone, chiesto da Simone.
 
 ## Cosa è in comune e cosa no
 
 | Cosa | Com'è |
 |---|---|
-| Aspetto e funzioni | uguali a quelle di Simone |
+| Funzioni | quelle di Simone fino alla sua r156 |
+| Aspetto | di Gabriele, stile The Real World |
 | Esercizi, con descrizioni e video | presi da Simone col tasto «Prendi»; quelli aggiunti da Gabriele restano suoi |
 | Clienti | dalle cartelle di «Gestione clienti» (`clienti.py`), senza chiavi, oppure da Simone col tasto «Prendi»; quelli aggiunti da Gabriele restano suoi |
 | Task, resoconti, storie, spunte, piani dei clienti | solo di Gabriele |
 | Checklist, workout, dieta | solo di Gabriele: la checklist parte con dieci punti senza righe, workout e dieta partono vuoti |
-| Red Lines e scelte MED | le Red Lines partono vuote e si scrivono con la matita; le scelte MED partono generiche e si cambiano in `mio/persona.js` |
+| Red Lines e scelte MED | le Red Lines partono vuote e si scrivono con la matita; le scelte MED partono generiche e si cambiano in `app/persona.js` |
 
 «Prendi» va in un verso solo, da Simone a Gabriele, e solo quando si preme. Un esercizio che Gabriele ha cambiato non viene toccato.
 
@@ -20,7 +21,7 @@
 
 - App: `https://hsagency587.github.io/gwork-gabriele/`, online da venerdì 25 dicembre 2026.
 - Codice: `https://github.com/hsagency587/gwork-gabriele`, pubblico. I dati stanno cifrati sul ramo `task`.
-- L'app non segue più quella di Simone: resta com'è finché non la cambi tu. Quando mandi una modifica, GitHub la monta, la prova e la pubblica. Si vede in Actions > «Monta e pubblica».
+- L'app non segue più quella di Simone: resta com'è finché non la cambi tu. Quando mandi una modifica, GitHub la prova e la pubblica. Si vede in Actions > «Prova e pubblica».
 
 Sul PC di Gabriele: `git clone https://github.com/hsagency587/gwork-gabriele`, poi si apre Claude in quella cartella. Per mandare online le modifiche serve l'account GitHub hsagency587.
 
