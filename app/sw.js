@@ -6,7 +6,7 @@
    e i file si riscaricano tutti. Si alza quando un telefono resta indietro con
    una copia vecchia in cache. */
 importScripts('persona.js');
-const CACHE = 'gwork-gabriele-c023ff8b4a';
+const CACHE = 'gwork-gabriele-bf99502991';
 
 /* Il calendario non e` piu` un file del sito: sta su un altro dominio. Senza
    questa eccezione il service worker lo lascerebbe passare senza guardarlo, e

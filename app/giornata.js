@@ -483,7 +483,7 @@ render = function () {
     const b = sotto(k, i, !lavoro(t) && ap, !ro, true), chiu = lavoro(t) && chiusaS(k, t), nn = b.querySelectorAll('li:not(.str)').length;
     if (lavoro(t) && (nn || descr(k, t))) { li.classList.add(chiu && nn ? 'chiusa' : 'aperta'); r.querySelector('.ptime').dataset.n = nn; const q = r.querySelector('.pnome'); q.setAttribute('role', 'button'); if (nn) q.setAttribute('aria-expanded', apertaS(k, t)); }
     if (b.childNodes.length && !chiu) li.appendChild(b); if (conReview(k, t)) li.appendChild(rigaReview());
-    const rap = (PV.rapporti[k] || {})[t.id];
+    const rap = lavoro(t) ? '' : (PV.rapporti[k] || {})[t.id];      /* il rapporto di una sessione qui occuperebbe troppo: si legge aprendo la sessione, o nello Storico */
     if (rap && !chiu && (ap || allena(t))) li.appendChild(el('p', 'rap' + (ap ? '' : ' corto'), rap));
     list.appendChild(li); rows.push({ t: t, el: li, evs: g[i] });
   });
@@ -870,7 +870,7 @@ function puntiDel(k) {
       .concat(lavoro(t) ? inVista(k, t).filter(r => c[chiaveNota(t.id, r)]).map(r => ({ nome: r, fatto: true })) : (PV.rapporti[k] || {})[t.id] && !allena(t) ? (t.nota || '').split('\n').filter(Boolean).map(r => ({ nome: r, fatto: !!c[chiaveNota(t.id, r)] })) : [])
       .concat(((PV.tolte[k] || {})[t.id] || []).map(n => ({ nome: n, tolta: true }))),
     eventi: ch[i].filter(e => !e.task && !e.mancata), rap: (PV.rapporti[k] || {})[t.id]
-  })).filter(p => !p.futuro || p.fatto);
+  })).filter(p => !p.futuro || p.fatto || p.rap);
 }
 const traccia = k => routineFor(k).length > 0 && (!!(checks[k] && Object.keys(checks[k]).length));
 const completo = k => { const y = tally(k); return y.total > 0 && y.done === y.total; };
@@ -1428,7 +1428,7 @@ function disSotto() {
     const ag = () => { const v = n.value.trim(); if (!v) return n.focus(); doppie = []; if (giaC(v, k, t)) return avvisa(doppie[0]); tstore.tasks.push({ id: newId(), nome: maiu(v), desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() }); salva(); const q = document.querySelector('.stv .nuova input'); if (q) q.focus(); };
     n.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ag(); } }); d.appendChild(n); d.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi')); box.appendChild(d);
   }
-  c.appendChild(box); if (conRap(t) && k <= oggiK()) c.appendChild(lavoro(t) ? bt('pb rapb', 'Rapporto' + ((PV.rapporti[k] || {})[t.id] ? ' ✓' : ''), () => { chiudiSotto(); apriRapporto(k, t); }, 're') : resoconto(k, t));
+  c.appendChild(box); if (lavoro(t) && (PV.rapporti[k] || {})[t.id]) c.appendChild(el('p', 'rapv', PV.rapporti[k][t.id])); if (conRap(t) && k <= oggiK()) c.appendChild(lavoro(t) ? bt('pb rapb', 'Rapporto' + ((PV.rapporti[k] || {})[t.id] ? ' ✓' : ''), () => { chiudiSotto(); apriRapporto(k, t); }, 're') : resoconto(k, t));
   postoSotto(); c.scrollTop = y0;
 }
 /* ---- l'editor a mano ----
