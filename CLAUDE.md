@@ -5,7 +5,7 @@
 
 ## Come è fatta
 
-- `app/` è l'app, tutta. Si cambia lì, a mano. Non si monta più da quella di Simone: è quella con lo stile The Real World fatto con Gabriele, più le funzioni di Simone fino alla sua r156 (domenica 27 dicembre 2026).
+- `app/` è l'app, tutta. Si cambia lì, a mano. Non si monta più da quella di Simone: è quella con lo stile The Real World fatto con Gabriele, più le funzioni di Simone fino alla sua r159 (domenica 27 dicembre 2026).
 - Colori e misure stanno in `app/tema.css`, le forme in `app/pezzi.css`, la giornata in `app/giornata.css` e `app/giornata.js`.
 - Nome, deposito e scelte MED: `app/persona.js`.
 

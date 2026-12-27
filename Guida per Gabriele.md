@@ -7,7 +7,7 @@
 
 | Cosa | Com'è |
 |---|---|
-| Funzioni | quelle di Simone fino alla sua r156 |
+| Funzioni | quelle di Simone fino alla sua r159 |
 | Aspetto | di Gabriele, stile The Real World |
 | Esercizi, con descrizioni e video | presi da Simone col tasto «Prendi»; quelli aggiunti da Gabriele restano suoi |
 | Clienti | dalle cartelle di «Gestione clienti» (`clienti.py`), senza chiavi, oppure da Simone col tasto «Prendi»; quelli aggiunti da Gabriele restano suoi |

@@ -694,13 +694,16 @@ const giorniS = () => [0, 1, 2, 3, 4, 5, 6, 7].map(n => kPiu(oggiK(), n)).filter
 function selDi(id, piu) { const sel = new Map(giorniS().map(k => [k, new Set()])); if (piu && !sel.has(piu.k)) sel.set(piu.k, new Set()); for (const y of id ? serieDi(id) : []) if (y.giorno && sel.has(y.giorno)) for (const g of gwsDi(y.gws)) sel.get(y.giorno).add(g); if (piu) sel.get(piu.k).add(piu.g); return sel; }
 /* un giorno per riga, le sue sessioni accanto: un tocco accende, un altro spegne */
 const corteS = n => n.replace(/^Golden Hour$/i, 'Golden').replace(/^Easiest G-?\s?Work Session$/i, 'Easiest').replace(/\s*G-?\s?Work\b/i, m => (/^G/i.test(m.trim()) && /^G-?\s?Work\s+Session/i.test(n) ? '' : ' GW')).replace(/^\s*Session /i, 'S. ').replace(/ Sess(?:ion)?\.?$/i, '').trim();
-function grigliaSess(sel, cambia) {
-  const l = el('div', 'psl'), o = oggiK();
+/* chiusi = nell'editor: si vedono oggi, domani e dopodomani, gli altri giorni stanno in una tendina */
+function grigliaSess(sel, cambia, chiusi) {
+  const l = el('div', 'psl'), o = oggiK(), ult = kPiu(o, 2), piu = el('div', 'psaltri'), tn = bt('pstog', '', () => { piu.hidden = !piu.hidden; dice(); }); tn.type = 'button'; piu.hidden = true;
+  const dice = () => { const n = [...sel].reduce((a, [k, q]) => a + (k > ult ? q.size : 0), 0); tn.textContent = 'Altri giorni'; if (n) tn.appendChild(el('em', null, n + (n === 1 ? ' scelta' : ' scelte'))); tn.appendChild(el('i', null, piu.hidden ? '▾' : '▴')); tn.setAttribute('aria-expanded', !piu.hidden); };
   for (const [k, q] of sel) {
     const v = routineFor(k).filter(lavoro); if (!v.length) continue; const r = el('div', 'psr'), w = el('div', 'psc'); r.appendChild(el('b', null, k === o ? 'Oggi' : k === kPiu(o, 1) ? 'Domani' : maiu(corto(k).split(' ').slice(0, 2).join(' '))));
-    for (const t of v) { const b = bt('chip', corteS(nomeTappa(t)), () => { if (q.has(t.gws)) q.delete(t.gws); else q.add(t.gws); dis(); cambia(); }, null, nomeTappa(t) + ', ' + lungo(k)), dis = () => { const su = q.has(t.gws); b.classList.toggle('sel', su); b.setAttribute('aria-pressed', su); }; b.type = 'button'; dis(); w.appendChild(b); }
-    r.appendChild(w); l.appendChild(r);
+    for (const t of v) { const b = bt('chip', corteS(nomeTappa(t)), () => { if (q.has(t.gws)) q.delete(t.gws); else q.add(t.gws); dis(); dice(); cambia(); }, null, nomeTappa(t) + ', ' + lungo(k)), dis = () => { const su = q.has(t.gws); b.classList.toggle('sel', su); b.setAttribute('aria-pressed', su); }; b.type = 'button'; dis(); w.appendChild(b); }
+    r.appendChild(w); (chiusi && k > ult ? piu : l).appendChild(r);
   }
+  if (piu.childNodes.length) { dice(); l.appendChild(tn); l.appendChild(piu); }
   return l;
 }
 function scegliSessioni(id, prima) {
@@ -741,7 +744,7 @@ menuDalMenu = (id, b) => { const x = rigaMenu(id); if (!x) return; if (x.evento)
   const pieni = () => [...sel].filter(([, v]) => v.size);
   openEditor = (id, q) => {
     _oe(id, q); z.textContent = ''; sel = null; if (!ed || ed.evento) return; sel = selDi(ed.id, null); if (ed.giorno && sel.has(ed.giorno)) for (const g of ed.gws) sel.get(ed.giorno).add(g);
-    z.appendChild(grigliaSess(sel, () => { const p = pieni(), mio = p.find(([k]) => k === ed.giorno) || p[0]; ed.giorno = mio ? mio[0] : null; ed.gws = mio ? [...mio[1]].sort((a, b) => a - b) : []; paintEditor(); }));
+    z.appendChild(grigliaSess(sel, () => { const p = pieni(), mio = p.find(([k]) => k === ed.giorno) || p[0]; ed.giorno = mio ? mio[0] : null; ed.gws = mio ? [...mio[1]].sort((a, b) => a - b) : []; paintEditor(); }, true));
   };
   F.addEventListener('submit', () => { chi = sel && ed && !ed.evento ? { id: ed.id, n: tstore.tasks.length, sel: sel } : null; }, true);
   F.addEventListener('submit', () => setTimeout(() => {
@@ -1176,7 +1179,7 @@ function sessGiorno(k) {
       li.appendChild(el('span', 'x', e.task ? e.task.nome : e.mancata ? e.mancata.nome : e.title)); if (!e.task && !e.mancata) li.appendChild(el('b', 'ptime', txtB(e.txt.split('–')[0])));
       if (o) li.appendChild(el('b', 'ptime', oraT(o)));
       if (e.task) {
-        li.addEventListener('click', () => apriSotto(k, t.id));
+        li.addEventListener('click', () => openEditor(e.task.id));      /* la task si apre subito nel suo editor */
         const x = bt('tk canc', '×', ev => { ev.stopPropagation(); const f = foto(), y = findTask(e.task.id); if (!y) return; togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; salvaTutto(); annullabile('Eliminata: ' + y.nome, f); }, null, 'Elimina la task: ' + e.task.nome); li.appendChild(x);
       }
       const mio = !e.task && !e.mancata && PV.eventi.find(y => y.id === e.evId); if (mio) li.appendChild(bt('tk canc', '×', ev => { ev.stopPropagation(); togliImpegno(mio.id); }, null, 'Togli ' + mio.title));
@@ -2842,6 +2845,7 @@ function azApp(s, ctx) {
       const g = giornoIn(c), k = g ? g.k : ctx.k && ctx.k >= oggiK() ? ctx.k : oggiK(), sl = /\bsecond[oa]\b|\bmed 2\b/i.test(c) ? 1 : /\bprim[oa]\b|\bmed 1\b/i.test(c) ? 0 : null;
       if (via) return az('Torna il workout, ' + quandoP(k), () => { for (const i of sl == null ? [0, 1] : [sl]) mettiMed(k, i, ''); });
       if (n) return az('MED ' + (n[0] + 1) + ': ' + n[1] + ', ' + quandoP(k), () => mettiMed(k, n[0], n[1]));
+      const soli = v.filter(y => y[0] === sl); if (soli.length === 1) return az('MED ' + (sl + 1) + ': ' + soli[0][1] + ', ' + quandoP(k), () => mettiMed(k, sl, soli[0][1]));
       const a = az('MED di ' + quandoP(k) + ': quale?', () => mettiMed(k, a.sel[0], a.sel[1]), { sel: null, scelte: v.filter(y => sl == null || y[0] === sl).map(y => [y[1], y]) }); return a;
     } }
   /* i clienti */
@@ -3458,7 +3462,6 @@ async function correggi(g, c, st) {
 }
 
 /* ------------------------------------------------------------------ MED --- */
-const dlgM = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'med'; document.body.appendChild(d); return d; })();
 /* la scelta di un giorno, senza domande: la usa anche il widget (collega.js). v vuoto = torna il workout */
 const mettiMed = (k, slot, v) => {
   const s = slot ? 1 : 0, m = PV.med = PV.med || {}, g = m[k] = m[k] || {}; if (v && !MED[s].some(x => x[1].includes(v))) return false;
@@ -3466,15 +3469,9 @@ const mettiMed = (k, slot, v) => {
   (PV.sts = PV.sts || {})[k + '|med:' + s] = Date.now(); salvaPV(); return true;   /* l'ora: fra app e widget vince la scelta piu' nuova */
 };
 window.medOggi = slot => medDi(oggiK(), slot);
-window.apriMed = (slot, nome) => {
-  const k = oggiK(), s = slot ? 1 : 0, ora = medDi(k, s), box = el('div', 'chiusura-box'), z = el('div', 'chiusura-btn'); dlgM.textContent = ''; dlgM.appendChild(box);
-  const metti = v => {
-    const f = foto(); mettiMed(k, s, v); dlgM.close(); tutto(); paintW(); annullabile(v ? 'Oggi: ' + v : 'Torna il workout di oggi', f);
-  };
-  const h = el('div', 'vtit'); h.appendChild(el('h2', 'chiusura-tit', 'MED ' + (s + 1))); h.appendChild(el('span', null, 'solo oggi, al posto di ' + (WK.workoutDi(tstore.wk, k, slot) || nome))); box.appendChild(h);
-  for (const [q, l] of MED[s]) { box.appendChild(el('p', 'commento-lab', q)); const c = el('div', 'chips'); for (const v of l) { const b = bt('chip' + (v === ora ? ' sel' : ''), v, () => metti(v)); b.setAttribute('aria-pressed', v === ora); c.appendChild(b); } box.appendChild(c); }
-  z.appendChild(bt('btn', 'Annulla', () => dlgM.close())); if (ora) z.appendChild(bt('btn', 'Torna al workout', () => metti(''))); box.appendChild(z); dlgM.showModal();
-};
+/* si sceglie dentro la tabella del workout (workout/giornata.js). Con una scelta sola MED la mette subito; ripremuto rimette il workout */
+window.medScelte = slot => MED[slot ? 1 : 0];
+window.scegliMed = (slot, v) => { const f = foto(); if (!mettiMed(oggiK(), slot, v)) return; tutto(); paintW(); annullabile(v ? 'Oggi: ' + v : 'Torna il workout di oggi', f); };
 
 /* ------------------------------------------------------------ si parte --- */
 vista = 'day'; paintVista(); paintMod();

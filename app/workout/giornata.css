@@ -329,3 +329,8 @@ html.incard #wlist .grpbox,html.incard #wlist .contimer .tabc{background:var(--b
 #wlist .tab-i .eti>.desfrec{position:static;flex:none;margin:0 4px 0 0}
 #wlist .tab-i .condesc:not(.capo):not(.recgiu){padding-right:16px}
 #wlist .tab-i .condesc:not(.capo):not(.recgiu):has(>.val.contempo),#wlist .tab-i .tabr:not(.capo):not(.recgiu):has(>.val.contempo){padding-right:8px}
+
+/* ---------- 8. quale MED: si sceglie dentro la tabella; intanto gli esercizi non si vedono ---------- */
+#wlist .mscelta>:not(.schcapo):not(.medq){display:none!important}
+#wlist .medq{display:grid;gap:9px;padding:2px 0 4px}#wlist .medq p{margin:0 0 2px 9px;font-size:var(--t-s);font-weight:700;color:var(--text-secondary)}
+#wlist .medv{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 18px;border:0;border-radius:var(--r-riga);background:var(--fondo-riga);box-shadow:var(--rilievo),inset 0 0 0 1.5px var(--accent);text-align:left;font:inherit;font-size:var(--t-b);font-weight:700;color:var(--text-primary);cursor:pointer}#wlist .medv small{flex:0 0 58px;font-size:var(--t-s);font-weight:800;color:var(--accent)}#wlist .medv:active{transform:translateY(2px)}

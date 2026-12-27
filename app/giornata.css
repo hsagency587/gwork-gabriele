@@ -729,3 +729,10 @@ body.fissa #list.cal{margin:14px 16px 0 6px}
 .tendmenu.sale{position:fixed;margin:0;width:max-content;min-width:170px;max-width:min(78vw,300px);max-height:min(60dvh,440px);padding:6px;border-radius:var(--r-pannello)}.tendmenu.sale::before,.tendmenu.sale .tendtesta{display:none}.tendmenu.sale::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 .tendmenu.sale .tendrow{min-height:48px;padding:0 14px}
 @media(min-width:1000px){#drawer>.switches{right:20px;bottom:18px;max-width:calc(100% - 40px)}#drawer .drawer-list{padding-bottom:84px}}
+
+/* ---------- 16. Programma: quadretti alti sul telefono, il numero piccolo; nel giorno aperto il numero non c'e' ---------- */
+.gq .gc{font-size:10px;font-weight:700}.gr.on .gq .gc,#pag .gap .se .nq{display:none}.gap .se .pr{padding-left:18px}
+@media(max-width:999px){.gri .gq{min-height:76px}.gq .gn,.gq small{-webkit-line-clamp:3}}
+/* ---------- 17. la task: i giorni dopo dopodomani in una tendina ---------- */
+.pstog{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border-top:1px solid var(--border-subtle);font-size:var(--t-s);font-weight:700;color:var(--text-secondary);text-align:left}.pstog em{font-style:normal;color:var(--accent)}.pstog i{margin-left:auto;font-style:normal;color:var(--text-muted)}.psaltri[hidden]{display:none}
+.gap .se .bul{padding-left:26px}@media(max-width:379px){.gap .se>.pr:has(.dpool) .ptime{margin-left:0}}
