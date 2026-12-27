@@ -391,6 +391,7 @@ body:has(#drawer .nuovariga) .cmp{visibility:hidden}
 /* Impostazioni */
 .imp{min-height:58px;margin:0 0 10px;padding:6px 10px 6px 20px;font-size:var(--t-b);font-weight:700}
 .imp em{padding-right:8px}
+a.imp{color:inherit;text-decoration:none}.svil[hidden]{display:none}
 .imp .seg{flex:0 1 auto}.imp .seg button{min-height:34px;font-size:var(--t-s);white-space:nowrap}
 .imp.tinta{padding:16px 20px 20px;border-radius:var(--r-foglio)}
 /* «Altezza schede»: nome e percentuale sopra, la barra sotto */
@@ -402,7 +403,7 @@ body:has(#drawer .nuovariga) .cmp{visibility:hidden}
 .tinte{grid-template-columns:repeat(auto-fill,minmax(38px,1fr));justify-items:center;gap:14px 6px;margin-top:14px}
 .tin{width:36px;height:36px;border:0;box-shadow:inset 0 0 0 1px var(--border-strong)}.tin.on{box-shadow:0 0 0 3px var(--bg-surface-elevated),0 0 0 6px var(--text-primary)}
 .rota{margin:0 0 10px;border:0;border-radius:var(--r-foglio);background:var(--fondo-riga);box-shadow:var(--rilievo)}
-.pagc>.grp{margin:22px 4px 8px;padding:0;font-size:var(--t-s);font-weight:700;letter-spacing:0;color:var(--text-muted)}
+.pagc>.grp,.svil>.grp{margin:22px 4px 8px;padding:0;font-size:var(--t-s);font-weight:700;letter-spacing:0;color:var(--text-muted)}
 .chvt em{font-size:var(--t-xs);font-weight:600}
 .imp.chv>span{flex:0 0 96px;font-size:.875rem}
 .chv .campo{height:42px;border-radius:var(--r-pill);padding:0 16px;font-size:.875rem}
@@ -486,7 +487,7 @@ body:has(#drawer.open) .undo,body:has(#drawer.open) .avvisa{margin-bottom:58px}b
   body:has(#drawer .nuovariga) .cmp{visibility:visible}
   .chiusura-box,#pesca .chiusura-box{padding:24px 22px 20px}
   /* il mouse sopra */
-  .btn:hover,.pb:hover,.chip:hover,.nav:hover,.menu:hover,.ind:hover:not(:disabled),.plus:hover,.trow:hover,.storia:hover,button.imp:hover,.grproot:hover,.cg:hover:not(:disabled),.undob:hover,.bolla:hover{filter:var(--luce);cursor:pointer}
+  .btn:hover,.pb:hover,.chip:hover,.nav:hover,.menu:hover,.ind:hover:not(:disabled),.plus:hover,.trow:hover,.storia:hover,button.imp:hover,a.imp:hover,.grproot:hover,.cg:hover:not(:disabled),.undob:hover,.bolla:hover{filter:var(--luce);cursor:pointer}
   .pnav button:hover:not(.on),.pickrow:hover,.tendrow:hover,.pmenu button:hover,.grpfiglio:hover{background:var(--bg-hover)}
   .seg button:hover,.viste button:hover,.vpc button:hover{color:var(--text-primary)}
   .vpc button:hover:not([aria-pressed=true]){background:none}.tk:hover{background:var(--bg-hover)}

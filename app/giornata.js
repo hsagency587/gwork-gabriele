@@ -804,7 +804,7 @@ const VOCI = [['storico', 'Storico', 'st'], ['review', 'Weekly Review', 'rv'], [
   nav.appendChild(el('hr')); for (const [id, t, i] of VOCI) v(id, t, i, () => apriVoce(id)).classList.add('solopc');
   document.body.appendChild(nav);
 })();
-const apriVoce = n => { if (n === 'review') revPasso = 0; cambia(n); };
+const apriVoce = n => { svAp = false; if (n === 'review') revPasso = 0; cambia(n); };
 function vaiOggi() { if (viewKey !== oggiK()) $('dateBtn').click(); else scrollTo({ top: 0 }); }
 /* «Programma»: la settimana e le task di domani, in due linguette. Si riapre sull'ultima guardata */
 const PROG = ['settimana', 'domani']; let progr = 'settimana';
@@ -1076,10 +1076,12 @@ const PAGINE = {
     sceltaAltezza(c);
     sceltaTinta(c);
     scelta('Scala di grigi', [['Sì', true], ['No', false]], html.classList.contains('grigio'), x => html.classList.toggle('grigio', x));
-    const riga = (t, f) => { const b = bt('imp', '', f); b.appendChild(el('span', null, t)); b.appendChild(el('em', null, '›')); c.appendChild(b); };
-    chiaviImp(c); comuneImp(c); caricaImp(c);
-    riga('Guarda il widget', () => vai('widget'));
-    riga('Cancella tutto lo storico', chiediStorico);
+    const riga = (t, f, dove) => { const b = bt('imp', '', f); b.appendChild(el('span', null, t)); b.appendChild(el('em', null, '›')); (dove || c).appendChild(b); };
+    comuneImp(c); caricaImp(c);
+    { const a = el('a', 'imp giuw'); a.href = 'G-Work-Widget.apk'; a.setAttribute('download', 'G Work Widget Gabriele.apk'); a.appendChild(el('span', null, 'Scarica il widget')); a.appendChild(el('em', null, '↓')); c.appendChild(a); }
+    /* chiavi e storico stanno chiusi: si toccano di rado */
+    const z = el('div', 'svil'), s = bt('imp', '', () => { svAp = !svAp; dice(); }), fr = el('em'), dice = () => { z.hidden = !svAp; fr.textContent = svAp ? '▴' : '▾'; s.setAttribute('aria-expanded', svAp); };
+    s.appendChild(el('span', null, 'Sviluppatore')); s.appendChild(fr); c.appendChild(s); c.appendChild(z); chiaviImp(z); riga('Cancella tutto lo storico', chiediStorico, z); dice();
     if (window.PROVA) riga('Ricomincia la prova da capo', () => { localStorage.removeItem('prova-ver'); localStorage.removeItem('prova-bozza'); location.reload(); });
     
   },
@@ -1089,7 +1091,7 @@ const PAGINE = {
   }
 };
 /* le chiavi: Anthropic, GitHub e quella che cifra i dati. Nella prova stanno a parte, e serve solo quella di Anthropic: senza, dalla prova non esce niente */
-const CHIAVI_KEY = 'prova-chiavi';
+const CHIAVI_KEY = 'prova-chiavi'; let svAp = false; window.apriChiavi = () => { svAp = true; vai('impostazioni'); };
 /* cancella i giorni prima di oggi: spunte, resoconti, pareri, esiti, task fatte e saltate. Oggi, la routine, le task da fare, le
    storie e i clienti restano. PV.sts resta: dice al widget quali spunte ha gia' passato, se no le rimetterebbe */
 function haStorico() { const o = oggiK(), p = x => Object.keys(x || {}).some(k => k < o); return [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.pareri, PV.pareriS].some(p) || Object.keys(PV.esiti).concat(Object.keys(PV.evst)).some(id => !evOggi().has(id)); }
@@ -3083,7 +3085,7 @@ function senzaTemp(c, t) { if (!t || !c || c.base || c.tipo === 'programma' || c
 /* senza la chiave di Anthropic il campo capisce solo le frasi semplici: lo dice, e porta dove si mette */
 function senzaChiave(v) {
   if (window.PROVA || !window.VoceIA || VoceIA.pronta() || v.scritto != null || restaQui(v.c)) return;
-  dire('Manca la chiave Anthropic: capisco solo frasi semplici', { male: true, nome: 'Mettila', fa: () => { dire(''); vai('impostazioni'); } });
+  dire('Manca la chiave Anthropic: capisco solo frasi semplici', { male: true, nome: 'Mettila', fa: () => { dire(''); apriChiavi(); } });
 }
 function gira() {
   if (cm.va || !cm.coda.length) return; const v = cm.coda[0]; v.t = senzaTemp(v.c, v.t); const avanti = () => { cm.coda.shift(); salvaB(); };

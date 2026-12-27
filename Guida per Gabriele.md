@@ -27,7 +27,7 @@ Sul PC di Gabriele: `git clone https://github.com/hsagency587/gwork-gabriele`, p
 
 ## 2. Le chiavi (Gabriele)
 
-Si scrivono nell'app, nelle Impostazioni, su ogni apparecchio. Si tengono in Bitwarden.
+Si scrivono nell'app, in Impostazioni > «Sviluppatore», su ogni apparecchio. Si tengono in Bitwarden.
 
 - **GitHub**: un token «fine-grained», creato dall'account hsagency587, solo per `gwork-gabriele`, permesso *Contents: Read and write*. Obbligatoria.
 - **Crittografia**: una parola lunga scelta da lui, diversa da quella di Simone. Obbligatoria: senza, l'app non salva. Se si perde, i dati non si aprono più.
@@ -65,7 +65,7 @@ Gabriele manda tutto all'IA, che prepara un file; lui lo carica da Impostazioni 
 ## 6. Telefono e widget
 
 - App: aprire l'indirizzo con Chrome > menu > Installa app.
-- Widget: installare `G Work Widget Gabriele 1.apk`, poi scrivere nel widget le chiavi Crittografia e GitHub.
+- Widget: sul telefono, Impostazioni > «Scarica il widget». Si apre il file scaricato e si installa, poi si scrivono nel widget le chiavi Crittografia e GitHub.
 
 ## Per l'IA
 
