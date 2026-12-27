@@ -31,7 +31,7 @@ Si scrivono nell'app, nelle Impostazioni, su ogni apparecchio. Si tengono in Bit
 
 - **GitHub**: un token «fine-grained», creato dall'account hsagency587, solo per `gwork-gabriele`, permesso *Contents: Read and write*. Obbligatoria.
 - **Crittografia**: una parola lunga scelta da lui, diversa da quella di Simone. Obbligatoria: senza, l'app non salva. Se si perde, i dati non si aprono più.
-- **Groq** e **Anthropic**: per la voce. Senza Groq scrive il browser; senza Anthropic capiscono le regole semplici.
+- **Anthropic**: per capire quello che si detta. Senza, capiscono le regole semplici.
 
 ## 3. Clienti ed esercizi
 

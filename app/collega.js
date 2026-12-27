@@ -251,7 +251,8 @@
   }
 
   /* ---- le chiavi delle Impostazioni ---- */
-  const LS = { groq: 'gwgab-groq-v1', anthropic: 'gwgab-anthropic-v1', github: TOKEN_KEY, dati: CHIAVE_KEY };
+  try { localStorage.removeItem('gwgab-groq-v1'); } catch (e) { /* niente */ }      /* la chiave di Groq non serve piu': via dal telefono */
+  const LS = { anthropic: 'gwgab-anthropic-v1', github: TOKEN_KEY, dati: CHIAVE_KEY };
   window.chiaviVere = {
     leggi: id => { try { return localStorage.getItem(LS[id]) || ''; } catch (e) { return ''; } },
     scrivi: (id, v) => {
