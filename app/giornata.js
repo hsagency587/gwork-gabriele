@@ -2230,7 +2230,7 @@ const CONGG = new RegExp('(?:^|[^a-zà-ú])(?:' + GG.join('|') + ')(?![a-zà-ú]
 let soloSett = false, baseNo = false;      /* baseNo: scritto fuori dall'editor: la Routine fissa non si tocca mai */
 function azCambio(txt, k, detto, frase, fn, vv) {
   const a = { txt: txt, sel: null }, m = TEMPO.exec(frase); let n = 0; const sc = modL && !pagina && modL.k === k && !(detto && giornoIn(frase)) ? quale(k) : '', uno = lungo(k).split(' ')[0], blocca = baseNo && !inBase; n = m && m[1] ? Math.max(2, Math.min(26, NUMS[m[1].toLowerCase()] || +m[1])) : sc === 'n' ? vale.n : 0;
-  let v = vv || (m ? (n ? 'n' : 'w') : PERSEMPRE.test(frase) ? (/\b(?:tutti i giorni|ogni giorno)\b/i.test(frase) ? 't' : CONGG.test(frase) ? 'o' : 's') : inBase ? (/\b(?:oggi|domani|dopodomani)\b/i.test(frase) ? 'g' : CONGG.test(frase) ? 'o' : 's') : sc || (detto ? 'g' : ''));   /* con la matita aperta vale quello scelto in alto */
+  let v = vv || (m ? (n ? 'n' : 'w') : PERSEMPRE.test(frase) ? (/\b(?:tutti i giorni|ogni giorno)\b/i.test(frase) ? 't' : CONGG.test(frase) ? 'o' : 's') : inBase ? (/\b(?:oggi|domani|dopodomani)\b/i.test(frase) ? 'g' : CONGG.test(frase) ? 'o' : 's') : sc || (detto || blocca ? 'g' : ''));   /* se non dice per quanto vale quel giorno solo, senza chiedere: la base non si tocca. Con la matita aperta vale quello scelto in alto */
   /* «sempre» e «tutti i giorni» valgono questa settimana, «ogni martedì» quattro settimane: la base resta com'e' */
   if (blocca && BASE(v)) { n = v === 'o' ? 4 : 0; v = v === 'o' ? 'n' : 'w'; }
   if (v) a.txt += ' · ' + ({ g: 'solo ' + quandoP(k), n: 'per ' + n + ' settimane', w: 'questa settimana', s: 'sempre', t: 'tutti i giorni', o: 'ogni ' + uno })[v];
@@ -3080,9 +3080,14 @@ function manda() {
    fissa ogni cambio e' gia' temporaneo, quindi si toglie dalla frase */
 const TEMPO_P = /(?<![a-zà-ú])(?:(?:è|e'|fai|fammi|metti|fare|crea|aggiungi|come|una|la|un|il|questa|questo)\s+)*(?:(?:routine|modifica|cambio|checklist|variazione)\s+temporane[aoie]|in\s+modo\s+temporaneo|temporaneamente)(?![a-zà-ú])\s*[:,.;\-–]?\s*/gi;
 function senzaTemp(c, t) { if (!t || !c || c.base || c.tipo === 'programma' || c.tipo === 'rapporto' || eStorie(c)) return t; const r = t.replace(TEMPO_P, ' ').replace(/\s+([,.;])/g, '$1').replace(/^[\s,.;:]+/, '').replace(/[ \t]{2,}/g, ' ').trim(); return r || t; }
+/* senza la chiave di Anthropic il campo capisce solo le frasi semplici: lo dice, e porta dove si mette */
+function senzaChiave(v) {
+  if (window.PROVA || !window.VoceIA || VoceIA.pronta() || v.scritto != null || restaQui(v.c)) return;
+  dire('Manca la chiave Anthropic: capisco solo frasi semplici', { male: true, nome: 'Mettila', fa: () => { dire(''); vai('impostazioni'); } });
+}
 function gira() {
   if (cm.va || !cm.coda.length) return; const v = cm.coda[0]; v.t = senzaTemp(v.c, v.t); const avanti = () => { cm.coda.shift(); salvaB(); };
-  if (eParere(v.c, v.t) || eRacconto(v.c, v.t) || restaQui(v.c) || togliMio(v.c, v.t) || incastro(v.c, v.t) || !(window.VoceIA && VoceIA.capisce(v.c))) { avanti(); applica(v, () => regole(v.c, v.t)); return gira(); }
+  if (eParere(v.c, v.t) || eRacconto(v.c, v.t) || restaQui(v.c) || togliMio(v.c, v.t) || incastro(v.c, v.t) || !(window.VoceIA && VoceIA.capisce(v.c))) { avanti(); applica(v, () => regole(v.c, v.t)); senzaChiave(v); return gira(); }
   cm.va = v; const fine = f => { if (cm.va !== v) return; cm.va = null; if (cm.detto === 'va') dire(''); avanti(); f(); disCampo(); gira(); setTimeout(riportaFrasi, 80); };
   const va = t => { if (cm.va === v) dire(t, { va: true, tipo: 'va', nome: 'Ferma', fa: () => fine(() => ritorna(v, '')) }); }; va('Capisco…');
   VoceIA.chiedi(v.c, v.t, { passo: (n, tot) => va(tot > 1 ? 'Capisco… ' + n + ' di ' + tot : 'Capisco…') }).catch(e => { console.error(e); return { ko: 'la risposta non è valida' }; }).then(async r => {
@@ -3179,8 +3184,15 @@ function incastro(ctx, t, largo) {
 }
 const taglio_ = x => x.replace(/\s+/g, ' ').trim().replace(/[.,;:]+$/, '').slice(0, 60), DOPO_ = /\b(?:togli|cancella|elimina|rimuovi|sposta|salta|al\s+posto|invece|anticipa|posticipa|accorcia|allunga)\b/i;
 const RACC = /^\W*(?:\S+\s+){0,3}?(?:storia|racconto|resoconto|rapporto|esito|diario)(?![a-zà-ú])/i;   /* un racconto o un resoconto resta com'e' scritto */
+/* «domani come workout fai Fascia 1», «cambia il secondo workout di oggi con Cali 2»: solo quel giorno, la settimana dei workout resta */
+function workoutGiorno(ctx, t) {
+  if (!/\b(?:workout|allenamento)\b/i.test(t) || !/\b(?:oggi|stasera|domani|dopodomani)\b/i.test(t) || !/\b(?:come|fai|faccio|fare|metti\w*|cambia\w*|sostituisci|al\s+posto|invece)\b/i.test(t) || /\b(?:crea|elimina|rinomina|aggiungi|sempre|ogni)\b/i.test(t)) return null;
+  const g = giornoIn(t), k = g ? g.k : oggiK(), n = nomiSch(tstore.wk.schede), c = norma(t), resto = t.replace(g ? g.m : /$^/, ' ').replace(/\b(?:cambia|sostituisci|metti|fai|faccio|fare|come|con|il|di|del|primo|secondo|workout|allenamento|al\s+posto|invece|oggi)\b/gi, ' ').replace(/\s+/g, ' ').trim(), pz = norma(resto).split(' ').filter(Boolean), nome = n.filter(x => c.includes(norma(x))).sort((a, b) => b.length - a.length)[0] || (pz.length && n.filter(x => { const w = norma(x).split(' '); return pz.every(q => w.includes(q)); }).sort((a, b) => a.length - b.length)[0]) || migliore(n, x => x, resto); if (!nome) return null;
+  const l = routineFor(k).filter(allena), s = /\bsecond[oa]\b/i.test(t) ? 1 : 0; if (!l.some(x => (x.slot ? 1 : 0) === s)) return null;
+  return [{ txt: 'Workout ' + (s + 1) + ' di ' + quandoP(k) + ': ' + nome, fai: () => mettiMed(k, s, nome) }];
+}
 function regole_(ctx, t) {
-  const tutta = t;
+  const tutta = t; { const w = !ctx.solo && !ctx.base && workoutGiorno(ctx, t); if (w) return w; }
   const p = ctx.k && ctx.id ? puntoDi(ctx.k, ctx.id) : null, T = ctx.tipo, fine = az => { if (az.esi) az = [azEsito(az.esi.ctx, az.esi.t)]; return conFrase(az.length ? az : [ko('Non ho capito')], tutta); };
   if (eParere(ctx, t)) return fine(azParere(t, ctx)); if (T === 'piano' && ctx.solo) return fine(azPianoCl(inFila(t), ctx));
   if (eRacconto(ctx, t)) return azStoria(ctx, t); if (T === 'rapporto') return azRapporto(t, ctx);
@@ -3379,7 +3391,7 @@ function differenze(g) {
     if (uguali(v.p.evst[ev], PV.evst[ev]) && uguali(v.p.esiti[ev], PV.esiti[ev])) continue; const s = PV.evst[ev]; let k = null, e = null; for (let n = 1; n > -16 && !e; n--) { k = kPiu(oggiK(), n); e = childrenOf(k).flat().find(y => y.evId === ev); } if (!e) continue;
     di({ tipo: 'esito', segno: s && s.s === 'no' ? 'no' : 'ok', id: ev, k: k, p: pe(k, ev), nome: e.title, ora: !s ? '' : s.s === 'no' ? 'saltato' : 'fatto · ' + durataP(s.min), nota: PV.esiti[ev] || '', via: () => ricontaEv(k, ev, () => { mettiO(PV.evst, ev, v.p.evst[ev]); mettiO(PV.esiti, ev, v.p.esiti[ev]); }) });
   }
-  for (const k of chiaviDi(v.p.med, PV.med)) for (const i of [0, 1]) { const a = ((v.p.med || {})[k] || {})[i], b = ((PV.med || {})[k] || {})[i]; if (a !== b) { const t = routineFor(k).find(q => q.slot != null && (q.slot ? 1 : 0) === i); di({ tipo: 'med', segno: '~', k: k, p: t ? t.id : null, nome: b ? 'MED: ' + b : 'Torna il workout', nota: a ? 'era ' + a : '', via: () => mettiMed(k, i, a || '') }); } }
+  for (const k of chiaviDi(v.p.med, PV.med)) for (const i of [0, 1]) { const a = ((v.p.med || {})[k] || {})[i], b = ((PV.med || {})[k] || {})[i]; if (a !== b) { const t = routineFor(k).find(q => q.slot != null && (q.slot ? 1 : 0) === i); di({ tipo: 'med', segno: '~', k: k, p: t ? t.id : null, nome: b ? (MED[i].some(y => y[1].includes(b)) ? 'MED: ' : 'Workout: ') + b : 'Torna il workout', nota: a ? 'era ' + a : '', via: () => mettiMed(k, i, a || '') }); } }
   /* Red Lines, impostazioni, integratori */
   const R0 = Array.isArray(v.p.rosse) ? v.p.rosse : ROSSE, R1 = rosse(), rV = R0.filter(r => !R1.includes(r)), rN = R1.filter(r => !R0.includes(r)), rS = rV.length === rN.length, scriviR = l => { PV.rosse = l; if (uguali(l, R0)) mettiO(PV, 'rosse', v.p.rosse); paintRosse(true); };
   rN.forEach((r, i) => di({ tipo: 'rossa', segno: rS ? '~' : '+', g: 'Red Lines', nome: r, nota: rS ? 'era «' + rV[i] + '»' : '', via: () => scriviR(rS ? rosse().map(q => (q === r ? rV[i] : q)) : rosse().filter(q => q !== r)) }));
@@ -3553,7 +3565,7 @@ async function correggi(g, c, st) {
 /* ------------------------------------------------------------------ MED --- */
 /* la scelta di un giorno, senza domande: la usa anche il widget (collega.js). v vuoto = torna il workout */
 const mettiMed = (k, slot, v) => {
-  const s = slot ? 1 : 0, m = PV.med = PV.med || {}, g = m[k] = m[k] || {}; if (v && !MED[s].some(x => x[1].includes(v))) return false;
+  const s = slot ? 1 : 0, m = PV.med = PV.med || {}, g = m[k] = m[k] || {}; if (v && !MED[s].some(x => x[1].includes(v)) && !(tstore.wk.schede || {})[v]) return false;      /* un MED, o un altro workout per quel giorno solo */
   if (v) g[s] = v; else delete g[s]; if (!Object.keys(g).length) delete m[k]; prCache = {};
   (PV.sts = PV.sts || {})[k + '|med:' + s] = Date.now(); salvaPV(); return true;   /* l'ora: fra app e widget vince la scelta piu' nuova */
 };
