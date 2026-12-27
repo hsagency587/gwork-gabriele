@@ -20,7 +20,7 @@
 
 - App: `https://hsagency587.github.io/gwork-gabriele/`, online da venerdì 25 dicembre 2026.
 - Codice: `https://github.com/hsagency587/gwork-gabriele`, pubblico. I dati stanno cifrati sul ramo `task`.
-- Ogni tre ore GitHub guarda se Simone ha cambiato la sua app, la rimonta, la prova e la pubblica. La data di ogni giro si vede in Actions > «Aggiorna e pubblica».
+- L'app non segue più quella di Simone: resta com'è finché non la cambi tu. Quando mandi una modifica, GitHub la monta, la prova e la pubblica. Si vede in Actions > «Monta e pubblica».
 
 Sul PC di Gabriele: `git clone https://github.com/hsagency587/gwork-gabriele`, poi si apre Claude in quella cartella. Per mandare online le modifiche serve l'account GitHub hsagency587.
 

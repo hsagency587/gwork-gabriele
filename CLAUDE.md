@@ -1,21 +1,23 @@
 # G Work di Gabriele: istruzioni per il suo Claude
 
 - Cosa è: la G Work di Simone senza le sue cose personali. Gabriele la fa sua insieme a te. Parla in italiano semplice.
-- Ultimo aggiornamento: venerdì 25 dicembre 2026, Claude (Claude Code) sul PC di Simone, chiesto da Simone.
+- Ultimo aggiornamento: domenica 27 dicembre 2026, Claude (Claude Code) sul PC di Simone, chiesto da Simone: tolto l'aggiornamento automatico.
 
 ## Come è fatta
 
 | Parte | Cosa è | Si cambia? |
 |---|---|---|
 | `mio/` | le modifiche di Gabriele: `persona.js` (nome, deposito, scelte MED), `mio.css` (aspetto), `mio.js` (funzioni), icone con lo stesso nome | sì, qui |
-| `app/` | l'app montata: base di Simone + `aggiunte` + `mio` | mai a mano: si rifà da capo |
+| `app/` | l'app montata: base di Simone (la versione in `base.txt`) + `aggiunte` + `mio` | mai a mano: si rifà da capo |
 | `aggiunte/`, `costruisci.py` | la pulizia e i tasti «Prendi» e «Carica un file» | solo se un aggiornamento si ferma |
 
 Checklist, workout, dieta, Red Lines e clienti non stanno nel codice. Stanno nei dati dell'app, cifrati, e gli aggiornamenti non li toccano.
 
 ## Prima di ogni lavoro
 
-`python aggiorna.py`: prende l'ultima versione di Simone, ci rimette `mio`, prova tutto e lascia una riga in `aggiornamenti.log`. Servono Python 3.12, Node, git e Playwright con Chromium.
+`python aggiorna.py`: parte dalla versione di Simone scritta in `base.txt`, ci rimette `mio`, prova tutto e lascia una riga in `aggiornamenti.log`. Servono Python 3.12, Node, git e Playwright con Chromium.
+
+La base è ferma: le novità e le correzioni di Simone non arrivano più da sole. Lo ha deciso Simone, perché le due app ora sono diverse. Per prenderne una si scrive in `base.txt` il numero della sua versione, solo se Gabriele o Simone lo chiede.
 
 ## I lavori
 

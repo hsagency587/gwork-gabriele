@@ -1,12 +1,10 @@
-name: Aggiorna e pubblica
+name: Monta e pubblica
 
-# Ogni tre ore guarda se Simone ha cambiato la sua app. Se si', la rimonta senza le sue cose personali, ci rimette sopra
-# `mio`, la prova e la pubblica. Se una prova non passa il giro diventa rosso e online resta l'app di prima.
+# Parte quando si manda una modifica qui. Monta l'app dalla versione di Simone scritta in `base.txt`, che resta ferma, ci rimette
+# sopra `mio`, la prova e la pubblica. Se una prova non passa il giro diventa rosso e online resta l'app di prima.
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: '17 */3 * * *'
   workflow_dispatch:
 
 permissions:
