@@ -137,7 +137,7 @@ body:has(#stbv) .cmp{z-index:51}
 /* il resoconto capito: caselle grandi, conto e barra col segno del 75% */
 .rtit{display:flex;align-items:baseline;gap:10px}.rtit h2{flex:1;min-width:0;margin:0}.rtit small{margin-left:8px;font-size:13px;font-weight:500;color:var(--muted)}
 .rtit>b{font-size:17px;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}.rtit.preso>b{color:var(--accent)}
-.rvoci{max-height:56vh;margin:0 0 10px}.vaz.rvoci li{display:flex;align-items:center;padding:0;border-bottom:1px solid var(--line)}
+.rvoci{max-height:56vh;margin:0 0 10px}.vaz.rvoci li{display:flex;align-items:center;padding:0;border-bottom:1px solid var(--line)}.vaz.rvoci li.clin{padding:14px 0 5px}
 .rv{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:50px;padding:6px 0;text-align:left;font-size:16.5px;line-height:1.25;color:var(--muted)}
 .rv i{flex:0 0 26px;height:26px;border:2px solid var(--muted);border-radius:6px;display:grid;place-items:center;font:700 17px/1 system-ui;color:transparent}
 .rv span{flex:1;min-width:0;overflow-wrap:break-word}.rv em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--muted)}

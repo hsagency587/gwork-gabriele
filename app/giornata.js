@@ -10,7 +10,7 @@ const CHECK_VIS = true;
 /* ---------------------------------------------------------------- memoria --- */
 const PVK = window.PROVA ? 'prova-pv' : 'gwgab-pv-v1', BOZZAK = window.PROVA ? 'prova-bozza' : 'gwgab-bozza-v1';
 function normaPV(p) {
-  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO', 'cancl', 'giornate', 'forme', 'impG']) p[k] = p[k] || {};
+  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO', 'cancl', 'giornate', 'forme', 'impG', 'mieRev']) p[k] = p[k] || {};
   for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
   p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
   /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
@@ -1024,7 +1024,7 @@ function vistaSettimana(c) {
 /* Storico, Clienti: i problemi ancora aperti in cima, poi per ogni cliente le visibilita' e i problemi scritti nella review, dai piu' nuovi */
 const stCl = {};
 function vistaClienti(c) {
-  const v = CLIENTI.filter(mioCl).map(x => {
+  const v = CLIENTI.filter(x => x.mia || mioCl(x)).map(x => {
     const l = []; for (const p of pianiDi(x.id)) {
       for (const y of (p.visS || []).concat(p.visT ? [{ t: p.visT, q: p.visQ }] : [])) l.push({ g: 'v', t: y.t, q: y.q || p.dal });
       for (const y of p.probS || []) l.push({ g: 'p', t: y.t, q: y.q || p.dal, f: y.f });
@@ -1882,6 +1882,9 @@ for (const n of ['editor', 'pesca']) $(n).addEventListener('close', () => { if (
 /* tre gruppi: i miei, quelli in stand-by (PV.fermi: vecchi, per ora non pagano) e quelli che segue Gabriele
    (PV.spenti: tolti dalla bolla «Miei»), che nell'app non si vedono. Un cliente nuovo e' mio da solo. Task e dati restano sempre */
 const mioCl = x => !x.mia && !PV.spenti[x.id], attivo = x => mioCl(x) && !PV.fermi[x.id];
+/* le mie attivita' (HS Agency e le altre di My bus.) che voglio nella Weekly Review come un cliente: PV.mieRev[id] = 1, si accendono in
+   «Scegli i clienti» (Simone, 28 dicembre 2026). Il nome del campo e' lo stesso nelle due app: i dati passano dall'una all'altra */
+const inRev = x => (x.mia ? !!PV.mieRev[x.id] : attivo(x));
 const mettiFermo = (id, via) => { delete PV.spenti[id]; if (via) PV.fermi[id] = 1; else delete PV.fermi[id]; };
 /* dove si sceglie un cliente ci sono i miei e le mie attivita'; quello gia' scelto resta scritto */
 window.clienteVisto = c => c.mia || attivo(c) || !!(ed && ed.cliente === c.id);
@@ -1895,12 +1898,17 @@ function standby(c, scrivi) {
   n.addEventListener('keydown', e => { if (e.key === 'Enter') ag(); }); r.appendChild(n); r.appendChild(bt('tk', '', ag, 'pi', 'Aggiungi in stand-by')); c.appendChild(r);
 }
 const dlgA = (() => { const d = el('dialog', 'chiusura voce'); d.id = 'attivi'; document.body.appendChild(d); d.addEventListener('close', () => tutto()); return d; })();
-function scegliAttivi() {
+function scegliAttivi(mie) {      /* mie === true: dalla Weekly Review, in fondo anche le mie attivita' */
   const box = el('div', 'chiusura-box'), h = el('div', 'rtit'), n = el('b'), ul = el('ul', 'vaz rvoci'), v = CLIENTI.filter(x => !x.mia && (PV.spenti[x.id] || !PV.fermi[x.id])); h.appendChild(el('h2', 'chiusura-tit', 'Clienti gestiti da me')); h.appendChild(n); box.appendChild(h);
   const conta = () => { n.textContent = v.filter(attivo).length + ' su ' + v.length; };
   for (const x of v) {
     const li = el('li'), b = bt('rv', '', () => { if (attivo(x)) PV.spenti[x.id] = 1; else delete PV.spenti[x.id]; salvaPV(); dis(); }); b.setAttribute('role', 'checkbox'); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, x.nome));
     const dis = () => { li.className = attivo(x) ? 'si' : ''; b.setAttribute('aria-checked', attivo(x)); conta(); }; dis(); li.appendChild(b); ul.appendChild(li);
+  }
+  const m = mie === true ? CLIENTI.filter(x => x.mia) : []; if (m.length) ul.appendChild(el('li', 'clin')).appendChild(el('b', null, 'Le mie attività'));
+  for (const x of m) {
+    const li = el('li'), b = bt('rv', '', () => { if (inRev(x)) delete PV.mieRev[x.id]; else PV.mieRev[x.id] = 1; salvaPV(); dis(); }); b.setAttribute('role', 'checkbox'); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, x.nome));
+    const dis = () => { li.className = inRev(x) ? 'si' : ''; b.setAttribute('aria-checked', inRev(x)); }; dis(); li.appendChild(b); ul.appendChild(li);
   }
   box.appendChild(ul); const z = el('div', 'chiusura-btn'); z.appendChild(bt('btn btn-ok', 'Fine', () => dlgA.close())); box.appendChild(z); dlgA.textContent = ''; dlgA.appendChild(box); dlgA.showModal();
 }
@@ -2018,8 +2026,8 @@ function elencoCl(d, cl, t, l) {
   d.appendChild(u); if (quante < l.length) d.appendChild(bt('pb tclp', 'Altre ' + (l.length - quante), () => { tclAp[id] = true; tutto(); }));
 }
 function revClienti(c) {
-  const tc = CLIENTI.filter(x => !x.mia && (PV.spenti[x.id] || !PV.fermi[x.id])), sc = bt('pb scegli', 'Scegli i clienti', scegliAttivi); sc.appendChild(el('b', null, tc.filter(attivo).length + '/' + tc.length));
-  const v = CLIENTI.filter(attivo); if (!v.length) c.appendChild(el('p', 'nt', 'Nessun cliente attivo'));
+  const tc = CLIENTI.filter(x => (x.mia ? inRev(x) : PV.spenti[x.id] || !PV.fermi[x.id])), sc = bt('pb scegli', 'Scegli i clienti', () => scegliAttivi(true)); sc.appendChild(el('b', null, tc.filter(inRev).length + '/' + tc.length));
+  const v = CLIENTI.filter(attivo).concat(CLIENTI.filter(x => x.mia && inRev(x))); if (!v.length) c.appendChild(el('p', 'nt', 'Nessun cliente attivo'));
   for (const cl of v) {
     const ap = revCli === cl.id, p = pianoPrima(cl.id), o = pianoOra(cl.id), T = schedaCl(cl.id), su = T.tot ? T.fatte.length + ' su ' + T.tot : '', box = el('div', 'rc' + (ap ? ' ap' : '')), h = bt('rcl', '', () => { revCli = ap ? null : cl.id; visAp = null; tutto(); }); box.dataset.cl = cl.id;
     h.setAttribute('aria-expanded', ap); h.appendChild(el('span', 'pnome', cl.nome));
@@ -2116,7 +2124,7 @@ function azPianoCl(t, ctx) {
   }
   /* dentro un cliente, «programma per …» puo' nominarne un altro */
   const alt = /^(?:(?:ecco|fai|crea|segna|scrivi|nuovo)\s+)?(?:il\s+|un\s+)?(?:programma|piano)\s+(?:per|di|del|della|dello)\s+(?:il\s+)?(?:cliente\s+)?([^:,.;\n]{2,60})\s*:\s*/i.exec(t);
-  if (alt && !giornoIn(alt[1])) { const c = trovaCl(alt[1]), r = t.slice(alt[0].length); if (c) return azPianoCl(r, { id: c.id, nome: c.nome }); const a = { txt: 'Non trovo il cliente «' + alt[1].trim() + '». Il programma di chi?', sel: null, frase: t, scelte: CLIENTI.filter(attivo).map(x => [x.nome, x.id]), fai: () => { for (const y of azPianoCl(r, { id: a.sel })) if (pronta(y)) y.fai(); } }; return [a]; }
+  if (alt && !giornoIn(alt[1])) { const c = trovaCl(alt[1]), r = t.slice(alt[0].length); if (c) return azPianoCl(r, { id: c.id, nome: c.nome }); const a = { txt: 'Non trovo il cliente «' + alt[1].trim() + '». Il programma di chi?', sel: null, frase: t, scelte: CLIENTI.filter(inRev).map(x => [x.nome, x.id]), fai: () => { for (const y of azPianoCl(r, { id: a.sel })) if (pronta(y)) y.fai(); } }; return [a]; }
   const m = /\b(?:l'|il\s+)?obiettivo(?:\s+(?:è|e'|sarà)(?:\s+(?:di|che))?)?[\s,:]+(.+?)(?=[.;\n]|,?\s+(?:e\s+)?(?:poi\s+)?(?:devo|dobbiamo|da fare|faccio|farò)\b|,\s*(?:e\s+)?(?:poi\s+)?(?:(?:entro|per)\s+)?(?:oggi|domani|dopodomani|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica|[a-zà-ú]{2,}(?:are|ere|ire|urre|orre|arre))(?![a-zà-ú])|$)/i.exec(t), out = [];
   if (m) { const o = maiu(m[1].trim()); out.push({ txt: 'Obiettivo: ' + o, fai: () => { apriPiano(ctx.id).ob = o; } }); t = t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length); }
   t = t.replace(/\b(?:devo|dobbiamo|bisogna)\s+(?:fare\s+)?|\bda fare\b[\s:]*|\bcose\s*:|\b(?:faccio|farò)\b/gi, ' ');
@@ -3168,7 +3176,7 @@ function azProgCl(t) {
   if (cl) { const i = r.toLowerCase().indexOf(cl.nome.toLowerCase()); resto = i >= 0 && i < 40 ? r.slice(i + cl.nome.length) : r.slice(testa.length); } else { if (!/\bcliente\b/i.test(t.slice(0, 90)) || m[1].toLowerCase() === 'cliente' || oreIn(testa) || giornoIn(testa)) return null; resto = r.slice(testa.length); }
   resto = resto.replace(/^[\s:,.;-]+/, ''); if (!resto) return cl ? [ko('Il programma di ' + cl.nome + ': cosa ci metto?')] : null; if (/^obiettivo$/i.test(m[1]) && !/\bobiettivo\b/i.test(resto)) resto = 'L\'obiettivo è ' + resto.replace(/^(?:è|e')\s+/i, '');
   if (cl) return azPianoCl(resto, { id: cl.id, nome: cl.nome });
-  const a = { txt: 'Il programma di quale cliente?', sel: null, frase: t, scelte: CLIENTI.filter(attivo).map(x => [x.nome, x.id]), fai: () => { for (const y of azPianoCl(resto, { id: a.sel })) if (pronta(y)) y.fai(); } }; return [a];
+  const a = { txt: 'Il programma di quale cliente?', sel: null, frase: t, scelte: CLIENTI.filter(inRev).map(x => [x.nome, x.id]), fai: () => { for (const y of azPianoCl(resto, { id: a.sel })) if (pronta(y)) y.fai(); } }; return [a];
 }
 
 /* ---- le frasi intere: resoconto, esito, storia, dieta, clienti ---- */
