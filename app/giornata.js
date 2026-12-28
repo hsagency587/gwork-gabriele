@@ -1069,6 +1069,17 @@ function vaiGiorno(k) {
   vai('storico'); setTimeout(() => { const n = document.querySelector('.gio[data-k="' + k + '"]'); if (n) n.scrollIntoView({ block: 'start' }); }, 20);
 }
 let cerca = '';
+/* nelle Storie il + grande apre la scelta: scrivere, una foto, un file (Simone, 28 dicembre 2026). Sul telefono sta accanto al campo, come
+   quello delle altre pagine; sul PC, dove quello non c'e', in basso a destra nel riquadro. Il foglietto e' lo stesso di «Clients» */
+function piuStorie(dove) {
+  const f = (acc, cap, fn) => { const x = el('input'); x.type = 'file'; x.accept = acc; if (cap) x.setAttribute('capture', 'environment'); x.addEventListener('change', () => x.files[0] && fn(x.files[0])); x.click(); };
+  const fa = { scrivi: ['Scrivi', () => nuovaStoria('', 'scritta')], foto: ['Foto', () => f('image/*', true, x => leggiFile(x, 'readAsDataURL', u => nuovaStoria('', 'foto', u)))], file: ['File', () => f('.txt,.md,text/plain', false, x => leggiFile(x, 'readAsText', u => nuovaStoria(u, 'file')))] };
+  const b = bt('cmpiu stpiu ' + dove, '', () => {
+    dlgTend.classList.add('sale'); apriFoglio('Nuova storia', Object.keys(fa).map(k => ({ k: k, lab: fa[k][0] })), k => fa[k][1]());
+    dlgTend.addEventListener('close', () => { dlgTend.classList.remove('sale'); dlgTend.style.left = dlgTend.style.top = ''; }, { once: true });
+    const r = b.getBoundingClientRect(), q = dlgTend.getBoundingClientRect(); dlgTend.style.left = Math.max(8, Math.min(r.right - q.width, innerWidth - q.width - 8)) + 'px'; dlgTend.style.top = Math.max(8, r.top - q.height - 8) + 'px';
+  }, 'pi', 'Nuova storia'); b.setAttribute('aria-haspopup', 'dialog'); return b;
+}
 const PAGINE = {
   storico() {
     const c = foglio('Storico'), z = el('div', 'viste quattro');
@@ -1088,11 +1099,7 @@ const PAGINE = {
   storie() {
     const c = foglio('Storie'), r = el('div', 'cerca'), i = el('input', 'campo'); i.type = 'search'; i.placeholder = 'Cerca il nome della storia'; i.value = cerca;
     r.appendChild(i); c.appendChild(r);
-    const a = el('div', 'azs'), f = (acc, cap, fn) => { const x = el('input'); x.type = 'file'; x.accept = acc; if (cap) x.setAttribute('capture', 'environment'); x.addEventListener('change', () => x.files[0] && fn(x.files[0])); x.click(); };
-    a.appendChild(bt('pb', 'Scrivi', () => nuovaStoria('', 'scritta')));
-    a.appendChild(bt('pb', 'Foto', () => f('image/*', true, x => leggiFile(x, 'readAsDataURL', u => nuovaStoria('', 'foto', u)))));
-    a.appendChild(bt('pb', 'File', () => f('.txt,.md,text/plain', false, x => leggiFile(x, 'readAsText', u => nuovaStoria(u, 'file')))));
-    c.appendChild(a); const box = el('div'); c.appendChild(box);
+    $('pag').appendChild(piuStorie('inpag')); const box = el('div'); c.appendChild(box);
     const dis = () => { box.textContent = ''; const q = norma(cerca); const v = PV.storie.filter(s => norma(nomeSt(s)).includes(q));
       for (const s of v) { const b = bt('storia', '', () => vai('storia', s.id)); b.appendChild(el('b', null, nomeSt(s))); b.appendChild(el('p', null, inizioSt(s))); box.appendChild(b); }
       if (!v.length) box.appendChild(el('p', 'nt', 'Nessuna storia con questo nome')); };
@@ -3569,7 +3576,7 @@ function quadro(segna, lab, fa) {
   z.appendChild(q); z.appendChild(b); return { z: z, q: q, manda: fa, metti: t => { q.value = t; dis(); q.scrollTop = q.scrollHeight; } };
 }
 const cmB = el('div', 'cmp'), cmS = el('div', 'cms'), cmT = el('div', 'cmt'), cmC = el('div', 'cmc'), cmQ = quadro('', 'Scrivi a G Work', () => manda());
-cmB.id = 'cmp'; cmT.setAttribute('role', 'status'); for (const x of [cmS, cmT, cmC, cmQ.z, bt('cmpiu', '', () => openEditor(null), 'pi', 'Nuova task')]) cmB.appendChild(x); document.body.appendChild(cmB);
+cmB.id = 'cmp'; cmT.setAttribute('role', 'status'); for (const x of [cmS, cmT, cmC, cmQ.z, bt('cmpiu', '', () => openEditor(null), 'pi', 'Nuova task'), piuStorie('incmp')]) cmB.appendChild(x); document.body.appendChild(cmB);
 cmB.addEventListener('click', e => { if (e.target === cmB || e.target === cmQ.z) cmQ.q.focus(); });   /* la barra e' sottile: anche il bordo intorno fa scrivere */
 
 /* da dove scrivi: serve solo se la frase da sola non basta */

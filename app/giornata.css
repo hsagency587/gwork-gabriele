@@ -74,8 +74,6 @@ body.tasti .pnav{display:none}
 .gio li.pp{font-weight:600;cursor:pointer}
 .gio li.so{padding-left:34px;font-weight:400}.gio li.so::before{left:18px}.gio ul.co li.so::before{content:"•"}
 .cerca{display:flex;gap:6px;margin-bottom:8px}
-.azs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
-.azs .pb{justify-content:center;padding:0 4px}
 .storia{display:block;width:100%;text-align:left;padding:8px 0;border-bottom:1px solid var(--line)}
 .storia b{font-size:15px}.storia p{margin:2px 0 0;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stost:not(:empty){display:flex;margin:0 0 10px}

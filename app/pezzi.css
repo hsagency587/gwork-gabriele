@@ -167,6 +167,10 @@ body:has(#pmenu) .cmp{visibility:hidden}
 .cmp:has(>.cmr.pieno) .cmpiu,.cmp:has(>.cmt:not(:empty)) .cmpiu,.cmp:has(>.cmc:not(:empty)) .cmpiu,body.tasti .cmpiu,body:has(#pag) .cmpiu,body:has(#wdrawer.open) .cmpiu,body:has(#stbv) .cmpiu{display:none}
 .cmp:has(>.cmr.pieno)>.cmr,.cmp:has(>.cmt:not(:empty))>.cmr,.cmp:has(>.cmc:not(:empty))>.cmr,body.tasti .cmp>.cmr,body:has(#pag) .cmp>.cmr,body:has(#wdrawer.open) .cmp>.cmr,body:has(#stbv) .cmp>.cmr{margin-right:0}
 body.tasti .cmp{padding-bottom:6px;background:var(--bg-app)}
+/* nelle Storie il + e' quello delle altre pagine, ma apre la scelta di come aggiungere una storia */
+.cmpiu.stpiu{display:none}
+body:not(.tasti):has(#pag[data-t="Storie"]):not(:has(#wdrawer.open)) .cmp:not(:has(>.cmr.pieno)):not(:has(>.cmt:not(:empty))):not(:has(>.cmc:not(:empty)))>.cmpiu.incmp{display:grid}
+body:not(.tasti):has(#pag[data-t="Storie"]):not(:has(#wdrawer.open)) .cmp:not(:has(>.cmr.pieno)):not(:has(>.cmt:not(:empty))):not(:has(>.cmc:not(:empty)))>.cmr{margin-right:66px}
 /* quello che sta sopra il campo: un riquadro suo, se no si confonde con la pagina */
 .cmp>.cmt:not(:empty){margin:0 0 7px;padding:4px 8px 4px 16px;border-radius:var(--r-pannello);background:var(--bg-surface);box-shadow:var(--rilievo),var(--ombra-foglio);font-size:.875rem;font-weight:600}
 .cmt button{min-height:40px;font-weight:800;color:var(--accent)}
@@ -340,7 +344,7 @@ body:has(#drawer .nuovariga) .cmp{visibility:hidden}
 
 /* Storie */
 .cerca{margin:0 0 12px}.cerca .campo{border-radius:var(--r-pill);padding:0 20px}
-.azs{gap:10px;margin:0 0 18px;grid-template-columns:repeat(3,1fr)}.azs .pb{min-height:var(--tocco)}
+
 .storia{margin:0 0 10px;padding:13px 20px;min-height:56px}
 .storia b{font-size:var(--t-b);font-weight:700}.storia p{font-size:var(--t-s)}
 .titolo{border-color:var(--border-subtle)}.titolo .campo{font-size:var(--t-l);font-weight:800}
@@ -468,7 +472,9 @@ body:has(#drawer.open) .undo,body:has(#drawer.open) .avvisa{margin-bottom:58px}b
   .drawer .drawer-list{padding-bottom:22px}
   /* il campo in fondo alla colonna della giornata */
   .cmp{max-width:none;margin:0;bottom:max(0px,calc(100vh - 960px));padding:6px 0 16px}
-  .cmpiu{display:none}.cmp>.cmr,body .cmp>.cmr{margin-right:0}
+  .cmpiu{display:none}.cmp>.cmr,body .cmp>.cmr,body:not(.tasti):has(#pag[data-t="Storie"]):not(:has(#wdrawer.open)) .cmp:not(:has(>.cmr.pieno)):not(:has(>.cmt:not(:empty))):not(:has(>.cmc:not(:empty)))>.cmr{margin-right:0}
+  body:not(.tasti):has(#pag[data-t="Storie"]):not(:has(#wdrawer.open)) .cmp:not(:has(>.cmr.pieno)):not(:has(>.cmt:not(:empty))):not(:has(>.cmc:not(:empty)))>.cmpiu.incmp{display:none}
+  body:has(#pag) #pag>.cmpiu.inpag{display:grid;right:20px;bottom:20px;z-index:3}#pag[data-t="Storie"] .pagc{padding-bottom:88px}
   body.settimana .cmp,body.edi .cmp{left:calc(50% + var(--barl)/2);margin-left:max(-310px,calc(24px - 50vw + var(--barl)/2));padding:6px 0 12px}
   body.settimana::after,body.edi::after{content:none}
   body.settimana .undo,body.settimana .avvisa,body.edi .undo,body.edi .avvisa{left:calc(50% + var(--barl)/2)}
