@@ -6,7 +6,7 @@
    e i file si riscaricano tutti. Si alza quando un telefono resta indietro con
    una copia vecchia in cache. */
 importScripts('persona.js');
-const CACHE = 'gwork-gabriele-c0b64d315c';
+const CACHE = 'gwork-gabriele-6603a19ca0';
 
 /* Il calendario non e` piu` un file del sito: sta su un altro dominio. Senza
    questa eccezione il service worker lo lascerebbe passare senza guardarlo, e
@@ -21,6 +21,7 @@ const SHELL = [
   'styles.css',
   'pezzi.css',
   'persona.js',
+  'scambio.js',
   'comune.js',
   'carica.js',
   'mio.css',
@@ -68,12 +69,14 @@ self.addEventListener('activate', e => {
   );
 });
 
+const lenti = new Set();      /* le pagine aperte dalla copia perche' la rete non rispondeva */
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
   const isCal = (url.origin + url.pathname) === CAL_URL;
+  if (req.headers.has('X-Scambio')) return;      /* scambio.js controlla da se' i file dell'altra app */
   if ((url.origin !== self.location.origin && !isCal) || /\.apk$/.test(url.pathname)) return;   /* il widget si scarica e basta */
 
   /* In cache del calendario ne tengo una copia sola, sotto la chiave pulita. */
@@ -85,19 +88,21 @@ self.addEventListener('fetch', e => {
      ogni volta se sono cambiati: se no, la risposta e' due righe. */
   const fresca = isCal ? req : new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' });
 
-  e.respondWith(
-    fetch(fresca)
+  /* prima la copia di qui; quella dell'altra app sta nella sua, o in quella che tiene scambio.js. Nella propria non si mette */
+  const mia = isCal || req.url.startsWith(self.registration.scope), da = k => caches.open(CACHE).then(c => c.match(k, { ignoreSearch: true })).then(hit => hit || caches.match(k, { ignoreSearch: true }));
+  const copia = () => da(key).then(hit => hit || (req.mode === 'navigate' ? da('index.html') : undefined));
+  const chi = req.mode === 'navigate' ? e.resultingClientId : e.clientId;
+  if (mia && !isCal && lenti.has(chi)) { e.respondWith(copia().then(hit => hit || fetch(fresca))); return; }
+
+  const rete = fetch(fresca)
       .then(res => {
-        if (res && res.ok) {
+        if (mia && res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then(c => c.put(key, copy)).catch(() => {});
         }
         return res;
       })
-      .catch(() =>
-        caches.match(key, { ignoreSearch: true })
-          .then(hit => hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined))
-          .then(hit => hit || Response.error())
-      )
-  );
+      .catch(() => copia().then(hit => hit || Response.error()));
+  /* rete che c'e' ma non risponde: dopo 4 secondi la pagina si apre con la copia, e tutti i suoi file vengono da li' */
+  e.respondWith(req.mode !== 'navigate' || !mia ? rete : Promise.race([rete, new Promise(ok => setTimeout(ok, 4000)).then(copia).then(hit => { if (!hit) return rete; lenti.add(chi); return hit; })]));
 });

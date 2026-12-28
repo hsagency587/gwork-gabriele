@@ -10,7 +10,7 @@ const CHECK_VIS = true;
 /* ---------------------------------------------------------------- memoria --- */
 const PVK = window.PROVA ? 'prova-pv' : 'gwgab-pv-v1', BOZZAK = window.PROVA ? 'prova-bozza' : 'gwgab-bozza-v1';
 function normaPV(p) {
-  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO', 'cancl', 'giornate', 'forme', 'impG', 'mieRev']) p[k] = p[k] || {};
+  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO', 'cancl', 'giornate', 'forme', 'impG', 'rosseG', 'rosseL', 'rosseV', 'mieRev']) p[k] = p[k] || {};
   for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
   p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
   /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
@@ -533,13 +533,20 @@ const bApri = bt('apritutto', '', () => {
 const fondoL = el('div', 'fondo'), bMat = bt('mat', '', () => matita(), 'pe', 'Modifica la checklist'); bMat.id = 'mat'; fondoL.appendChild(bMat); fondoL.appendChild(bApri);
 document.querySelector('.redlines').after(fondoL);
 /* le Red Lines si cambiano con la matita: stanno in PV.rosse; finche' non si toccano valgono quelle scritte nella pagina */
-const boxR = document.querySelector('.redlines'), ROSSE = [...boxR.querySelectorAll('.red-list li')].map(x => x.textContent.trim()); let modR = false;
+const boxR = document.querySelector('.redlines'), ROSSE = GW_IO.rosse; let modR = false;
 const rosse = () => (Array.isArray(PV.rosse) ? PV.rosse : ROSSE);
+/* qui le Red Lines non si spuntano: si fa nell'app di Simone, che puo' usare gli stessi dati. PV.rosseG[giorno] = le spunte, col testo di quel
+   giorno; PV.rosseL[giorno] = l'elenco com'era fino a quel giorno. Cambiando l'elenco i giorni passati restano com'erano, e la spunta di oggi pure */
+function scriviRosse(l) {
+  const era = rosse(), o = oggiK(), ieri = kPiu(o, -1), g = PV.rosseG[o]; if (uguali(l, era)) return; if (!PV.rosseL[ieri]) PV.rosseL[ieri] = era.slice();
+  if (g && l.length === era.length) era.forEach((r, i) => { if (g[r] && !l.includes(r)) { delete g[r]; g[l[i]] = 1; } });
+  PV.rosse = l;
+}
 function paintRosse(forza) {
   if (!forza && boxR.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   /* si sta scrivendo */
   let m = boxR.querySelector('.tk'); if (!m || !m.classList.contains('rmat')) { m = bt('tk rmat', '', () => { modR = !modR; paintRosse(true); }, 'pe', 'Modifica le Red Lines'); boxR.querySelector('.red-tit').after(m); }
   m.classList.toggle('acceso', modR); m.setAttribute('aria-pressed', modR); boxR.classList.toggle('mod', modR);
-  const u = boxR.querySelector('.red-list'); u.textContent = ''; const metti = l => { PV.rosse = l; salvaPV(); };
+  const u = boxR.querySelector('.red-list'); u.textContent = ''; const metti = l => { scriviRosse(l); salvaPV(); };
   rosse().forEach((r, i) => {
     const li = el('li', null, modR ? '' : r); u.appendChild(li); if (!modR) return;
     li.appendChild(campoE('en', r, 'Red line', x => metti(rosse().map((y, j) => (j === i ? x : y)))));
@@ -1171,14 +1178,15 @@ const PAGINE = {
   impostazioni() {
     const c = foglio('Impostazioni'), html = document.documentElement;
     const scelta = (t, v, ora, f) => { const r = el('div', 'imp'); r.appendChild(el('span', null, t)); const z = el('div', 'seg'); for (const [n, x] of v) { const b = bt(x === ora ? 'on' : '', n, () => { f(x); tutto(); }); b.setAttribute('aria-pressed', x === ora); z.appendChild(b); } r.appendChild(z); c.appendChild(r); };
+    const riga = (t, f, dove) => { const b = bt('imp', '', f); b.appendChild(el('span', null, t)); b.appendChild(el('em', null, '›')); (dove || c).appendChild(b); };
     scelta('Tema', [['Scuro', false], ['Chiaro', true]], html.dataset.theme === 'light', x => cambiaTema(x));
+    if (window.scambio) riga(window.scambio.voce, window.scambio.tocca);
     scelta('Orario dei punti', [['A destra', ''], ['Sotto il nome', 'sotto']], PV.mod.ora || '', x => { PV.mod.ora = x; salvaPV(); paintMod(); });
     sceltaAltezza(c);
     sceltaTinta(c);
     scelta('Scala di grigi', [['Sì', true], ['No', false]], html.classList.contains('grigio'), x => html.classList.toggle('grigio', x));
-    const riga = (t, f, dove) => { const b = bt('imp', '', f); b.appendChild(el('span', null, t)); b.appendChild(el('em', null, '›')); (dove || c).appendChild(b); };
-    comuneImp(c); caricaImp(c);
-    { const a = el('a', 'imp giuw'); a.href = 'G-Work-Widget.apk'; a.setAttribute('download', 'G Work Widget Gabriele.apk'); a.appendChild(el('span', null, 'Scarica il widget')); a.appendChild(el('em', null, '↓')); c.appendChild(a); }
+    if (!window.GW_OSPITE) comuneImp(c); caricaImp(c);
+    { const a = el('a', 'imp giuw'); a.href = (window.GW_OSPITE ? GW_OSPITE.casa : '') + 'G-Work-Widget.apk'; a.setAttribute('download', GW_IO.apk); a.appendChild(el('span', null, 'Scarica il widget')); a.appendChild(el('em', null, '↓')); c.appendChild(a); }
     /* chiavi e storico stanno chiusi: si toccano di rado */
     const z = el('div', 'svil'), s = bt('imp', '', () => { svAp = !svAp; dice(); }), fr = el('em'), dice = () => { z.hidden = !svAp; fr.textContent = svAp ? '▴' : '▾'; s.setAttribute('aria-expanded', svAp); };
     s.appendChild(el('span', null, 'Sviluppatore')); s.appendChild(fr); c.appendChild(s); c.appendChild(z); chiaviImp(z); riga('Cancella tutto lo storico', chiediStorico, z); dice();
@@ -1194,7 +1202,7 @@ const PAGINE = {
 const CHIAVI_KEY = 'prova-chiavi'; let svAp = false; window.apriChiavi = () => { svAp = true; vai('impostazioni'); };
 /* cancella i giorni prima di oggi: spunte, resoconti, pareri, esiti, task fatte e saltate. Oggi, la routine, le task da fare, le
    storie e i clienti restano. PV.sts resta: dice al widget quali spunte ha gia' passato, se no le rimetterebbe */
-function haStorico() { const o = oggiK(), p = x => Object.keys(x || {}).some(k => k < o); return [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.pareri, PV.pareriS].some(p) || Object.keys(PV.esiti).concat(Object.keys(PV.evst)).some(id => !evOggi().has(id)); }
+function haStorico() { const o = oggiK(), p = x => Object.keys(x || {}).some(k => k < o); return [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.pareri, PV.pareriS, PV.rosseG].some(p) || Object.keys(PV.esiti).concat(Object.keys(PV.evst)).some(id => !evOggi().has(id)); }
 const evOggi = () => new Set(childrenOf(oggiK()).flat().map(e => e.evId).filter(Boolean));
 function cancellaStorico() {
   for (const x of PV.storie) if (x.gg) { for (const k in x.gg) if (k < oggiK()) delete x.gg[k]; if (!Object.keys(x.gg).length) delete x.gg; }      /* le storie restano, si scollegano dai giorni tolti */
@@ -1202,7 +1210,7 @@ function cancellaStorico() {
   /* le cose fatte per un cliente restano fatte, anche se la loro task se ne va dall'archivio */
   for (const l of Object.values(PV.piani)) for (const p of l) for (const x of p.cose) if (x.task && cosaFatta(x) && (via.has(x.task) || !findTask(x.task))) { x.t = nomeCosa(x); x.f = quandoCosa(x) || x.f; x.ok = true; }      /* x.f = quando: l'archivio non lo dira' piu' */
   tstore.tasks = tstore.tasks.filter(x => !via.has(x.id)); for (const id of via) { delete PV.orari[id]; delete PV.ordine[id]; }
-  for (const d of [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.auto, PV.pareri, PV.pareriS, PV.revDom, PV.giornate, PV.impG]) for (const k in d) if (k < o) delete d[k];
+  for (const d of [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.auto, PV.pareri, PV.pareriS, PV.revDom, PV.giornate, PV.impG, PV.rosseG, PV.rosseL, PV.rosseV]) for (const k in d) if (k < o) delete d[k];
   for (const d of [PV.esiti, PV.evst]) for (const id in d) if (!ev.has(id)) delete d[id];
   for (const id in PV.cancl) if (PV.cancl[id].q < o) delete PV.cancl[id];
   PV.stVia = { k: o, ids: [...via] };
@@ -3429,7 +3437,7 @@ const trovaCl = q => CLIENTI.filter(c => (' ' + norma(q) + ' ').includes(' ' + n
 const trovaSt = q => migliore(PV.storie, s => s.titolo || '', q);
 /* le azioni, uguali per le regole e per Claude */
 const FAI = {
-  rossa: (x, y) => { const l = rosse().slice(), i = x == null ? -1 : l.indexOf(x); if (x == null) l.push(maiu(y)); else if (i >= 0) { if (y) l[i] = maiu(y); else l.splice(i, 1); } PV.rosse = l; paintRosse(true); },
+  rossa: (x, y) => { const l = rosse().slice(), i = x == null ? -1 : l.indexOf(x); if (x == null) l.push(maiu(y)); else if (i >= 0) { if (y) l[i] = maiu(y); else l.splice(i, 1); } scriviRosse(l); paintRosse(true); },
   pool: id => { const x = findTask(id); if (!x) return; togliSpunte(x); x.giorno = null; x.gws = null; delete x.fatta; delete PV.orari[id]; delete PV.ordine[id]; },
   /* la spunta di una task: con la data nella sua sessione, nella pool sulla task */
   task: (id, on) => { const y = findTask(id); if (!y) return; if (!y.giorno) { if (on) y.fatta = new Date().toISOString(); else delete y.fatta; return; } riconta(y.giorno, (ch, q) => lavoro(q) && gwsDi(y.gws).includes(q.gws), () => { for (const g of gwsDi(y.gws)) setCheck(y.giorno, chiaveTask(y, g), on); }); },
@@ -3952,7 +3960,7 @@ function differenze(g) {
   }
   for (const k of chiaviDi(v.p.med, PV.med)) for (const i of [0, 1]) { const a = ((v.p.med || {})[k] || {})[i], b = ((PV.med || {})[k] || {})[i]; if (a !== b) { const t = routineFor(k).find(q => q.slot != null && (q.slot ? 1 : 0) === i); di({ tipo: 'med', segno: '~', k: k, p: t ? t.id : null, nome: b ? (MED[i].some(y => y[1].includes(b)) ? 'MED: ' : 'Workout: ') + b : 'Torna il workout', nota: a ? 'era ' + a : '', via: () => mettiMed(k, i, a || '') }); } }
   /* Red Lines, impostazioni, integratori */
-  const R0 = Array.isArray(v.p.rosse) ? v.p.rosse : ROSSE, R1 = rosse(), rV = R0.filter(r => !R1.includes(r)), rN = R1.filter(r => !R0.includes(r)), rS = rV.length === rN.length, scriviR = l => { PV.rosse = l; if (uguali(l, R0)) mettiO(PV, 'rosse', v.p.rosse); paintRosse(true); };
+  const R0 = Array.isArray(v.p.rosse) ? v.p.rosse : ROSSE, R1 = rosse(), rV = R0.filter(r => !R1.includes(r)), rN = R1.filter(r => !R0.includes(r)), rS = rV.length === rN.length, scriviR = l => { scriviRosse(l); if (uguali(l, R0)) mettiO(PV, 'rosse', v.p.rosse); paintRosse(true); };
   rN.forEach((r, i) => di({ tipo: 'rossa', segno: rS ? '~' : '+', g: 'Red Lines', nome: r, nota: rS ? 'era «' + rV[i] + '»' : '', via: () => scriviR(rS ? rosse().map(q => (q === r ? rV[i] : q)) : rosse().filter(q => q !== r)) }));
   if (!rS) for (const r of rV) di({ tipo: 'rossa', segno: '-', g: 'Red Lines', nome: r, via: () => { const l = rosse().slice(); l.splice(Math.min(R0.indexOf(r), l.length), 0, r); scriviR(l); } });
   if (v.h && (v.h === 'light') !== chiaroOra()) di({ tipo: 'imp', segno: '~', g: 'Impostazioni', nome: 'Tema ' + (chiaroOra() ? 'chiaro' : 'scuro'), via: () => FAI.tema(v.h === 'light') });

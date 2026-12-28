@@ -8,6 +8,7 @@
 - `app/` è l'app, tutta. Si cambia lì, a mano. Non si monta più da quella di Simone: è quella con lo stile The Real World fatto con Gabriele, più le funzioni di Simone fino alla sua r159 (domenica 27 dicembre 2026).
 - Colori e misure stanno in `app/tema.css`, le forme in `app/pezzi.css`, la giornata in `app/giornata.css` e `app/giornata.js`.
 - Nome, deposito e scelte MED: `app/persona.js`.
+- «Usa l'app di Simone», nelle Impostazioni: `app/scambio.js`, uguale nelle due app. Quella app si apre dal suo sito, coi dati di Gabriele. E Simone apre questa coi suoi: ogni cosa mandata online qui la vede anche lui. Quindi: un dato personale o un passaggio da fare una volta sola non si mette quando c'è `window.GW_OSPITE` (vuol dire che i dati sono di un altro), il deposito si prende sempre da `GW_IO.repo`, i nomi in memoria cominciano per `gwgab-`, e un campo dei dati che non si conosce non si toglie.
 
 Checklist, workout, dieta, Red Lines e clienti non stanno nel codice. Stanno nei dati dell'app, cifrati, e gli aggiornamenti non li toccano.
 
