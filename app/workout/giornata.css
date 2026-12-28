@@ -331,16 +331,16 @@ html.incard #wlist .grpbox,html.incard #wlist .contimer .tabc{background:var(--b
 #wlist .mscelta>:not(.schcapo):not(.medq){display:none!important}
 #wlist .medq{display:grid;gap:9px;padding:2px 0 4px}#wlist .medq p{margin:0 0 2px 9px;font-size:var(--t-s);font-weight:700;color:var(--text-secondary)}
 #wlist .medv{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 18px;border:0;border-radius:var(--r-riga);background:var(--fondo-riga);box-shadow:var(--rilievo),inset 0 0 0 1.5px var(--accent);text-align:left;font:inherit;font-size:var(--t-b);font-weight:700;color:var(--text-primary);cursor:pointer}#wlist .medv small{flex:0 0 58px;font-size:var(--t-s);font-weight:800;color:var(--accent)}#wlist .medv:active{transform:translateY(2px)}
-/* un esercizio a schermo intero: nome e × in cima, poi la quantita' grande col suo timer, il video largo quanto lo schermo, il testo */
+/* un esercizio a schermo intero: nome e × in cima, poi la quantita' grande col suo timer, il video nel suo riquadro, il testo */
 #wlist .tabr[data-desces]{cursor:pointer}#wlist .tabr[data-desces]:active{filter:var(--luce)}
 .descbox{overflow:hidden auto;background:var(--bg-app);box-shadow:none}.descbox-in{display:block;height:auto;max-width:1160px;margin:0 auto;padding:0 18px calc(28px + env(safe-area-inset-bottom))}
 .descbox .fotesta{position:sticky;top:0;z-index:4;margin:0 -18px;padding:calc(12px + env(safe-area-inset-top)) 16px 10px 20px;background:var(--bg-app)}.descbox .desctit{font-size:var(--t-xl)}
 .descqta-riga{gap:12px 18px;margin:8px 0 18px;padding:12px 12px 14px 20px;border-radius:var(--r-foglio)}.descqta{flex:1 1 130px}.descqta b{display:block;font-size:2.125rem;font-weight:800;line-height:1.15}.descqta span{font-size:var(--t-b);font-weight:600;color:var(--text-secondary)}
 .descqta-riga .tavvia{min-height:56px;padding:0 24px 3px 20px;font-size:var(--t-l)}
-.vslot{width:min(100%,(100dvh - 230px)*16/9);margin:0 auto 18px}.vslot.verticale{width:auto;height:calc(100dvh - 210px);aspect-ratio:9/16;max-width:100%}
+/* il video resta nel suo riquadro orizzontale: a tutto schermo solo col suo tasto */
+@media(min-width:760px){.vslot:not(:fullscreen),.vnav{max-width:552px}}
 /* senza video e senza testo c'e' posto: quantita' e timer ancora piu' grandi */
 .descbox-in:not(:has(.vslot:not([hidden]))):not(:has(.desriga:not(.vuota))) .descqta-riga{flex-direction:column;align-items:stretch;gap:26px;margin-top:20px;padding:34px 20px 24px;text-align:center}
 .descbox-in:not(:has(.vslot:not([hidden]))):not(:has(.desriga:not(.vuota))) .descqta{flex:none;text-align:center}.descbox-in:not(:has(.vslot:not([hidden]))):not(:has(.desriga:not(.vuota))) .descqta b{font-size:clamp(2.25rem,15vw,4.5rem);overflow-wrap:anywhere}.descbox-in:not(:has(.vslot:not([hidden]))):not(:has(.desriga:not(.vuota))) .descqta span{font-size:var(--t-l)}
 .descbox-in:not(:has(.vslot:not([hidden]))):not(:has(.desriga:not(.vuota))) .tavvia{justify-content:center;width:100%;max-width:480px;min-height:72px;margin:0 auto;font-size:1.375rem}
-@media(max-width:759px){.vslot:not(.verticale){width:calc(100% + 36px);margin-left:-18px;margin-right:-18px;border-radius:0}}
 .vstato:empty{display:none}
