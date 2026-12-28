@@ -54,7 +54,7 @@ with sync_playwright() as p:
     txt=J("JSON.stringify([tstore,PV,GW_ROUTINE])+document.body.innerText");ok(not re.search("Fireblood|Real World|Wing Chun\"|orange|Immondizia",txt),"niente di Simone nei dati: %s"%re.findall("Fireblood|Real World|Wing Chun\"|orange|Immondizia",txt));g.screenshot(path=F/"2-oggi.png")
     # i testi con cui l'app parte: uno nuovo potrebbe essere roba di Simone finita nel codice. Si guarda, e se va bene: python prova.py <foto> accetta
     testi=set(J("""()=>{const s=new Set(),v=(x,k)=>{if(typeof x==='string')x.split('\\n').forEach(y=>y.trim()&&s.add(y.trim()));else if(x&&typeof x==='object')for(const i in x)if(!(k===0&&['mod','libreria','esportati'].includes(i))){if(!Array.isArray(x)&&!/^[a-z][\\w~-]*$/.test(i))v(i);v(x[i])}};
-      const t=Object.assign({},tstore);for(const n of['wk','wkPub'])t[n]=Object.assign({},t[n],{libreria:[]});const p=Object.assign({},PV);delete p.mod;v(t);v(p);v(GW_ROUTINE);v(MED);v(ROSSE);v(SETTIMANA);v(CATS_BASE);return [...s]}"""))
+      const t=Object.assign({},tstore);for(const n of['wk','wkPub'])t[n]=Object.assign({},t[n],{libreria:[]});const p=Object.assign({},PV);delete p.mod;delete p.giornate;delete p.forme;v(t);v(p);v(GW_ROUTINE);v(MED);v(ROSSE);v(SETTIMANA);v(CATS_BASE);return [...s]}"""))
     testi={re.sub(r"\d{4}-\d\d-\d\d","DATA",x) for x in testi if not re.fullmatch(r"[\d.:+\-TZ| ]+|[0-9a-f]{40}",x)};N=Q/"testi-di-partenza.json"
     if "accetta" in sys.argv:N.write_text(json.dumps(sorted(testi),ensure_ascii=False,indent=0)+"\n",encoding="utf-8")
     nuovi=sorted(testi-set(json.loads(N.read_text(encoding="utf-8"))));ok(not nuovi,"testi di partenza gia' visti, niente di nuovo da guardare: %s"%nuovi[:12])

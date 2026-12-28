@@ -29,11 +29,12 @@ window.vaiWorkout = function (nome, seServe) {
 
 /* il tasto MED nella testata dei workout di oggi, a destra. Con una scelta sola la mette subito; con piu' d'una le chiede li' dentro la
    tabella, e intanto gli esercizi spariscono. Ripremuto torna il workout di prima. Il MED scelto prende il posto del workout, solo oggi: la scheda dice il suo nome */
+const medSc = {};      /* i MED scritti a parole: non stanno nel piano, ma i loro esercizi si aprono lo stesso */
 { const _paintOggi = paintOggi, su = (() => { try { return parent !== window && parent.scegliMed ? parent : null; } catch (e) { return null; } })(); let chiede = -1;      /* il workout che sta chiedendo quale MED */
   paintOggi = function (box, pi, k, g, titolo) {
     if (!su || anteprima) return _paintOggi(box, pi, k, g, titolo);
     const nomi = workoutDelGiorno(pi, g), med = nomi.map((n, i) => (n ? su.medOggi(i) : '')), l = nomi.map((n, i) => med[i] || n), sc = Object.assign({}, pi.schede);
-    for (const m of med) if (m && !sc[m]) sc[m] = { rec: '', es: m.split(' + ').map(x => [x, '', []]) };
+    for (const m of med) if (m && !sc[m]) sc[m] = medSc[m] = { rec: '', es: m.split(' + ').map(x => [x, '', []]) };
     _paintOggi(box, Object.assign({}, pi, { schede: sc, workout: Object.assign({}, pi.workout, { [g]: l }) }), k, g, titolo);
     let da = 0;
     for (const t of box.querySelectorAll('.tab-oggi')) {
@@ -103,7 +104,8 @@ window.vaiWorkout = function (nome, seServe) {
     _righe(tab, sc, src, nome);
     const righe = [...tab.querySelectorAll('.tabr:not(.capo):not(.recgiu)')], fatti = new Set();
     sc.es.filter(r => r[0]).forEach((r, i) => {
-      const riga = righe[i], f = riga.querySelector('.desfrec'), via = r[2] || []; if (f) riga.querySelector('.eti').appendChild(f);
+      const riga = righe[i], f = riga.querySelector('.desfrec'), via = r[2] || []; riga.dataset.desces = JSON.stringify([src, nome, sc.es.indexOf(r)]);      /* ogni esercizio si apre, anche senza descrizione */
+      if (f) riga.querySelector('.eti').appendChild(f);
       const piano = pianoTimer(sc, r); if (!piano) return;
       const tg = tipoDi(sc, r), gr = tg ? tg.via.length : via.findIndex(x => /tabata/i.test(x)) + 1; if (!gr) return tocco(riga.querySelector('.val'), r[0] + ', ' + r[1], piano);
       let b = riga.closest('.grpbox'); const su = () => { b = b.parentElement.closest('.grpbox'); }; for (let n = via.length; n > gr; n--) su();
@@ -113,13 +115,38 @@ window.vaiWorkout = function (nome, seServe) {
   };
 }
 
-/* l'ordine della pagina: i workout di oggi, la settimana, la Morning activity, WORKOUT. Durante la Routine mattutina di quel giorno la
-   Morning activity passa prima */
+/* un esercizio toccato si apre a schermo intero (28 dicembre 2026): la finestra e' quella della descrizione, e la cornice copre gia' tutta l'app
+   (P.foglio). In cima il nome e la ×, che resta li' scorrendo; sotto quantita' e gruppo, il timer, il video, il testo */
+{ const _apri = apriDesc;
+  apriDesc = function (src, nome, i) {
+    const vere = schedeDi, sc = vere(src)[nome] || medSc[nome]; if (!sc) return;
+    schedeDi = s => (vere(s)[nome] ? vere(s) : medSc); try { _apri(src, nome, i); } finally { schedeDi = vere; }
+    const q = sc.es[i][1], n = $('descQta'); if (q && n.textContent.startsWith(q)) { const resto = n.textContent.slice(q.length).replace(/^\s*·\s*/, ''); n.replaceChildren(el('b', null, q)); if (resto) n.append(el('span', null, resto)); }
+    dlgDesc.scrollTop = 0;
+  };
+  let aperto = false, y = 0, fermo = false;
+  const segui = () => {
+    if (dlgDesc.open === aperto) return; aperto = dlgDesc.open; P.pieno(aperto); if (aperto) { y = window.scrollY; return; }
+    /* la cornice torna bassa: poi si torna all'altezza di prima */
+    requestAnimationFrame(() => { if (!aperto) window.scrollTo(0, y); });
+  };
+  new MutationObserver(segui).observe(dlgDesc, { attributes: true, attributeFilter: ['open'] });
+  /* il tasto indietro fa come Esc: col timer che corre lo mette in pausa. Una volta per tocco. subito = si chiude la pagina, via tutto */
+  window.wkApi.chiudiPieno = subito => {
+    if (subito) chiudiDesc(); else if (!fermo) { fermo = true; setTimeout(() => { fermo = false; }); if (dlgDesc.dispatchEvent(new Event('cancel', { cancelable: true })) && dlgDesc.open) dlgDesc.close(); } segui();
+  };
+}
+
+/* l'ordine della pagina: i workout di oggi, la Morning activity, «Settimana» e «Tutti i workout» chiuse. Durante la Routine mattutina di quel
+   giorno la Morning activity passa prima */
 { const _disegna = disegnaW;
   disegnaW = function () {
     _disegna(); const col = $('wlist').querySelector('.col-sx'), sett = col.querySelector('.tab-w'), dopo = []; for (let n = sett.nextElementSibling; n; n = n.nextElementSibling) dopo.push(n);
-    const p = dopo.findIndex(n => n.matches('p.grp')), matt = p < 0 ? dopo : dopo.slice(0, p), oggi = p < 0 ? [] : dopo.slice(p);
-    sett.before(...(mattinaPrima && !anteprima ? matt : []), ...oggi);
+    const p = dopo.findIndex(n => n.matches('p.grp')), matt = p < 0 ? dopo : dopo.slice(0, p);
+    if (!mattinaPrima || anteprima) col.append(...matt);
+    /* la settimana nella sua tendina, uguale a «Tutti i workout» */
+    const b = el('button', 'wkbar' + (mostra.sett ? ' open' : '')), dx = $('wlist').querySelector('.col-dx'); b.type = 'button'; b.setAttribute('aria-expanded', !!mostra.sett); b.appendChild(el('span', 'wkbar-nome', 'Settimana')); b.appendChild(el('span', 'wkbar-frec', '▾'));
+    b.addEventListener('click', () => { mostra.sett = !mostra.sett; paintW(); }); sett.querySelector('.capo').remove(); if (mostra.sett) dx.prepend(sett); else sett.remove(); dx.prepend(b);
   };
   /* finita la Routine mattutina l'ordine cambia da solo, ma non sotto il dito: dopo cinque minuti senza toccare e senza timer aperto */
   const tocca = () => { toccato = Date.now(); }; for (const e of ['pointerdown', 'scroll', 'keydown']) window.addEventListener(e, tocca, { passive: true });

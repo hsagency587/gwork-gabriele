@@ -168,10 +168,8 @@ body:has(#pmenu) .cmp{visibility:hidden}
 .cmp:has(>.cmr.pieno)>.cmr,.cmp:has(>.cmt:not(:empty))>.cmr,.cmp:has(>.cmc:not(:empty))>.cmr,body.tasti .cmp>.cmr,body:has(#pag) .cmp>.cmr,body:has(#wdrawer.open) .cmp>.cmr,body:has(#stbv) .cmp>.cmr{margin-right:0}
 body.tasti .cmp{padding-bottom:6px;background:var(--bg-app)}
 /* quello che sta sopra il campo: un riquadro suo, se no si confonde con la pagina */
-.cmp>.cmt:not(:empty),.cms:not(:empty){margin:0 0 7px;padding:4px 8px 4px 16px;border-radius:var(--r-pannello);background:var(--bg-surface);box-shadow:var(--rilievo),var(--ombra-foglio);font-size:.875rem;font-weight:600}
-.cms:not(:empty){padding:4px 12px 8px}
-.cms>button{min-height:48px;border-color:var(--border-subtle);font-weight:600}
-.cmt button,.cmsh button{min-height:40px;font-weight:800;color:var(--accent)}
+.cmp>.cmt:not(:empty){margin:0 0 7px;padding:4px 8px 4px 16px;border-radius:var(--r-pannello);background:var(--bg-surface);box-shadow:var(--rilievo),var(--ombra-foglio);font-size:.875rem;font-weight:600}
+.cmt button{min-height:40px;font-weight:800;color:var(--accent)}
 .cmc:not(:empty){margin:0 0 7px}
 .cmc button{min-height:40px;padding:0 16px;border-radius:var(--r-pill);background:var(--sf);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
 

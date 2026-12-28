@@ -10,7 +10,7 @@ const CHECK_VIS = true;
 /* ---------------------------------------------------------------- memoria --- */
 const PVK = window.PROVA ? 'prova-pv' : 'gwgab-pv-v1', BOZZAK = window.PROVA ? 'prova-bozza' : 'gwgab-bozza-v1';
 function normaPV(p) {
-  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO', 'cancl']) p[k] = p[k] || {};
+  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO', 'cancl', 'giornate', 'forme', 'impG']) p[k] = p[k] || {};
   for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
   p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
   /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
@@ -146,6 +146,7 @@ routineFor = function (k) {
   const w = settimana();
   if (prCache.w !== w) prCache = { w: w, g: {} };
   if (prCache.g[k]) return prCache.g[k];
+  const com = k < oggiK() && (PV.forme || {})[(PV.giornate || {})[k]]; if (com) return (prCache.g[k] = JSON.parse(JSON.stringify(com)));
   const wd = new Date(k + 'T00:00:00').getDay(), d = PV.date[k] || {};
   let l = (haWC(k) ? seconda(wd) : w.sess.filter(x => x.day === wd)).filter(x => (d.via || []).indexOf(x.tid || x.id) < 0 && !(k < PV.dal[x.tid || x.id]))   /* PV.dal: un punto nuovo non tocca i giorni prima */
     .map(x => Object.assign({}, x, (d.cam || {})[x.tid || x.id]));
@@ -154,6 +155,20 @@ routineFor = function (k) {
   const v = tappeDaSettimana({ cats: w.cats, sess: l, settings: w.settings }, wd); for (const x of d.agg || []) if (x.imp) { const t = v.find(y => y.id === x.id); if (t) t.imp = true; }
   return (prCache.g[k] = v);
 };
+/* Un giorno passato resta com'era, anche se poi cambia la Routine fissa (28 dicembre 2026). La giornata di oggi, con le sue
+   sessioni e i suoi orari, si segna ogni volta che cambia; passata la mezzanotte non si tocca piu'. PV.giornate[giorno] dice quale
+   forma ha, PV.forme le tiene una volta sola: i giorni uguali non occupano altro posto. Dove manca si calcola come prima. Come per
+   le task saltate, aspetta di aver letto i dati dell'altro apparecchio */
+function segnaGiornata() {
+  if (window.spunteDaLeggere ? window.spunteDaLeggere() : token && chiave) return; let si = false;
+  for (let n = 0; n < 7; n++) {
+    const k = kPiu(oggiK(), -n); if (n && PV.forme[PV.giornate[k]]) continue; const f = JSON.stringify(routineFor(k)); let h = 5381; for (let i = 0; i < f.length; i++) h = (h * 33 ^ f.charCodeAt(i)) >>> 0;
+    const id = h.toString(36) + f.length.toString(36); if (PV.giornate[k] === id && PV.forme[id]) continue; PV.giornate[k] = id; PV.forme[id] = JSON.parse(f); si = true;
+  }
+  /* il file di Google tiene solo da ieri in avanti: gli impegni di quel giorno si ricordano qui, e li rimette caricaEventi */
+  if (cal && cal.days && !window.PROVA) for (const n of [0, 1]) { const k = kPiu(oggiK(), -n); if (!isCovered(k) || (n && PV.impG[k])) continue; const v = cal.days[k].filter(e => !e.mio); if (JSON.stringify(v) !== JSON.stringify(PV.impG[k] || [])) { PV.impG[k] = JSON.parse(JSON.stringify(v)); si = true; } }
+  if (!si) return; const usate = new Set(Object.values(PV.giornate)); for (const id in PV.forme) if (!usate.has(id)) delete PV.forme[id]; salvaPV();
+}
 const puntoDi = (k, id) => routineFor(k).find(t => t.id === id);
 const lavoro = t => t.gws != null;
 /* un impegno aggiunto a un giorno (il riquadro blu) tiene le task come una sessione, ma non ha il rapporto. `vuoleRap` = Golden Hour e
@@ -403,7 +418,7 @@ const aMano = k => { const d = PV.date[k] || {}; return Object.keys(d.cam || {})
   const dopo = () => { settimanaCambiata(); prCache = {}; touch(); render(); };
   let gD = null; const oggiD = () => { const w = wdDi(oggiK()); gD = dietaG(w) ? w : null; };   /* il giorno diverso che si sta guardando; null = gli altri */
   const smette = () => { if (mostra.md) { mostra.md = false; salvaMostra(); } };
-  openW = function (on) { if (!on || !$('wdrawer').classList.contains('open')) { smette(); oggiD(); const f = on && $('wframe').contentWindow; if (f && f.apertura) f.apertura(); } _apre(on); };
+  openW = function (on) { if (!on || !$('wdrawer').classList.contains('open')) { smette(); oggiD(); const f = on && $('wframe').contentWindow; if (f && f.apertura) f.apertura(); } if (!on && wkPieno()) chiudiWkPieno(true); _apre(on); };
   setTab = function (t) { smette(); oggiD(); _tab(t); };
   paintSwitch = function () { _switch(); $('wMod').style.display = wTab === 'd' ? 'none' : ''; };
   const campo = (cls, v, nome, max, fn) => { const n = el('input', 'wcampo ' + cls); n.type = 'text'; n.value = v; n.maxLength = max; n.setAttribute('aria-label', nome); if (fn) n.addEventListener('change', () => fn(n)); return n; };
@@ -470,7 +485,8 @@ render = function () {
   }
   const t0 = oggiK();
   if (renderedDay && t0 !== renderedDay && viewKey === renderedDay) { view = today(); viewKey = t0; }
-  renderedDay = t0; guardaReport(); tidyTasks(); mettiReport();
+  if (renderedDay && t0 !== renderedDay && pagina) setTimeout(tutto);      /* e' passata la mezzanotte: anche la pagina aperta, la settimana per prima */
+  renderedDay = t0; guardaReport(); tidyTasks(); mettiReport(); segnaGiornata();
   { const a = adesso(); if (a !== apertoAdesso) { apertoAdesso = a; if (!tuttoChiuso) delete aperti[t0 + a]; } }   /* comincia un punto nuovo: si apre */
   const k = viewKey, l = routineFor(k), g = childrenOf(k), c = dayChecks(k), ro = !isEditable(k) && !canSchedule(k), list = $('list');
   const wd = new Date(k + 'T00:00:00').getDay();
@@ -567,6 +583,9 @@ function apriWorkout(nome, seServe) {
   let n = 0;
   (function prova() { const f = $('wframe').contentWindow; if (f && f.vaiWorkout) f.vaiWorkout(nome, seServe); else if (n++ < 60) setTimeout(prova, 50); })();
 }
+/* un esercizio a schermo intero (workout/giornata.js): qui si sa solo che e' aperto, per il tasto indietro ed Esc */
+window.ponteWk.pieno = on => $('wdrawer').classList.toggle('wkp', on);
+const wkPieno = () => $('wdrawer').classList.contains('wkp'), chiudiWkPieno = subito => wkApp().chiudiPieno(subito === true);
 /* la scritta della spunta: per i workout dice cosa fa */
 { const a = paintSwitch; paintSwitch = () => { a(); $('wMostra').parentElement.querySelector('span').textContent = wTab === 'w' ? 'Nome del workout nella giornata' : 'Mostra nella giornata'; }; }
 
@@ -668,11 +687,13 @@ vedeSchedulate = false; const viveT = x => (fattaMenu(x) ? fattaDaPoco(x) : !x.g
 const scegliSolo = v => { soloCl = v; paintDrawer(); $('drawerList').scrollTop = 0; }, bolleT = [], bolleP = [];
 let soloP = '';      /* lo stesso, nella finestra «Aggiungi alla sessione»: ogni volta riparte dalle mie */
 const scegliP = v => { soloP = v; paintPesca(); $('pescaList').scrollTop = 0; };
+let soloC = '';      /* e nell'elenco che si apre col + sopra il campo */
+const poolC = el('div', 'pesca-list'), poolB = el('div', 'pbolle'), bolleC = [], scegliC = v => { soloC = v; disCampo(); poolC.scrollTop = 0; };
 {
   const z = $('tutte').closest('.switches'), cal_ = $('calendar').closest('.switch'), sp = cal_.querySelector('span'); $('tutte').closest('.switch').remove();
   sp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5"/></svg>'; sp.className = 'solo-ic'; $('calendar').setAttribute('aria-label', 'Calendario'); cal_.title = 'Calendario';
   const zp = el('div', 'pbolle'); $('pescaList').after(zp);
-  for (const [Z, prima, lista, ora, scegli, pick] of [[z, cal_, bolleT, () => soloCl, scegliSolo, false], [zp, null, bolleP, () => soloP, scegliP, true]]) for (const [tipo, nome] of [['cli', 'Clients'], ['mie', 'My bus.']]) {
+  for (const [Z, prima, lista, ora, scegli, pick] of [[z, cal_, bolleT, () => soloCl, scegliSolo, false], [zp, null, bolleP, () => soloP, scegliP, true], [poolB, null, bolleC, () => soloC, scegliC, true]]) for (const [tipo, nome] of [['cli', 'Clients'], ['mie', 'My bus.']]) {
     const b = bt('switch', nome, () => {
       const mia = tipo === 'mie', l = CLIENTI.filter(x => (mia ? x.mia : attivo(x))), v = l.map(x => ({ k: x.id, lab: x.nome })).concat({ k: tipo, lab: mia ? 'Tutte' : 'Tutti' }); if (ora()) v.push({ k: '', lab: 'Chiudi' });
       if (!l.length) return avvisa(mia ? 'Nessuna attività' : 'Nessun cliente attivo'); dlgTend.classList.add('sale'); apriFoglio(mia ? 'My bus.' : 'Clients', v, scegli); dlgTend.addEventListener('close', () => { dlgTend.classList.remove('sale'); dlgTend.style.left = dlgTend.style.top = ''; }, { once: true });
@@ -683,7 +704,8 @@ const scegliP = v => { soloP = v; paintPesca(); $('pescaList').scrollTop = 0; };
   }
 }
 const _pool = paintDrawer;
-/* la pool si guarda allo stesso modo nella pagina Task e nella finestra «Aggiungi alla sessione» (pick) */
+/* la pool si guarda allo stesso modo nella pagina Task, nella finestra «Aggiungi alla sessione» e nell'elenco del + (pick) */
+const pescaIn = box => paintLista(box, { pick: true, tutte: false, cal: false, riga: true });
 function vistaPool(box, solo, scegli, bolle, disegna, pick) {
   /* senza tendine aperte; il cliente tolto o messo in stand-by non resta scelto */
   const cl = CLIENTI.find(x => x.id === solo); if (solo.length > 3 && !(cl && (cl.mia || attivo(cl)))) solo = '';
@@ -708,7 +730,7 @@ function vistaPool(box, solo, scegli, bolle, disegna, pick) {
   if (!box.childNodes.length) box.appendChild(el('p', 'vuoto', 'Nessuna task tua nella pool')); return solo;
 }
 paintDrawer = () => { soloCl = vistaPool($('drawerList'), soloCl, scegliSolo, bolleT, _pool, false); };
-paintPesca = () => { const b = $('pescaList'); soloP = vistaPool(b, soloP, scegliP, bolleP, () => paintLista(b, { pick: true, tutte: false, cal: false, riga: true }), true); };
+paintPesca = () => { const b = $('pescaList'); soloP = vistaPool(b, soloP, scegliP, bolleP, () => pescaIn(b), true); };
 /* ---- una task in piu' sessioni, anche di giorni diversi ----
    Si toccano tutte quelle che servono e si conferma. Nello stesso giorno resta una task sola, con una spunta per sessione. Per ogni altro
    giorno c'e' una copia: PV.serie[id] = gruppo dice che sono la stessa cosa, cosi' riaprendo la scelta si vedono tutte accese */
@@ -790,14 +812,19 @@ menuDalMenu = (id, b) => { const x = rigaMenu(id); if (!x) return; if (x.evento)
   }));
 }
 /* dalla finestra «Aggiungi alla sessione»: un tocco sulla task la mette li', «Più sessioni» apre la scelta con quella gia' accesa */
-{ const _pp = paintPesca; paintPesca = () => { _pp(); const box = $('pescaList'), v = giaMesse(pescaKey, pescaGws, soloP); if (v.length) { box.appendChild(el('div', 'clin giam')).appendChild(el('b', null, 'Già in altre sessioni')); const u = el('ul', 'trows'); for (const x of v) { const li = el('li', 'trow'); li.appendChild(rango(x.rank, x.id)); li.appendChild(el('span', 'tname', x.nome)); li.appendChild(el('span', 'twhen', doveSta(x))); li.addEventListener('click', ev => { ev.stopPropagation(); const k = pescaKey, g = pescaGws; dlgPesca.close(); ancheQui(x.id, k, g); }); u.appendChild(li); } box.appendChild(u); }
-  }; }      /* un tocco sulla riga e la task entra nella sessione: le altre sessioni si scelgono poi, dalla task */
+/* in fondo alla pool, le task gia' in altre sessioni */
+function righeGia(box, v) {
+  if (!v.length) return; box.appendChild(el('div', 'clin giam')).appendChild(el('b', null, 'Già in altre sessioni')); const u = el('ul', 'trows');
+  for (const x of v) { const li = el('li', 'trow'); li.dataset.gia = x.id; li.appendChild(rango(x.rank, x.id)); li.appendChild(el('span', 'tname', x.nome)); li.appendChild(el('span', 'twhen', doveSta(x))); u.appendChild(li); } box.appendChild(u);
+}
+{ const _pp = paintPesca; paintPesca = () => { _pp(); righeGia($('pescaList'), giaMesse(pescaKey, pescaGws, soloP)); };
+  $('pescaList').addEventListener('click', ev => { const li = ev.target.closest('[data-gia]'); if (!li) return; const k = pescaKey, g = pescaGws; dlgPesca.close(); ancheQui(li.dataset.gia, k, g); }); }      /* un tocco sulla riga e la task entra nella sessione: le altre sessioni si scelgono poi, dalla task */
 { const _op = openPesca; openPesca = (g, k) => { soloP = ''; _op(g, k); $('pescaList').scrollTop = 0; }; }
 
 /* ------------------------------------------------- calendario, per finta --- */
 function caricaEventi() {
   if (!window.PROVA) {                 /* gli appuntamenti scritti qui si uniscono a quelli di Google */
-    if (!cal || !cal.days) return;
+    if (!cal || !cal.days) return; for (const k in PV.impG) if (k < oggiK() && !cal.days[k]) cal.days[k] = JSON.parse(JSON.stringify(PV.impG[k]));
     for (const k in cal.days) if (Array.isArray(cal.days[k])) cal.days[k] = cal.days[k].filter(e => !e.mio);
     for (const e of PV.eventi) (cal.days[e.k] = cal.days[e.k] || []).push(Object.assign({ mio: true }, e));
     for (const k in cal.days) if (Array.isArray(cal.days[k])) cal.days[k].sort((a, b) => String(a.start).localeCompare(String(b.start)));
@@ -1159,7 +1186,7 @@ function cancellaStorico() {
   /* le cose fatte per un cliente restano fatte, anche se la loro task se ne va dall'archivio */
   for (const l of Object.values(PV.piani)) for (const p of l) for (const x of p.cose) if (x.task && cosaFatta(x) && (via.has(x.task) || !findTask(x.task))) { x.t = nomeCosa(x); x.f = quandoCosa(x) || x.f; x.ok = true; }      /* x.f = quando: l'archivio non lo dira' piu' */
   tstore.tasks = tstore.tasks.filter(x => !via.has(x.id)); for (const id of via) { delete PV.orari[id]; delete PV.ordine[id]; }
-  for (const d of [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.auto, PV.pareri, PV.pareriS, PV.revDom]) for (const k in d) if (k < o) delete d[k];
+  for (const d of [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.auto, PV.pareri, PV.pareriS, PV.revDom, PV.giornate, PV.impG]) for (const k in d) if (k < o) delete d[k];
   for (const d of [PV.esiti, PV.evst]) for (const id in d) if (!ev.has(id)) delete d[id];
   for (const id in PV.cancl) if (PV.cancl[id].q < o) delete PV.cancl[id];
   PV.stVia = { k: o, ids: [...via] };
@@ -1210,7 +1237,6 @@ function togliCliente(id) {
   CLIENTI.splice(CLIENTI.findIndex(x => x.id === id), 1); tstore.clienti = CLIENTI.map(y => Object.assign({}, y));
   tstore.tasks = tstore.tasks.filter(t => !(t.evento && t.cliente === id)); for (const t of tstore.tasks) if (t.cliente === id) t.cliente = null;
 }
-function contoG(k) { const l = childrenOf(k).flat(), t = l.filter(e => e.task); return { task: t.length, a: t.filter(e => e.task.rank === 'A').length, ev: l.filter(e => !e.task && !e.mancata).length }; }
 function numeri(l) { const d = el('div', 'numeri'); for (const [n, t] of l) { const x = el('div', n ? '' : 'zero'); x.appendChild(el('b', null, String(n))); x.appendChild(el('span', null, t)); d.appendChild(x); } return d; }
 const rango = (r, id) => { const n = el('span', 'rank r' + r, r); if (id) n.dataset.rk = id; return n; };
 /* un tocco sulla lettera di una task, dovunque sia: A, B e C li' accanto, se ne tocca una e basta */
@@ -1297,7 +1323,7 @@ function ripristina(k) {
 const cambAp = new Set();      /* i giorni aperti, solo finche' l'app resta aperta */
 function campoSett(c) {
   const id = '_sett', z = quadro('Aggiungi task o modifica la checklist', 'Aggiungi task o modifica i punti della checklist', () => {
-    const t = z.q.value.trim(); if (!t) return z.q.focus(); z.q.blur(); z.metti(''); mettiBz(id, ''); const x = Object.assign({ tipo: 'centrale', lista: true }, settAperto ? { k: settAperto } : {}), [a, par] = staccaPar(x, t);      /* col giorno aperto, quello che non dice il giorno va li' */
+    const t = z.q.value.trim(); if (!t) return z.q.focus(); z.q.blur(); z.metti(''); mettiBz(id, ''); const x = Object.assign({ tipo: 'centrale', lista: true }, settAperto && settAperto >= oggiK() ? { k: settAperto } : {}), [a, par] = staccaPar(x, t);      /* col giorno aperto, quello che non dice il giorno va li'; in un giorno passato no */
     cm.coda.push({ t: a, par: par, c: x }); salvaB(); gira(); const q = document.querySelector('.csett textarea'); if (topo.matches && !dlgV.open && q) q.focus();
   });
   z.z.classList.add('csett'); z.metti(bozzeCl[id] || ''); z.q.dataset.scrive = 'bozza' + id; z.q.leggi = () => bozzeCl[id] || ''; z.q.addEventListener('input', () => mettiBz(id, z.q.value)); c.appendChild(z.z);
@@ -1322,30 +1348,39 @@ function dentroUna(l, i, suoi, e) {
   if (!suoi.includes(e)) return false; const da = minutesOf(e.txt.split('–')[0]), a = da + durataEv(e);
   return !l.some((t, j) => j !== i && lavoro(t) && t.da < a && fineTappa(l, j) > da);
 }
-/* sette giorni per quattro sessioni: in ogni quadretto, quante task e quale impegno */
+/* quale settimana fa vedere «Settimana»: qui e basta. Da lunedi' a domenica, ferma; a mezzanotte fra sabato e domenica passa alla
+   settimana dopo, cosi' di domenica la si programma durante la review (28 dicembre 2026). Torna il suo lunedi' */
+function lunInVista() { return lunediDi(kPiu(oggiK(), 1)); }
+/* di un giorno passato, le task di una sessione: quante erano e quante fatte. Quelle fatte da piu' di un giorno stanno in archivio */
+function contoPassato(k, i, g) { const c = dayChecks(k), v = childrenOf(k)[i].filter(e => e.task || e.mancata), a = (archivio[k] || []).filter(x => gwsDi(x.gws).includes(g)).length; return [a + v.filter(e => e.task && c[e.id]).length, a + v.length]; }
+/* sette giorni per quattro sessioni: in ogni quadretto, quante task e quale impegno. I giorni passati si guardano e basta: fatte su quante erano */
 function griglia(c) {
-  const gg = [1, 2, 3, 4, 5, 6, 7].map(n => kPiu(oggiK(), n)), tot = gg.map(contoG), z = el('div', 'gri');
+  const oggi = oggiK(), gg = [0, 1, 2, 3, 4, 5, 6].map(n => kPiu(lunInVista(), n)), z = el('div', 'gri');
   /* ogni giorno mostra le sue sessioni in fila, col nome dentro: dall'editor possono essere diverse da un giorno all'altro, e le
      colonne fisse lasciavano dei buchi */
   const breve = n => n.replace(/^G-?Work (?=Session)/i, '').replace(/^Golden Hour$/i, 'Golden').replace(/^Easiest G-?Work Session$/i, 'Easiest').replace(/ Sess(?:ion)?\.?$/i, '');
+  if (!gg.includes(settAperto)) settAperto = null;
   gg.forEach(k => {
-    const l = routineFor(k), ch = childrenOf(k), r = bt('gr' + (settAperto === k ? ' on' : ''), '', () => { settAperto = settAperto === k ? null : k; tutto(); }), ev = ch.flat().filter(e => !e.task && !e.mancata), messi = new Set(), w = el('span', 'gg');
-    r.setAttribute('aria-expanded', settAperto === k); r.dataset.k = k; w.appendChild(el('b', null, corto(k).split(' ')[0])); w.appendChild(document.createTextNode(' ' + +k.slice(8)));
+    const pass = k < oggi, l = routineFor(k), ch = childrenOf(k), r = bt('gr' + (settAperto === k ? ' on' : '') + (k === oggi ? ' oggi' : pass ? ' passato' : ''), '', () => { settAperto = settAperto === k ? null : k; tutto(); }), ev = ch.flat().filter(e => !e.task && !e.mancata), messi = new Set(), w = el('span', 'gg');
+    r.setAttribute('aria-expanded', settAperto === k); r.dataset.k = k; if (k === oggi) r.setAttribute('aria-current', 'date'); w.appendChild(el('b', null, corto(k).split(' ')[0])); w.appendChild(document.createTextNode(' ' + +k.slice(8)));
     /* solo se quel giorno ha dei cambi: lo rimette come nella Routine fissa */
-    let rip = null; if (aMano(k)) { const q = rip = el('span', 'rip', '↺'), fa = ev => { ev.stopPropagation(); ev.preventDefault(); ripristina(k); }; q.setAttribute('role', 'button'); q.tabIndex = 0; q.setAttribute('aria-label', 'Rimetti ' + lungo(k) + ' come nella Routine fissa'); q.title = 'Rimetti il giorno come nella Routine fissa'; q.addEventListener('click', fa); q.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') fa(ev); }); z.classList.add('conrip'); }
+    let rip = null; if (!pass && aMano(k)) { const q = rip = el('span', 'rip', '↺'), fa = ev => { ev.stopPropagation(); ev.preventDefault(); ripristina(k); }; q.setAttribute('role', 'button'); q.tabIndex = 0; q.setAttribute('aria-label', 'Rimetti ' + lungo(k) + ' come nella Routine fissa'); q.title = 'Rimetti il giorno come nella Routine fissa'; q.addEventListener('click', fa); q.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') fa(ev); }); z.classList.add('conrip'); }
     r.appendChild(w);
     /* le sessioni, e gli impegni veri di quel giorno al loro posto: il video a Pavia si', la cena spostata no */
     const nuovi = new Set(((PV.date[k] || {}).agg || []).filter(t => (t.g == null || t.imp) && !t.linea && !notoB(t.t)).map(t => t.id)), mie = l.filter(t => vuoleRap(t) || nuovi.has(t.id)); r.style.setProperty('--col', 'minmax(0,1fr) '.repeat(Math.max(1, mie.length))); r.classList.toggle('fitta', mie.length > 4);
+    const quante = (i, g) => { if (pass) return contoPassato(k, i, g); const n = ch[i].filter(e => e.task).length; return [n, n]; };      /* quante fatte e quante erano; oggi e dopo, quante sono */
     for (const T of mie) {
-      if (!vuoleRap(T)) { const q = el('span', 'gq gimp'), i = l.indexOf(T), n = ch[i].filter(e => e.task).length; q.appendChild(el('small', 'gn', oreP(T.da, fineTappa(l, i)))); q.appendChild(el('small', 'gi', nomeTappa(T))); if (n) q.appendChild(el('span', 'gc', String(n))); r.appendChild(q); continue; }
+      if (!vuoleRap(T)) { const q = el('span', 'gq gimp'), i = l.indexOf(T), [f, n] = quante(i, T.gws); q.appendChild(el('small', 'gn', oreP(T.da, fineTappa(l, i)))); q.appendChild(el('small', 'gi', nomeTappa(T))); if (n) q.appendChild(el('span', 'gc', pass ? f + '/' + n : String(n))); r.appendChild(q); continue; }
       const g = T.gws;
-      const i = l.findIndex(t => t.gws === g), n = i < 0 ? 0 : ch[i].filter(e => e.task).length, mio = i < 0 ? [] : ev.filter(e => dentroUna(l, i, ch[i], e)), q = el('span', 'gq' + (i < 0 ? ' manca' : n ? ' p' + Math.min(3, n) : '')); q.appendChild(el('small', 'gn', breve(nomeTappa(l[i])))); if (n || !mio.length) q.appendChild(el('span', 'gc', n ? String(n) : '·'));
+      const i = l.findIndex(t => t.gws === g), [f, n] = i < 0 ? [0, 0] : quante(i, g), mio = i < 0 ? [] : ev.filter(e => dentroUna(l, i, ch[i], e)), q = el('span', 'gq' + (i < 0 ? ' manca' : f || n ? ' p1' : '')); q.appendChild(el('small', 'gn', breve(nomeTappa(l[i])))); if (k <= oggi) q.appendChild(el('small', 'gh', oreP(T.da, fineTappa(l, i))));      /* oggi e i giorni passati dicono anche l'ora vera di quella giornata */
+      if (n || !mio.length) q.appendChild(el('span', 'gc', !n ? '·' : pass ? f + '/' + n : String(n)));
       for (const e of mio) { const s = el('small'); s.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); s.appendChild(document.createTextNode(' ' + e.title)); q.appendChild(s); messi.add(e); } r.appendChild(q);
     }
     if (rip) r.appendChild(rip);      /* in fondo a destra, lontano dal giorno e dalle sessioni: non si tocca per sbaglio */
     z.appendChild(r);
     for (const e of ev) if (!messi.has(e)) { const p = el('p', 'gev'); p.appendChild(el('b', null, txtB(e.txt.split('–')[0]))); p.appendChild(document.createTextNode(' ' + e.title)); z.appendChild(p); }
-    if (settAperto === k) { const d = el('div', 'gap'); if (PV.ver[wdDi(k)]) { const q = el('div', 'vgr'); q.appendChild(tastoWC(k)); d.appendChild(q); } d.appendChild(sessGiorno(k)); d.appendChild(bt('apri', 'Vai al giorno ›', () => { chiudiTutto(); goTo(new Date(k + 'T00:00:00')); window.scrollTo(0, 0); })); z.appendChild(d); }
+    if (settAperto === k && pass) { const d = el('div', 'gap'), q = el('div', 'gio riq'); q.appendChild(corpoGiorno(k)); d.appendChild(q); z.appendChild(d); }
+    else if (settAperto === k) { const d = el('div', 'gap'); if (PV.ver[wdDi(k)]) { const q = el('div', 'vgr'); q.appendChild(tastoWC(k)); d.appendChild(q); } d.appendChild(sessGiorno(k)); d.appendChild(bt('apri', 'Vai al giorno ›', () => { chiudiTutto(); goTo(new Date(k + 'T00:00:00')); window.scrollTo(0, 0); })); z.appendChild(d); }
   });
   c.appendChild(z); 
 }
@@ -1416,7 +1451,7 @@ function postoSotto() {
   b.style.maxHeight = h - 20 + 'px'; b.style.top = su + Math.max(10, suPC.matches ? Math.round((h - b.offsetHeight) / 2) : h - b.offsetHeight - 6) + 'px';
 }
 if (window.visualViewport) for (const n of ['resize', 'scroll']) visualViewport.addEventListener(n, postoSotto);
-document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if ($('pmenu')) $('pmenu').remove(); else if (stb) chiudiSotto(); else if (pagina && $('pag').dataset.ed) chiudiPagina(); else if (modL && !pagina) matita(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if ($('pmenu')) $('pmenu').remove(); else if (wkPieno()) chiudiWkPieno(); else if (stb) chiudiSotto(); else if (pagina && $('pag').dataset.ed) chiudiPagina(); else if (modL && !pagina) matita(); });
 /* i comandi di una sotto-task: importanza, cliente, sessione, descrizione, orario. Nell'editor (ed0) l'ordine e la × ci sono gia' */
 function comandi(k, t, l, i, e, a, mie, salva, ed0) {
     const x = e.task, o = PV.orari[x.id];
@@ -3216,25 +3251,33 @@ const salvaB = () => { const t = cmQ.q.value.trim(), coda = cm.coda.filter(v => 
 /* il campo e' vuoto e uguale dappertutto. Una scritta sopra c'e' solo col + o col resoconto di una sessione, che l'hai scelto tu */
 function disCampo() {
   const q = cmQ.q, pieno = !!q.value.trim(), c = [cm.ctx, cm.fisso].find(x => x && (x.tipo === 'programma' || x.tipo === 'rapporto') && puntoDi(x.k, x.id)); cmC.textContent = '';
-  if (c) { const n = (c.tipo === 'rapporto' ? 'Resoconto · ' : '') + nomeP(c.k, c.id) + (c.k === oggiK() ? '' : ' · ' + corto(c.k)), b = bt('', n, () => { cm.fisso = null; cm.ctx = q.value.trim() ? { tipo: 'centrale' } : null; salvaB(); disCampo(); q.focus(); }, null, 'Togli ' + n); b.appendChild(el('i', null, '×')); cmC.appendChild(b); }
-  disPool(!pieno && cm.fisso && cm.fisso.tipo === 'programma' ? cm.fisso : null);
+  if (c) { const n = (c.tipo === 'rapporto' ? 'Resoconto · ' : '') + nomeP(c.k, c.id) + (c.k === oggiK() ? '' : ' · ' + corto(c.k)), b = bt('', n, () => { cm.fisso = null; cm.ctx = q.value.trim() ? { tipo: 'centrale' } : null; salvaB(); disCampo(); if (topo.matches || q.value.trim()) q.focus(); }, null, 'Togli ' + n); b.appendChild(el('i', null, '×')); cmC.appendChild(b); }
+  cmQ.z.classList.toggle('scelto', !!cm.fisso); disPool(!pieno && piuAperto() ? cm.fisso : null);
 }
-/* col + di una sessione, le prime tre della pool: un tocco e sono dentro */
+/* col + di una sessione si apre subito la pool intera, sopra il campo e senza tastiera: un tocco e la task e' dentro (28 dicembre 2026). Sta fuori dalla misura del campo, cosi' la pagina sotto non si muove; mentre scrivi si toglie */
+const piuAperto = () => !!cm.fisso && cm.fisso.tipo === 'programma' && !!puntoDi(cm.fisso.k, cm.fisso.id);
+{
+  const h = el('div', 'cmsh'); h.appendChild(el('span', null, 'Dalla pool')); cmS.appendChild(h); cmS.appendChild(poolC); cmS.appendChild(poolB); cmS.hidden = true;      /* Clients e My bus. in basso a destra, come nella pagina Task */
+  cmS.addEventListener('mousedown', e => { if (e.target !== poolC) e.preventDefault(); });      /* toccare l'elenco non toglie e non mette la tastiera */
+  cmS.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });      /* qui il dito di lato non cambia pagina */
+  poolC.addEventListener('click', ev => {
+    const li = ev.target.closest('.trow'), c = cm.fisso, t = piuAperto() && puntoDi(c.k, c.id); if (!li || !t) return; if (li.dataset.gia) return ancheQui(li.dataset.gia, c.k, t.gws);
+    const y = findTask(li.dataset.task), g = nuovoGiro(c, ''); if (!y || y.evento) return; y.giorno = c.k; y.gws = [t.gws]; delete y.fatta; riapriSessione(y); salvaTutto(); mostraGiro(g);
+  });
+}
 function disPool(c) {
-  cmS.textContent = ''; const t = c && puntoDi(c.k, c.id); if (!t) return;
-  const v0 = tstore.tasks.filter(x => !x.giorno && !x.evento && !fattaMenu(x)), v = v0.filter(x => dove_(x, '')).map((x, i) => [x, i]).sort((a, b) => (a[0].rank < b[0].rank ? -1 : a[0].rank > b[0].rank ? 1 : a[1] - b[1])).map(x => x[0]), gm = giaMesse(c.k, t.gws, ''), tutte = v0.length + gm.length; if (!v0.length && !gm.length) return;
-  const h = el('div', 'cmsh'); h.appendChild(el('span', null, v.length ? 'Dalla pool' : 'Già in altre sessioni')); if (v0.length > 3 || gm.length > 2 || !v.length) h.appendChild(bt('', 'Tutte ' + tutte, () => { chiudiPiu(); openPesca(t.gws, c.k); })); cmS.appendChild(h);
-  for (const x of v.slice(0, 3)) {
-    const b = bt('', '', () => {
-      const y = findTask(x.id), g = nuovoGiro(c, ''); if (!y) return; y.giorno = c.k; y.gws = [t.gws]; delete y.fatta; riapriSessione(y); salvaTutto(); mostraGiro(g);
-    }, null, 'Metti ' + x.nome + ' in ' + nomeTappa(t)); b.appendChild(rango(x.rank)); b.appendChild(el('span', null, x.nome)); b.appendChild(el('i', null, '+')); cmS.appendChild(b);
-  }
-  /* sotto, quelle gia' messe in altre sessioni e non finite: con un tocco stanno anche qui */
-  if (gm.length && v.length) { const q = el('div', 'cmsh'); q.appendChild(el('span', null, 'Già in altre sessioni')); cmS.appendChild(q); }
-  for (const x of gm.slice(0, v.length ? 2 : 3)) { const b = bt('', '', () => ancheQui(x.id, c.k, t.gws), null, 'Metti anche in ' + nomeTappa(t) + ': ' + x.nome); b.appendChild(rango(x.rank)); b.appendChild(el('span', null, x.nome)); b.appendChild(el('small', null, doveSta(x))); b.appendChild(el('i', null, '+')); cmS.appendChild(b); }
+  const t = c && puntoDi(c.k, c.id); cmS.hidden = !t; if (!t) return;
+  /* si ridisegna solo se e' cambiato qualcosa: ne' lo scorrimento ne' il tocco si perdono */
+  const b = el('div'); soloC = vistaPool(b, soloC, scegliC, bolleC, () => pescaIn(b), true); righeGia(b, giaMesse(c.k, t.gws, soloC));
+  if (b.innerHTML !== poolC.innerHTML) { const y = poolC.scrollTop; poolC.replaceChildren(...b.childNodes); poolC.scrollTop = y; } misPool();
+}
+/* alto fin sotto la testata, con una riga di pagina in vista; con la tastiera aperta resta quello che c'e' */
+function misPool() {
+  if (cmS.hidden) return; const p = (!suPC.matches || document.body.classList.contains('edi')) && document.querySelector('#pag .pagt'), ct = !p && document.querySelector('.conto'), sotto = n => (n ? n.getBoundingClientRect().bottom : 0), h = cmB.getBoundingClientRect().top - Math.max(sotto(p || $('top')), sotto(ct)) - 44;
+  cmS.style.maxHeight = Math.min(h, suPC.matches ? 620 : h) + 'px'; cmS.style.visibility = h < 110 ? 'hidden' : '';
 }
 function chiudiPiu() { cm.fisso = null; if (document.activeElement === cmQ.q) cmQ.q.blur(); disCampo(); }
-function apriCampo(ctx) { cm.fisso = ctx; if (cmQ.q.value.trim()) cm.ctx = ctx; dire(''); disCampo(); cmQ.q.focus(); }
+function apriCampo(ctx) { cm.fisso = ctx; if (cmQ.q.value.trim()) cm.ctx = ctx; dire(''); soloC = ''; disCampo(); poolC.scrollTop = 0; if (topo.matches || ctx.tipo !== 'programma') cmQ.q.focus(); }
 function manda() {
   const q = cmQ.q, t = q.value.trim(); if (!t) return q.focus();
   /* dopo il + la sessione resta scelta: si scrive una task dopo l'altra, finche' non si tocca × o altrove */
@@ -3711,11 +3754,15 @@ async function correggi(g, c, st) {
   const q = cmQ.q, VV = window.visualViewport, mv = document.querySelector('meta[name=viewport]'); let alto = 0, largo = 0; if (mv && !/interactive-widget/.test(mv.content)) mv.content += ', interactive-widget=resizes-content';
   q.addEventListener('input', () => { cm.ctx = q.value.trim() ? cm.ctx || cm.fisso || postoCampo() : null; if (!cm.va && cm.detto && cm.detto !== 'vedi') dire(''); salvaB(); disCampo(); });
   q.addEventListener('focus', disCampo); q.addEventListener('blur', () => setTimeout(disCampo, 120)); q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); chiudiPiu(); } });
-  document.addEventListener('pointerdown', e => { if (cm.fisso && !q.value.trim() && !cmB.contains(e.target) && !dlgV.contains(e.target) && !(e.target.closest && e.target.closest('.undo'))) chiudiPiu(); });
+  /* un tocco fuori chiude. Con l'elenco aperto, sulla pagina chiude soltanto: niente spunte per sbaglio; un altro + passa a quella sessione */
+  let soloChiude = false; const fuoriDa = n => !!(n && n.closest) && !cmB.contains(n) && !n.closest('dialog,.undo');
+  document.addEventListener('pointerdown', e => { soloChiude = false; if (!cm.fisso || q.value.trim() || !fuoriDa(e.target)) return; soloChiude = !cmS.hidden && !!e.target.closest('#list,.pagc') && !e.target.closest('.tk'); chiudiPiu(); }, true);
+  document.addEventListener('click', e => { if (!soloChiude || !e.detail) return; soloChiude = false; e.stopPropagation(); e.preventDefault(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !cmS.hidden && !document.querySelector('dialog[open]')) { e.stopPropagation(); chiudiPiu(); } }, true);
   /* la tastiera aperta: via le schede in basso, il campo le sta attaccato */
   const misura = () => { if (largo !== innerWidth) { largo = innerWidth; alto = 0; } alto = Math.max(alto, innerHeight); const h = VV ? VV.height : innerHeight, z = VV && VV.scale > 1.01; document.body.classList.toggle('tasti', !topo.matches && !z && alto - h > 120); cmB.style.setProperty('--su', (VV && !z ? Math.max(0, Math.round(innerHeight - VV.offsetTop - VV.height)) : 0) + 'px'); };
-  window.addEventListener('resize', misura); if (VV) for (const n of ['resize', 'scroll']) VV.addEventListener(n, misura); misura();
-  new ResizeObserver(() => document.body.style.setProperty('--cmh', cmB.offsetHeight + 'px')).observe(cmB);
+  window.addEventListener('resize', () => { misura(); misPool(); }); if (VV) for (const n of ['resize', 'scroll']) VV.addEventListener(n, misura); misura();
+  { const ro = new ResizeObserver(() => { document.body.style.setProperty('--cmh', cmB.offsetHeight + 'px'); misPool(); }); ro.observe(cmB); ro.observe(cmQ.z); }
   new ResizeObserver(() => document.body.style.setProperty('--sopra', $('top').offsetHeight - 6 + 'px')).observe($('top'));   /* dove si ferma il selettore della checklist in modifica */
   /* sul PC si incolla senza cliccare: se non c'e' un altro campo attivo, il testo arriva qui */
   document.addEventListener('paste', e => {
@@ -3776,7 +3823,7 @@ render(); paintDrawer(); vaiAdesso();
   const strati = () => {
     const v = []; if (fissa) v.push(() => modoFissa(false)); if (modL && !fissa) v.push(matita);
     if (pagina) { const n = pagina.n; v.push(chiudiTutto); if (n === 'storia') { v.push(tornaDaStoria); if (stMod && stMod.letta) v.push(leggiStoria); } else if (SOPRA[n]) v.push(() => vai(SOPRA[n])); } else if ($('wdrawer').classList.contains('open') || (!suPC.matches && $('drawer').classList.contains('open'))) v.push(chiudiTutto);
-    if (stb) v.push(chiudiSotto); if ($('pmenu')) v.push(() => $('pmenu').remove());
+    if (wkPieno()) v.push(chiudiWkPieno); if (stb) v.push(chiudiSotto); if ($('pmenu')) v.push(() => $('pmenu').remove()); if (piuAperto()) v.push(chiudiPiu);
     const d = [...document.querySelectorAll('dialog[open]')]; ordine = ordine.filter(x => d.includes(x)); ordine.push(...d.filter(x => !ordine.includes(x)));
     for (const x of ordine) v.push(() => { if (x.dispatchEvent(new Event('cancel', { cancelable: true })) && x.open) x.close(); }); return v;
   };
@@ -3791,5 +3838,5 @@ render(); paintDrawer(); vaiAdesso();
   });
   const oss = new MutationObserver(m => { for (const x of m) for (const n of x.addedNodes) if (n.tagName === 'DIALOG') guarda(n); controlla(); }), guarda = n => oss.observe(n, { attributes: true, attributeFilter: ['open'] });
   oss.observe(document.body, { childList: true }); document.querySelectorAll('dialog').forEach(guarda); for (const n of [$('drawer'), $('wdrawer')]) oss.observe(n, { attributes: true, attributeFilter: ['class'] });
-  const _pn = paintNav, _pm = paintMat; paintNav = () => { _pn(); controlla(); }; paintMat = () => { _pm(); controlla(); }; controlla();
+  const _pn = paintNav, _pm = paintMat, _dc = disCampo; disCampo = () => { _dc(); controlla(); }; paintNav = () => { _pn(); controlla(); }; paintMat = () => { _pm(); controlla(); }; controlla();
 }
