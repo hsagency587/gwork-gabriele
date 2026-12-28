@@ -1283,7 +1283,7 @@ document.addEventListener('click', ev => {
 }, true);
 /* un appuntamento scritto qui, non quelli di Google */
 function togliImpegno(id) { const e = PV.eventi.find(y => y.id === id); if (!e) return; const f = foto(); PV.eventi = PV.eventi.filter(y => y.id !== id); caricaEventi(); salvaTutto(); annullabile(e.title + ': tolto', f); }
-/* la × in Programma toglie la task solo da quella sessione, non la cancella (Simone, 28 dicembre 2026). Se sta anche in un'altra sessione, o
+/* la × accanto a una task, in Programma, nella finestra della sessione, nell'editor dei giorni e nel rapporto, la toglie solo da quella sessione, non la cancella (Simone, 28 dicembre 2026). Se sta anche in un'altra sessione, o
    in un altro giorno da oggi in poi, resta li'; se no torna nella pool com'era, da fare */
 function viaDaSess(id, l, i) {
   const y = findTask(id); if (!y || !y.giorno) return false; const g = gwsDi(y.gws).filter(w => w !== l[i].gws); setCheck(y.giorno, chiaveTask(y, l[i].gws), false);
@@ -1508,7 +1508,7 @@ function comandi(k, t, l, i, e, a, mie, salva, ed0) {
     const p = mie.indexOf(e), sposta = q => () => { const y = mie.map(z => z.task.id); y.splice(p, 1); y.splice(p + q, 0, x.id); y.forEach((z, n) => { PV.ordine[z] = n; }); salva(); };
     const su = bt('tk', '↑', sposta(-1), null, 'Più su'), giu = bt('tk', '↓', sposta(1), null, 'Più giù'), conOra = !!oraDi(x, l, i); su.disabled = conOra || p < 1; giu.disabled = conOra || p > mie.length - 2; if (!ed0) { u.appendChild(su); u.appendChild(giu); }
     u.appendChild(bt('pb', 'Altro', () => openEditor(x.id)));
-    if (!ed0) u.appendChild(bt('tk', '×', () => { const f = foto(); segnaCanc(x); togliSpunte(x); tstore.tasks = tstore.tasks.filter(y => y !== x); a.ap = null; salva(); annullabile('Eliminata', f); }, null, 'Elimina ' + x.nome));
+    if (!ed0) u.appendChild(bt('tk', '×', () => { const f = foto(); if (!viaDaSess(x.id, l, i)) return; a.ap = null; salva(); annullabile('Tolta dalla sessione', f); }, null, 'Togli dalla sessione: ' + x.nome));
     /* la descrizione si salva mentre scrivi: chiudendo non si perde niente */
     const ds = el('textarea', 'estx'); ds.rows = 1; ds.value = x.desc || ''; ds.placeholder = 'Descrizione'; ds.setAttribute('aria-label', 'Descrizione di ' + x.nome);
     ds.addEventListener('input', () => { x.desc = ds.value.trim(); touch(); saveLocal(); if (stb) postoSotto(); }); ds.addEventListener('change', () => salva(true));
@@ -1752,7 +1752,7 @@ function blocco(k, i, st, rad) {
     if (o.x && nomeVero(o.x)) { const v0 = nomeVero(o.x); d.appendChild(bt('ripn', 'Ripristina', () => { const f = foto(); nomeNuovoT(o.x, v0); salvaEd(); annullabile('Di nuovo «' + v0 + '»', f); }, null, 'Ripristina il nome: ' + v0)); }
     if (o.x && clienteCorto(o.x.cliente)) d.appendChild(el('span', 'sm', clienteCorto(o.x.cliente)));
     if (o.x) { const q = bt('rk', '', () => { st.ap = st.ap === o.x.id ? null : o.x.id; tutto(); }, null, 'Importanza, cliente, sessione e orario di ' + o.x.nome); q.setAttribute('aria-expanded', st.ap === o.x.id); q.appendChild(rango(o.x.rank, o.x.id)); d.appendChild(q); }
-    d.appendChild(bt('tk', '×', () => { const f = foto(); if (o.x) { segnaCanc(o.x); togliSpunte(o.x); tstore.tasks = tstore.tasks.filter(y => y !== o.x); } else cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), v()); salvaEd(); annullabile('Tolta', f); }, null, 'Togli ' + (o.x ? o.x.nome : o.r)));
+    d.appendChild(bt('tk', '×', () => { const f = foto(); if (o.x) { if (!viaDaSess(o.x.id, l, i)) return; } else cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), v()); salvaEd(); annullabile(o.x ? 'Tolta dalla sessione' : 'Tolta', f); }, null, (o.x ? 'Togli dalla sessione: ' + o.x.nome : 'Togli ' + o.r)));
     if (o.x && st.ap === o.x.id) z.appendChild(comandi(k, t, l, i, o.e, st, [o.e], salvaEd, true));
   }
   if (!allena(t) && !(lavoro(t) && !canSchedule(k)) && !(st === modL && !lavoro(t) && !voci.length)) {
