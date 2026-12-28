@@ -47,7 +47,7 @@ h1,h2,p{margin:0}
 
 /* tasto a pillola */
 .btn{min-height:var(--tocco);padding:0 18px;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:var(--t-m);font-weight:700;line-height:1.2;white-space:nowrap;transition:transform .08s,filter .12s}
-.btn-primary{background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
+.btn-primary{background:var(--sf);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
 .btn-danger{padding:0 10px;background:none;box-shadow:none;color:var(--rosso-testo)}
 /* tondo in rilievo */
 .ind{flex:none;width:var(--tocco);height:var(--tocco);padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:var(--tondo);box-shadow:var(--rilievo-tondo);transition:transform .08s,filter .12s}
@@ -59,7 +59,7 @@ h1,h2,p{margin:0}
 .seg button[aria-pressed="true"]{background:var(--seg-on);box-shadow:inset 0 0 0 1px var(--seg-on-bordo),0 2px 0 var(--labbro);color:var(--text-primary);font-weight:800}
 /* pastiglia: una scelta fra tante; scelta = piena */
 .chip-b{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:.875rem;font-weight:700;color:var(--text-secondary)}
-.chip-b[aria-pressed="true"]{background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
+.chip-b[aria-pressed="true"]{background:var(--sf);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
 .chip-b[aria-pressed="true"] .dot{box-shadow:0 0 0 2px var(--su-pieno)}
 .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--k)}
 .dot.k0{background:none;box-shadow:inset 0 0 0 2px var(--text-muted)}
@@ -102,7 +102,7 @@ body:not(.date) .d-nav,body:not(.date) #d-chiudi,body.date .tit.base,body.date .
 .daytabs button.is-today,.daytabs button.is-today b{color:var(--accent)}
 .daytabs button.passato{opacity:.5}
 .daytabs button[aria-pressed="true"],.daytabs button[aria-pressed="true"] b{color:var(--su-pieno)}
-.daytabs button[aria-pressed="true"]{background:var(--pieno);box-shadow:var(--rilievo-pieno);font-weight:800;opacity:1}
+.daytabs button[aria-pressed="true"]{background:var(--sf);box-shadow:var(--rilievo-pieno);font-weight:800;opacity:1}
 body.date .daytabs button{min-height:52px;font-size:var(--t-xs)}
 
 /* ---------- 4. griglia ---------- */
@@ -121,7 +121,7 @@ body.date .dsum{display:none}
 .vers{display:inline-flex;gap:6px;min-width:0}
 .vers button,.vers input{min-width:0;min-height:36px;height:36px;max-width:130px;padding:0 13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:var(--t-s);font-weight:700}
 @media(max-width:359px){.board.single .dayhead{flex-wrap:wrap}}
-.vers .on{background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
+.vers .on{background:var(--sf);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
 .vers input{width:auto;cursor:text}.vers input:focus{outline:2px solid var(--accent);outline-offset:2px}
 body.date .board.single .vers{margin-left:auto}
 /* sette colonne: giorno e ore uno sotto l'altra; oggi e' una pastiglia piena */
@@ -130,7 +130,7 @@ body.date .board.single .vers{margin-left:auto}
 /* se li' comincia un blocco, l'etichetta sta sopra la riga: se no copre il suo nome e il + */
 .wboard .mark.su .mark-label{top:-14px}
 .wboard .dname{padding-block:2px}      /* alta come la pastiglia di oggi: i conti stanno in riga */
-.board:not(.single) .dayhead.is-today .dname{padding:2px 8px;margin-left:-3px;border-radius:var(--r-pill);background:var(--pieno);color:var(--su-pieno)}
+.board:not(.single) .dayhead.is-today .dname{padding:2px 8px;margin-left:-3px;border-radius:var(--r-pill);background:var(--sf);color:var(--su-pieno)}
 .board:not(.single) .dsum{flex-basis:100%;order:2;margin:0;font-size:var(--t-xs)}
 .board:not(.single) .vers{margin-left:auto}
 .board:not(.single) .vers button{position:relative;height:26px;min-height:26px;min-width:28px;max-width:74px;padding:0 8px;font-size:var(--t-xs);overflow:visible}
@@ -252,7 +252,7 @@ body.date .d-menu .solobase,body:not(.date) .d-menu .solodate{display:none}
 /* copia in altri giorni: tondi tratteggiati, pieni quando sono scelti */
 .giorni{display:flex;flex-wrap:wrap;gap:9px 7px}
 .giorno-b{width:46px;height:46px;padding:0;border:2px dashed var(--text-muted);border-radius:50%;background:none;font-size:var(--t-s);font-weight:700;color:var(--text-secondary)}
-.giorno-b[aria-pressed="true"]{border:0;background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
+.giorno-b[aria-pressed="true"]{border:0;background:var(--sf);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-weight:800}
 .giorno-b.linked{border:0;background:var(--bg-hover);color:var(--text-muted);cursor:default;line-height:1.05}
 .giorno-b.linked::after{content:"✓";display:block;color:var(--accent);font-size:.75rem;font-weight:800}
 .svelti{display:flex;gap:4px 18px}
@@ -272,9 +272,9 @@ body.date .d-menu .solobase,body:not(.date) .d-menu .solodate{display:none}
 #toast-text{flex:1 1 auto;min-width:0;padding-right:10px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .toast-btn{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:var(--r-pill);background:none;color:var(--accent);font-weight:800}
 #toast-more{flex:0 1 auto;line-height:1.15}
-#toast-undo{padding:0 18px;background:var(--pieno);box-shadow:var(--rilievo-pieno);color:var(--su-pieno)}
+#toast-undo{padding:0 18px;background:var(--sf);box-shadow:var(--rilievo-pieno);color:var(--su-pieno)}
 body:has(.drawer:not([hidden])) .toast{bottom:92px}      /* sopra i tasti del foglio aperto */
-.fab{position:fixed;right:14px;bottom:16px;z-index:9;width:58px;height:58px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:var(--pieno);box-shadow:0 4px 0 var(--pieno-labbro),0 10px 24px rgba(0,0,0,.3);color:var(--su-pieno);transition:transform .08s,filter .12s}
+.fab{position:fixed;right:14px;bottom:16px;z-index:9;width:58px;height:58px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:var(--sf);box-shadow:0 4px 0 var(--pieno-labbro),0 10px 24px rgba(0,0,0,.3);color:var(--su-pieno);transition:transform .08s,filter .12s}
 .fab .ic{width:27px;height:27px;stroke-width:2.6}.fab span{display:none}
 body.presa .fab,body:has(#toast:not([hidden])) .fab{visibility:hidden}
 /* nome, ora e task restano in vista finche' il blocco e' sullo schermo */
@@ -298,7 +298,7 @@ body:not(.guarda) #week-wrap,body.guarda #board-wrap,body.guarda .daytabs,body.g
 .witems.una li span{-webkit-line-clamp:1;word-break:break-all}
 .witems li.ts{cursor:pointer}
 .witems li.ts::before{content:"";flex:none;width:12px;height:12px;border:1.5px dashed var(--text-secondary);border-radius:50%}
-.witems li.ts.done::before{border:0;background:var(--pieno)}
+.witems li.ts.done::before{border:0;background:var(--sf)}
 .witems li.ts.done span{text-decoration:line-through;color:var(--text-muted)}
 .witems li.altre{color:var(--text-secondary)}
 /* fatta: il nome barrato, come nella checklist */

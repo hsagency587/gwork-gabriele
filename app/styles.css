@@ -84,7 +84,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0}
 .salva{
   flex:0 0 auto;min-height:36px;padding:0 var(--s3);
   border-radius:var(--radius);
-  background:var(--pieno);color:var(--su-pieno);
+  background:var(--sf);color:var(--su-pieno);
   font-size:13px;font-weight:700;
 }
 .salva:disabled{opacity:.6}
@@ -599,7 +599,7 @@ body.menu-open{overflow:hidden}
 .grpbox .grpbox .grpbox .grpeti{right:18px}
 /* fra i campi la targhetta e' un bottone, e il fondo e' quello del riquadro */
 .schapri .grpeti{background:var(--surface-2);cursor:pointer}
-.schapri .grpeti:active{background:var(--pieno);color:var(--su-pieno)}
+.schapri .grpeti:active{background:var(--sf);color:var(--su-pieno)}
 /* Fra i campi, dove all'estremita' destra c'e' la croce, lo spazio per le barre
    lo lasciano tutte le righe, dentro e fuori dai gruppi: `--gres` e' la
    larghezza che serve, e la mette la scheda contando quanto e' annidata. Senza
@@ -745,7 +745,7 @@ body.menu-open{overflow:hidden}
   background:var(--surface-2);color:var(--text-2);
   font-size:13px;font-weight:600;
 }
-.chip.sel{background:var(--pieno);border-color:var(--pieno);color:var(--su-pieno)}
+.chip.sel{background:var(--sf);border-color:var(--pieno);color:var(--su-pieno)}
 /* Le pastiglie che scelgono quali schede si vedono. Stanno dentro al pannello,
    dove una fila di pastiglie verdi piene griderebbe: qui il verde e' solo il
    bordo e la scritta. Devono venire dopo .chip, che e' piu' grossa. */
@@ -919,7 +919,7 @@ body.menu-open{overflow:hidden}
   background:var(--surface-2);border:1px solid var(--line);
   font-size:14px;font-weight:600;color:var(--text-2);
 }
-.btn-ok{background:var(--pieno);border-color:var(--pieno);color:var(--su-pieno)}
+.btn-ok{background:var(--sf);border-color:var(--pieno);color:var(--su-pieno)}
 .btn:active{opacity:.8}
 
 @media (prefers-reduced-motion: reduce){
@@ -1298,7 +1298,7 @@ button.tendina:active{background-color:var(--line)}
 .dragghost{
   position:fixed;left:0;top:0;z-index:60;pointer-events:none;
   max-width:70vw;padding:8px 12px;border-radius:var(--radius);
-  background:var(--pieno);color:var(--su-pieno);
+  background:var(--sf);color:var(--su-pieno);
   font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   box-shadow:0 8px 22px rgba(0,0,0,.45);
 }
@@ -1421,7 +1421,7 @@ body.trascina .blk:not(.posa){opacity:.35}
 /* I bottoni: angoli appena smussati, niente pastiglie piene. Quello che conta
    e' il testo; il verde resta un segno, non un fondo acceso. */
 .btn{min-height:40px;border-radius:6px;font-weight:600}
-.btn-ok{background:var(--pieno);border-color:var(--pieno);color:var(--su-pieno)}
+.btn-ok{background:var(--sf);border-color:var(--pieno);color:var(--su-pieno)}
 .salva{border-radius:6px;font-weight:600}
 .chip{min-height:32px;border-radius:6px;font-weight:500}
 .chip.sel{background:transparent;border-color:var(--accent);color:var(--accent);font-weight:600}
@@ -1550,7 +1550,7 @@ body.trascina .blk:not(.posa){opacity:.35}
 .vista{flex:0 0 auto;display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
 .vista button{min-height:20px;padding:0 6px;font-size:10.5px;font-weight:600;line-height:20px;color:var(--muted);background:transparent}
 .vista button + button{border-left:1px solid var(--line)}
-.vista button[aria-pressed="true"]{background:var(--pieno);color:var(--su-pieno)}
+.vista button[aria-pressed="true"]{background:var(--sf);color:var(--su-pieno)}
 /* Week: i 7 giorni in una cornice che prende lo schermo fra la testata e il fondo */
 body.settimana .daybar, body.settimana #list, body.settimana .redlines{display:none}
 body.settimana{overflow:hidden}

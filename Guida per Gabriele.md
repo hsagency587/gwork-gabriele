@@ -1,13 +1,13 @@
 # G Work di Gabriele: come si accende
 
 - Cosa è: i passi per mettere online la G Work di Gabriele e riempirla. È separata da quella di Simone e dalla «Routine» che Gabriele usa già.
-- Ultimo aggiornamento: domenica 27 dicembre 2026, Claude (Claude Code) sul PC di Simone, chiesto da Simone.
+- Ultimo aggiornamento: lunedì 28 dicembre 2026, Claude (Claude Code) sul PC di Simone, chiesto da Simone.
 
 ## Cosa è in comune e cosa no
 
 | Cosa | Com'è |
 |---|---|
-| Funzioni | quelle di Simone fino alla sua r159 |
+| Funzioni | quelle di Simone fino alla sua r159, più le storie a tutta pagina, i colori sfumati, il dito di lato e la scheda del cliente nella Weekly Review (r184 e r185) |
 | Aspetto | di Gabriele, stile The Real World |
 | Esercizi, con descrizioni e video | presi da Simone col tasto «Prendi»; quelli aggiunti da Gabriele restano suoi |
 | Clienti | dalle cartelle di «Gestione clienti» (`clienti.py`), senza chiavi, oppure da Simone col tasto «Prendi»; quelli aggiunti da Gabriele restano suoi |

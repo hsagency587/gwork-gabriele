@@ -3,10 +3,14 @@
    Gira dopo app.js e ne sostituisce i pezzi della giornata. Qui le frasi si capiscono a regole fisse:
    nell'app vera, con la chiave, le capisce un modello di Anthropic (voce.js). */
 
+/* il Check visibilita' nella scheda del cliente: qui e' acceso. Vale per tutto: la scheda, il
+   report da copiare e la procedura. Quello gia' scritto resta e si legge nello Storico (Simone, 27 dicembre 2026) */
+const CHECK_VIS = true;
+
 /* ---------------------------------------------------------------- memoria --- */
 const PVK = window.PROVA ? 'prova-pv' : 'gwgab-pv-v1', BOZZAK = window.PROVA ? 'prova-bozza' : 'gwgab-bozza-v1';
 function normaPV(p) {
-  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO']) p[k] = p[k] || {};
+  for (const k of ['date', 'giovedi', 'rapporti', 'esiti', 'tolte', 'orari', 'piani', 'spenti', 'fermi', 'serie', 'evst', 'chiusi', 'ordine', 'dal', 'auto', 'pareri', 'pareriS', 'revDom', 'nomiO', 'cancl']) p[k] = p[k] || {};
   for (const k of ['eventi', 'storie', 'gioWC']) p[k] = p[k] || [];
   p.mod = p.mod || {};                 /* le scelte delle Impostazioni */
   /* le due versioni di un giorno: `ver` ha il nome della seconda per giorno della settimana, `gioWC` i suoi punti (con `day`),
@@ -571,6 +575,25 @@ function apriWorkout(nome, seServe) {
    variabili di tema.css: --accent (si legge), --pieno (riempie), --su-pieno (la scritta sopra) e --pieno-labbro (il bordo sotto).
    Se sul fondo non si leggerebbe, si schiarisce (tema scuro) o si scurisce (tema chiaro) quanto basta. */
 const ORO = '#ecc978';
+/* i colori pregiati: sfumati, coi riflessi (27 dicembre 2026). [nome, tinta unita, sfumatura]. In PV.mod.tinta resta la tinta unita, che e' un colore
+   semplice: la leggono il widget e gli apparecchi non aggiornati; chi la riconosce qui mette la sfumatura sui pieni (--sf di tema.css), con la scritta scura sopra (--su-pieno).
+   Scritte, icone e linee sottili usano la tinta unita. Un punto scuro della sfumatura deve reggere la scritta: lo controlla la prova colori-g.py */
+const RIFLESSO = 'radial-gradient(90% 130% at 22% 0,rgba(255,255,255,.5),rgba(255,255,255,0) 60%),', SU_SF = '#170f08';
+const PREGIATI = [
+  ['Oro sfumato', '#ecc879', RIFLESSO + 'linear-gradient(135deg,#f6dc98,#d9a94a 45%,#b98a35 68%,#f0cd82)'],
+  ['Ocra', '#d1963c', RIFLESSO + 'linear-gradient(135deg,#e2ad55,#c08428 55%,#b07a2c 75%,#d99f48)'],
+  ['Tramonto', '#e8854f', RIFLESSO + 'linear-gradient(180deg,#c56c42,#e06f35 62%,#f0a070)'],
+  ['Rame', '#d98e66', RIFLESSO + 'linear-gradient(135deg,#efb48f,#c97b50 48%,#b87048 70%,#e39d76)'],
+  ['Rosa oro', '#e6b09c', RIFLESSO + 'linear-gradient(135deg,#f6d3c4,#dc9d89 48%,#c48472 70%,#efbfae)'],
+  ['Champagne', '#e2cfab', RIFLESSO + 'linear-gradient(135deg,#f6ead2,#d8c196 48%,#bda478 70%,#ecdcbc)'],
+  ['Platino', '#cbd4dd', RIFLESSO + 'linear-gradient(135deg,#f0f4f8,#bcc7d2 45%,#97a4b1 68%,#dde4eb)'],
+  ['Giada', '#5cc7a2', RIFLESSO + 'linear-gradient(135deg,#94e3c3,#43b48c 50%,#36997a 72%,#74d3b0)'],
+  ['Zaffiro', '#7d9ff5', RIFLESSO + 'linear-gradient(135deg,#8fc1fb,#6489ee 52%,#7a7cec 76%,#a3a6fa)'],
+  ['Ametista', '#b69cf6', RIFLESSO + 'linear-gradient(135deg,#d3bcff,#a184ee 48%,#b673d8 74%,#dba2ea)'],
+  ['Rubino', '#ee7488', RIFLESSO + 'linear-gradient(135deg,#ffa3a0,#e4607a 50%,#cc5878 74%,#f28a9c)'],
+  ['Aurora', '#72cfc9', RIFLESSO + 'linear-gradient(120deg,#86e0a8,#54c3cc 36%,#7ba4f2 66%,#c493ee)']
+];
+const pregiato = () => PREGIATI.find(p => p[1] === PV.mod.tinta);
 const inRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), inHex = a => '#' + a.map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
 const luce = a => { const [r, g, b] = a.map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
 const stacco = (a, b) => { const x = luce(a), y = luce(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
@@ -584,6 +607,7 @@ function tingi(doc, editor, date) {
   const st = doc.documentElement.style, t = PV.mod.tinta || (date ? ORO : ''), v = t && leggibile(t, chiaroOra());
   const metti = (k, x) => (v ? st.setProperty(k, x) : st.removeProperty(k));
   metti('--accent', v); if (t) { const a = inRgb(t); metti('--pieno', t); metti('--su-pieno', luce(a) > .22 ? '#1d1a10' : '#ffffff'); metti('--pieno-labbro', inHex(a.map(x => x * .7))); } else for (const k of ['--pieno', '--su-pieno', '--pieno-labbro']) metti(k);
+  const p = pregiato(); if (p) { st.setProperty('--sf', p[2]); st.setProperty('--su-pieno', SU_SF); } else st.removeProperty('--sf');
   if (editor) { metti('--accent-fg', chiaroOra() ? '#ffffff' : '#0e1116'); metti('--accent-soft', 'color-mix(in srgb,' + v + ' 20%,' + (chiaroOra() ? '#ffffff' : '#14171c') + ')'); }
   else if (doc === document) metti('--accent-scuro', t && leggibile(t, false));
 }
@@ -609,8 +633,9 @@ function sceltaAltezza(c) {
 let rotella = false;
 function sceltaTinta(c) {
   const r = el('div', 'imp tinta'), z = el('div', 'tinte'), ora = PV.mod.tinta || ORO; r.appendChild(el('span', null, 'Colore dei dettagli')); r.appendChild(z); c.appendChild(r);
-  for (const [n, x] of TINTE) { const b = bt('tin' + (x === ora ? ' on' : ''), '', () => { PV.mod.tinta = x === ORO ? '' : x; salvaPV(); paintMod(); tutto(); }, null, n); b.setAttribute('aria-pressed', x === ora); b.style.background = x; z.appendChild(b); }
+  for (const [n, x, sf] of TINTE) { if (sf) continue; const b = bt('tin' + (x === ora ? ' on' : ''), '', () => { PV.mod.tinta = x === ORO ? '' : x; salvaPV(); paintMod(); tutto(); }, null, n); b.setAttribute('aria-pressed', x === ora); b.style.background = x; z.appendChild(b); }
   const suo = !TINTE.some(p => p[1] === ora), b = bt('tin arco' + (suo ? ' on' : ''), '', () => { rotella = !rotella; tutto(); }, null, 'Scegli un colore dalla rotella'); b.setAttribute('aria-expanded', rotella); z.appendChild(b);
+  { const y = el('div', 'tinte preg'); r.appendChild(y); for (const [n, x, sf] of PREGIATI) { const b = bt('tin' + (x === ora ? ' on' : ''), '', () => { FAI.tinta(x); salvaPV(); tutto(); }, null, n); b.title = n; b.setAttribute('aria-pressed', x === ora); b.style.background = sf; y.appendChild(b); } }
   if (!rotella) return;
   const L = 220, q = el('div', 'rota'), d = el('div', 'disco'), cv = el('canvas'), p = el('i'), lu = el('input'), sotto = el('div', 'rotas'), prova = el('b', 'rotac'), nt = el('p', 'nt');
   let [h, s, v] = inHsv(ora);
@@ -623,7 +648,7 @@ function sceltaTinta(c) {
     lu.style.background = 'linear-gradient(90deg,' + daHsv(h, s, .2) + ',' + daHsv(h, s, 1) + ')'; prova.style.background = y;
     nt.textContent = x === y ? '' : 'Così com\'è si leggerebbe male: nell\'app è un po\' più ' + (chiaroOra() ? 'scuro.' : 'chiaro.');
   };
-  const cambiaT = () => { PV.mod.tinta = daHsv(h, s, v); mostraT(); paintTinta(); b.classList.add('on'); for (const o of z.children) if (o !== b) { o.classList.remove('on'); o.setAttribute('aria-pressed', false); } };
+  const cambiaT = () => { PV.mod.tinta = daHsv(h, s, v); mostraT(); paintTinta(); b.classList.add('on'); for (const o of r.querySelectorAll('.tin')) if (o !== b) { o.classList.remove('on'); o.setAttribute('aria-pressed', false); } };
   const tocca = e => { const o = d.getBoundingClientRect(), X = (e.clientX - o.left) / o.width * 2 - 1, Y = (e.clientY - o.top) / o.height * 2 - 1; h = (Math.atan2(Y, X) * 180 / Math.PI + 360) % 360; s = Math.min(1, Math.hypot(X, Y)); if (v < .35) { v = .85; lu.value = 85; } cambiaT(); };
   let giu = false;
   d.addEventListener('pointerdown', e => { giu = true; try { d.setPointerCapture(e.pointerId); } catch (x) { /* va lo stesso */ } tocca(e); e.preventDefault(); });
@@ -690,6 +715,16 @@ paintPesca = () => { const b = $('pescaList'); soloP = vistaPool(b, soloP, scegl
 const dlgPS = (() => { const d = el('dialog', 'chiusura'); d.id = 'piusess'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); return d; })();
 const serieDi = id => { const g = PV.serie[id]; return g ? tstore.tasks.filter(x => PV.serie[x.id] === g) : tstore.tasks.filter(x => x.id === id); };
 const giorniS = () => [0, 1, 2, 3, 4, 5, 6, 7].map(n => kPiu(oggiK(), n)).filter(canSchedule);
+const fattaT = x => fattaMenu(x) || !!(x.giorno && taskFatta(x, dayChecks(x.giorno)));
+/* una task di un cliente cancellata prima di farla: nella sua scheda resta la riga barrata, PV.cancl[id] = { n, c, q }. Se torna, con
+   Annulla o dall'altro apparecchio, non conta piu' (schedaCl). Si chiama prima di toglierla */
+function segnaCanc(x) {
+  if (!x || x.evento || !x.cliente || fattaT(x) || serieDi(x.id).some(y => y.id !== x.id)) return;
+  PV.cancl[x.id] = { n: x.nome, c: x.cliente, q: oggiK() }; for (const id in PV.cancl) if (PV.cancl[id].q < kPiu(oggiK(), -60)) delete PV.cancl[id]; salvaPV();
+}
+{ const _el = eliminaTask; eliminaTask = id => { segnaCanc(findTask(id)); _el(id); }; }
+{ let x = null; $('tElimina').addEventListener('click', () => { const y = ed && ed.id && findTask(ed.id); x = y && !y.evento && !fattaT(y) ? Object.assign({}, y, { giorno: null }) : null; }, true);
+  $('tElimina').addEventListener('click', () => { if (x && !findTask(x.id)) { segnaCanc(x); tutto(); } x = null; }); }
 /* le sessioni in cui sta adesso, contando le copie negli altri giorni */
 function selDi(id, piu) { const sel = new Map(giorniS().map(k => [k, new Set()])); if (piu && !sel.has(piu.k)) sel.set(piu.k, new Set()); for (const y of id ? serieDi(id) : []) if (y.giorno && sel.has(y.giorno)) for (const g of gwsDi(y.gws)) sel.get(y.giorno).add(g); if (piu) sel.get(piu.k).add(piu.g); return sel; }
 /* un giorno per riga, le sue sessioni accanto: un tocco accende, un altro spegne */
@@ -823,6 +858,16 @@ let riempiT = 0;
 function riempi() { clearTimeout(riempiT); if (!suPC.matches) return; riempiT = setTimeout(() => { if (suPC.matches && !(fissa && vista === 'week') && !pagina && !$('drawer').classList.contains('open') && !$('wdrawer').classList.contains('open')) openMenu(true); }); }
 suPC.addEventListener('change', () => { chiudiTutto(); render(); });
 { const a = openMenu, b = openW; openMenu = on => { a(on); paintNav(); }; openW = on => { b(on); paintNav(); }; }
+/* il dito di lato (27 dicembre 2026). Dalla checklist: a destra Workout, a sinistra Task. Da Programma: a destra Workout, a sinistra la
+   checklist. Da Storie: a destra la checklist, a sinistra Task. Dalle altre pagine si torna alla checklist. Non vale dove il dito serve ad altro: scrivere, trascinare, una fila che scorre di lato */
+{ let da = null; document.addEventListener('touchstart', e => { da = e.target; }, { passive: true, capture: true });
+  const occupato = n => { for (; n && n.nodeType === 1 && n !== document.body; n = n.parentElement) if (n.matches('input,textarea,select,[contenteditable=true],.man,.disco,.chiprow') || (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX))) return true; return false; };
+  const _gf = gestoFine; gestoFine = (x, y) => {
+    if (!pagina || suPC.matches || $('drawer').classList.contains('open') || $('wdrawer').classList.contains('open')) return _gf(x, y);
+    const dx = x - gx0, ok = gValido && Math.abs(dx) >= CORSA && Math.abs(dx) >= Math.abs(y - gy0) * DECISO; gValido = false;
+    if (!ok || $('pag').dataset.ed || occupato(da)) return;
+    const n = pagina.n, dove = PROG.includes(n) ? (dx > 0 ? 'wo' : '') : n === 'storie' ? (dx > 0 ? '' : 'ta') : ''; chiudiTutto(); if (dove) $('pnav').querySelector('[data-v=' + dove + ']').click();
+  }; }
 function chiudiTutto() { const m = $('pmenu'); if (m) m.remove(); chiudiSotto(); openMenu(false); openW(false); $('velo').hidden = true; chiudiPagina(); }
 function apriMenu() {
   const g = $('pmenu'); if (g) { g.remove(); return; }
@@ -958,7 +1003,7 @@ function vistaClienti(c) {
     }
     return { x: x, l: l.sort((a, b) => (a.q < b.q ? 1 : a.q > b.q ? -1 : 0)) };
   }).filter(o => o.l.length);
-  if (!v.length) return c.appendChild(el('p', 'nt', 'Qui trovi le visibilità e i problemi che scrivi nei clienti della Weekly Review'));
+  if (!v.length) return c.appendChild(el('p', 'nt', 'Qui trovi ' + (CHECK_VIS ? 'le visibilità e ' : '') + 'i problemi che scrivi nei clienti della Weekly Review'));
   const riga = (y, nome) => {
     const t = y.on && y.k && findTask(y.k), r = t ? bt('stc', '', () => openEditor(t.id), null, 'Apri la task: ' + y.t) : el('div', 'stc'); r.classList.toggle('ros', !!y.on);
     r.appendChild(el('small', null, (nome ? nome + ' · ' : y.g === 'v' ? 'Visibilità · ' : y.on ? 'Problema · ' : 'Problema risolto · ') + (y.g === 'p' && y.f ? 'dal ' + corto(y.q) + ' al ' + corto(y.f) : maiu(corto(y.q))) + (t ? ' · ' + (t.giorno ? 'task di ' + corto(t.giorno) : 'task nella pool') : ''))); r.appendChild(el('p', null, y.t)); return r;
@@ -1012,16 +1057,29 @@ const PAGINE = {
     a.appendChild(bt('pb', 'Foto', () => f('image/*', true, x => leggiFile(x, 'readAsDataURL', u => nuovaStoria('', 'foto', u)))));
     a.appendChild(bt('pb', 'File', () => f('.txt,.md,text/plain', false, x => leggiFile(x, 'readAsText', u => nuovaStoria(u, 'file')))));
     c.appendChild(a); const box = el('div'); c.appendChild(box);
-    const dis = () => { box.textContent = ''; const q = norma(cerca); const v = PV.storie.filter(s => norma(s.titolo).includes(q));
-      for (const s of v) { const b = bt('storia', '', () => vai('storia', s.id)); b.appendChild(el('b', null, s.titolo || 'Senza titolo')); b.appendChild(el('p', null, s.testo || 'Foto')); box.appendChild(b); }
+    const dis = () => { box.textContent = ''; const q = norma(cerca); const v = PV.storie.filter(s => norma(nomeSt(s)).includes(q));
+      for (const s of v) { const b = bt('storia', '', () => vai('storia', s.id)); b.appendChild(el('b', null, nomeSt(s))); b.appendChild(el('p', null, inizioSt(s))); box.appendChild(b); }
       if (!v.length) box.appendChild(el('p', 'nt', 'Nessuna storia con questo nome')); };
     i.addEventListener('input', () => { cerca = i.value; dis(); }); dis();
   },
   storia(id) {
-    const s = PV.storie.find(x => x.id === id); if (!s) return vai('storie');
+    const di = () => PV.storie.find(x => x.id === id), s = di(); if (!s) return vai('storie');
     if (stRit && stRit.id !== id) stRit = null;
-    const c = foglio('Storia', tornaDaStoria, bt('pb', 'Elimina', () => { const f = foto(); PV.storie = PV.storie.filter(x => x !== s); salvaPV(); tornaDaStoria(); annullabile('Storia eliminata', f); }));
-    const t = el('input', 'campo'); t.value = s.titolo; t.placeholder = 'Titolo'; t.setAttribute('aria-label', 'Titolo');
+    if (!(stMod && stMod.id === id)) stMod = s.testo.trim() || s.img ? null : { id: id };
+    const via = bt('pb', 'Elimina', () => { const f = foto(); PV.storie = PV.storie.filter(x => x.id !== id); mano.delete('storia' + id); stMod = null; salvaPV(); tornaDaStoria(); annullabile('Storia eliminata', f); }), tasti = el('div', 'sttas'); tasti.appendChild(via);
+    if (!stMod) {      /* da leggere: a tutta pagina, con elenchi e titoli */
+      tasti.appendChild(bt('pb', 'Modifica', () => scriviStoria(id))); const c = foglio('Storia', tornaDaStoria, tasti), a = el('article', 'lett'); c.appendChild(a);
+      if (s.titolo) a.appendChild(el('h1', null, s.titolo)); const st = el('div', 'stost'); a.appendChild(st);
+      /* controllata da Claude: quello che avevi scritto resta, e si rimette con un tocco */
+      if (storieIn.has(id)) st.appendChild(el('p', 'nt', 'Controllo parole e punteggiatura…'));
+      else if (s.orig != null) st.appendChild(bt('pb', s.com ? 'Versione corretta' : 'Com\'era scritto', () => { const z = di(); if (!z) return; [z.testo, z.orig] = [z.orig, z.testo]; z.com = !z.com; z.visto = z.testo; mano.delete('storia' + id); salvaPV(); tutto(); }));
+      if (s.img) { const g = el('img'); g.src = s.img; g.alt = 'Foto della storia'; a.appendChild(g); }
+      disegnaSt(a, s.testo, s.titolo); return vestiSt();
+    }
+    /* da scrivere: il campo prende tutto lo schermo. Si salva a ogni lettera; «Salva» chiude il campo e fa leggere */
+    const v0 = document.querySelector('#pag textarea.commento'), y0 = v0 ? v0.scrollTop : 0, sal = bt('pb pieno', 'Salva', () => leggiStoria()); stMod.vista = true; tasti.appendChild(sal);
+    const c = foglio('Storia', stMod.letta ? leggiStoria : tornaDaStoria, tasti), t = el('input', 'campo'), x = el('textarea', 'commento'); c.classList.add('scr');
+    t.value = s.titolo; t.placeholder = 'Titolo'; t.setAttribute('aria-label', 'Titolo'); x.value = s.testo; x.placeholder = 'Scrivi o incolla qui'; x.setAttribute('aria-label', 'Testo');
     const rt = el('div', 'titolo'), sp = el('div', 'chips spunti'); rt.appendChild(t);
     rt.appendChild(bt('tk', '', () => {
       if (sp.childNodes.length) { sp.textContent = ''; return; }
@@ -1029,14 +1087,13 @@ const PAGINE = {
       for (const q of v) sp.appendChild(bt('chip', q, () => { t.value = q; sv(); sp.textContent = ''; }));
       if (!v.length) sp.appendChild(el('p', 'nt', 'La storia è vuota'));
     }, 'lu', 'Spunti per il titolo')); c.appendChild(rt); c.appendChild(sp);
-    if (s.img) { const g = el('img'); g.src = s.img; g.alt = 'Foto della storia'; c.appendChild(g);  }
-    const x = el('textarea', 'commento'), st = el('div', 'stost'); x.value = s.testo; x.placeholder = 'Scrivi o incolla qui'; x.setAttribute('aria-label', 'Testo'); c.appendChild(x); c.appendChild(st);
-    /* controllata da Claude: quello che avevi scritto resta, e si rimette con un tocco */
-    if (storieIn.has(s.id)) st.appendChild(el('p', 'nt', 'Controllo parole e punteggiatura…'));
-    else if (s.orig != null) st.appendChild(bt('pb', s.com ? 'Versione corretta' : 'Com\'era scritto', () => { [s.testo, s.orig] = [s.orig, s.testo]; s.com = !s.com; s.visto = s.testo; salvaPV(); tutto(); }));
-    const sv = () => { if (t.value !== s.titolo) s.proposto = false; s.titolo = t.value; s.testo = x.value; salvaPV(); };
-    t.addEventListener('input', sv); x.addEventListener('input', () => { sv(); if (s.orig != null) { delete s.orig; delete s.com; st.textContent = ''; } });
-    x.addEventListener('change', () => { if (x.value.trim() && !t.value.trim()) { s.titolo = t.value = titoloDa(x.value); s.proposto = true; salvaPV(); } controllaStoria(s.id); });
+    if (s.img) { const g = el('img'); g.src = s.img; g.alt = 'Foto della storia'; c.appendChild(g); }
+    c.appendChild(x); t.dataset.scrive = x.dataset.scrive = 'storia' + id; t.leggi = () => (di() || s).titolo; x.leggi = () => { const v = (di() || s).testo; return v.trim() ? v : ''; };
+    const puo = () => { sal.disabled = !x.value.trim() && !s.img; }; puo();
+    /* la storia si cerca ogni volta: se intanto arrivano i dati dell'altro apparecchio, quella di prima non conta piu' */
+    const metti = (ti, te) => { let z = di(); if (!z) PV.storie.unshift(z = Object.assign({}, s)); if (ti !== z.titolo) z.proposto = false; z.titolo = ti; if (te !== z.testo) { z.testo = te; delete z.orig; delete z.com; } };
+    const sv = () => { const ti = t.value, te = x.value; metti(ti, te); mano.set('storia' + id, { n: ++manoN, fai: () => metti(ti, te) }); salvaPV(); puo(); };
+    t.addEventListener('input', sv); x.addEventListener('input', e => { continuaEl(x, e); sv(); }); if (y0) x.scrollTop = y0; vestiSt();
   },
   domani() {
     const k = kPiu(oggiK(), 1), c = foglio('Programma'); linguette(c, 'domani');
@@ -1100,10 +1157,11 @@ function cancellaStorico() {
   for (const x of PV.storie) if (x.gg) { for (const k in x.gg) if (k < oggiK()) delete x.gg[k]; if (!Object.keys(x.gg).length) delete x.gg; }      /* le storie restano, si scollegano dai giorni tolti */
   const o = oggiK(), ev = evOggi(), via = new Set(tstore.tasks.filter(x => !x.evento && (fattaMenu(x) ? dayKey(new Date(x.fatta)) < o : x.giorno && x.giorno < o)).map(x => x.id));
   /* le cose fatte per un cliente restano fatte, anche se la loro task se ne va dall'archivio */
-  for (const l of Object.values(PV.piani)) for (const p of l) for (const x of p.cose) if (x.task && cosaFatta(x) && (via.has(x.task) || !findTask(x.task))) { x.t = nomeCosa(x); x.ok = true; }
+  for (const l of Object.values(PV.piani)) for (const p of l) for (const x of p.cose) if (x.task && cosaFatta(x) && (via.has(x.task) || !findTask(x.task))) { x.t = nomeCosa(x); x.f = quandoCosa(x) || x.f; x.ok = true; }      /* x.f = quando: l'archivio non lo dira' piu' */
   tstore.tasks = tstore.tasks.filter(x => !via.has(x.id)); for (const id of via) { delete PV.orari[id]; delete PV.ordine[id]; }
   for (const d of [checks, archivio, mancate, PV.rapporti, PV.tolte, PV.auto, PV.pareri, PV.pareriS, PV.revDom]) for (const k in d) if (k < o) delete d[k];
   for (const d of [PV.esiti, PV.evst]) for (const id in d) if (!ev.has(id)) delete d[id];
+  for (const id in PV.cancl) if (PV.cancl[id].q < o) delete PV.cancl[id];
   PV.stVia = { k: o, ids: [...via] };
   for (const k in apertiSt) delete apertiSt[k]; stSett = stMese = 0; writeStore(CHECKS_KEY, checks); salvaTutto();
 }
@@ -1188,7 +1246,7 @@ function sessGiorno(k) {
       if (o) li.appendChild(el('b', 'ptime', oraT(o)));
       if (e.task) {
         li.addEventListener('click', () => openEditor(e.task.id));      /* la task si apre subito nel suo editor */
-        const x = bt('tk canc', '×', ev => { ev.stopPropagation(); const f = foto(), y = findTask(e.task.id); if (!y) return; togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; salvaTutto(); annullabile('Eliminata: ' + y.nome, f); }, null, 'Elimina la task: ' + e.task.nome); li.appendChild(x);
+        const x = bt('tk canc', '×', ev => { ev.stopPropagation(); const f = foto(), y = findTask(e.task.id); if (!y) return; segnaCanc(y); togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; salvaTutto(); annullabile('Eliminata: ' + y.nome, f); }, null, 'Elimina la task: ' + e.task.nome); li.appendChild(x);
       }
       const mio = !e.task && !e.mancata && PV.eventi.find(y => y.id === e.evId); if (mio) li.appendChild(bt('tk canc', '×', ev => { ev.stopPropagation(); togliImpegno(mio.id); }, null, 'Togli ' + mio.title));
       u.appendChild(li);
@@ -1331,7 +1389,7 @@ function giornoRev(k, x, dom) {
   const pr = el('div', 'parr'), st = storieGiorno(k, true); pr.appendChild(campoPar('parx', 'Il mio parere di ' + lungo(k), 'Il mio parere', 'pareri', k)); pr.appendChild(st.querySelector('.stgp')); box.appendChild(pr); if (st.childNodes.length) box.appendChild(st); return box;
 }
 /* la procedura: i passi che faccio per la review. Con la matita si cambiano, uno per riga */
-const PASSI = ['Guardo quello che ho fatto nella settimana', 'Scrivo il parere sui giorni e sulla settimana', 'Controllo i clienti: task, visibilità, problemi', 'Organizzo la settimana dopo'];
+const PASSI = ['Guardo quello che ho fatto nella settimana', 'Scrivo il parere sui giorni e sulla settimana', CHECK_VIS ? 'Controllo i clienti: task, visibilità, problemi' : 'Controllo i clienti: task e problemi', 'Organizzo la settimana dopo'];
 const passi = () => { const v = (PV.proc || '').split('\n').map(x => x.replace(/^\s*(?:\d+[.)]|[-•])\s*/, '').trim()).filter(Boolean); return v.length ? v : PASSI; };
 function revProcedura(c) {
   const r = el('div', 'procr'), b = bt('tk', procMod ? '✓' : '', () => { procMod = !procMod; tutto(); if (procMod) { const x = $('pag').querySelector('textarea'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } } }, procMod ? null : 'pe', procMod ? 'Fine' : 'Cambia i passi');
@@ -1377,7 +1435,7 @@ function comandi(k, t, l, i, e, a, mie, salva, ed0) {
     const p = mie.indexOf(e), sposta = q => () => { const y = mie.map(z => z.task.id); y.splice(p, 1); y.splice(p + q, 0, x.id); y.forEach((z, n) => { PV.ordine[z] = n; }); salva(); };
     const su = bt('tk', '↑', sposta(-1), null, 'Più su'), giu = bt('tk', '↓', sposta(1), null, 'Più giù'), conOra = !!oraDi(x, l, i); su.disabled = conOra || p < 1; giu.disabled = conOra || p > mie.length - 2; if (!ed0) { u.appendChild(su); u.appendChild(giu); }
     u.appendChild(bt('pb', 'Altro', () => openEditor(x.id)));
-    if (!ed0) u.appendChild(bt('tk', '×', () => { const f = foto(); togliSpunte(x); tstore.tasks = tstore.tasks.filter(y => y !== x); a.ap = null; salva(); annullabile('Eliminata', f); }, null, 'Elimina ' + x.nome));
+    if (!ed0) u.appendChild(bt('tk', '×', () => { const f = foto(); segnaCanc(x); togliSpunte(x); tstore.tasks = tstore.tasks.filter(y => y !== x); a.ap = null; salva(); annullabile('Eliminata', f); }, null, 'Elimina ' + x.nome));
     /* la descrizione si salva mentre scrivi: chiudendo non si perde niente */
     const ds = el('textarea', 'estx'); ds.rows = 1; ds.value = x.desc || ''; ds.placeholder = 'Descrizione'; ds.setAttribute('aria-label', 'Descrizione di ' + x.nome);
     ds.addEventListener('input', () => { x.desc = ds.value.trim(); touch(); saveLocal(); if (stb) postoSotto(); }); ds.addEventListener('change', () => salva(true));
@@ -1621,7 +1679,7 @@ function blocco(k, i, st, rad) {
     if (o.x && nomeVero(o.x)) { const v0 = nomeVero(o.x); d.appendChild(bt('ripn', 'Ripristina', () => { const f = foto(); nomeNuovoT(o.x, v0); salvaEd(); annullabile('Di nuovo «' + v0 + '»', f); }, null, 'Ripristina il nome: ' + v0)); }
     if (o.x && clienteCorto(o.x.cliente)) d.appendChild(el('span', 'sm', clienteCorto(o.x.cliente)));
     if (o.x) { const q = bt('rk', '', () => { st.ap = st.ap === o.x.id ? null : o.x.id; tutto(); }, null, 'Importanza, cliente, sessione e orario di ' + o.x.nome); q.setAttribute('aria-expanded', st.ap === o.x.id); q.appendChild(rango(o.x.rank, o.x.id)); d.appendChild(q); }
-    d.appendChild(bt('tk', '×', () => { const f = foto(); if (o.x) { togliSpunte(o.x); tstore.tasks = tstore.tasks.filter(y => y !== o.x); } else cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), v()); salvaEd(); annullabile('Tolta', f); }, null, 'Togli ' + (o.x ? o.x.nome : o.r)));
+    d.appendChild(bt('tk', '×', () => { const f = foto(); if (o.x) { segnaCanc(o.x); togliSpunte(o.x); tstore.tasks = tstore.tasks.filter(y => y !== o.x); } else cambiaRighe(k, t.id, r => r.filter(q => q !== o.r), v()); salvaEd(); annullabile('Tolta', f); }, null, 'Togli ' + (o.x ? o.x.nome : o.r)));
     if (o.x && st.ap === o.x.id) z.appendChild(comandi(k, t, l, i, o.e, st, [o.e], salvaEd, true));
   }
   if (!allena(t) && !(lavoro(t) && !canSchedule(k)) && !(st === modL && !lavoro(t) && !voci.length)) {
@@ -1830,7 +1888,7 @@ function cosaFatta(x) {
 const viva = x => !x.task || !!taskDi(x) || cosaFatta(x);
 /* il nome e il giorno di adesso: la task si cambia anche dalla pagina Task */
 const nomeCosa = x => { const t = taskDi(x); if (t) return t.nome; const k = x.task && archiviata(x), y = k && archivio[k].find(z => z.id === x.task); return (y && y.nome) || x.t; };
-const quandoCosa = x => { const t = taskDi(x); return t ? (fattaMenu(t) ? dayKey(new Date(t.fatta)) : t.giorno || null) : (cosaFatta(x) && archiviata(x)) || null; };
+const quandoCosa = x => { const t = taskDi(x); return t ? (fattaMenu(t) ? dayKey(new Date(t.fatta)) : t.giorno || null) : (cosaFatta(x) && (archiviata(x) || x.f)) || null; };
 /* passata a un altro cliente, o cancellata: non e' piu' fra le sue */
 const coseVive = (p, cid) => (p ? p.cose : []).filter(x => viva(x) && (!taskDi(x) || taskDi(x).cliente === cid));
 /* un problema e' anche una task del cliente, «Risolvere: …», importanza A. Spuntata la task, il problema e'
@@ -1852,11 +1910,33 @@ function chiudiProb(p) {
 function mettiProb(cid, t) { const p = apriPiano(cid); if (p.prob && !probOn(p)) chiudiProb(p); p.prob = true; if (t) p.probT = t; taskProb(cid); }
 /* il giorno in cui una cosa e' stata scritta: sta nel suo id */
 const natoIl = id => { const n = parseInt(String(id).slice(1, 9), 36); return n > 1.6e12 && n < 4e12 ? dayKey(new Date(n)) : ''; };
-/* le task scritte qui per il cliente, fino al prossimo report, piu' quelle date dalla review di prima, anche se il report e' gia' passato. Quelle create altrove restano fuori: sono roba in piu'.
-   */
-function taskCliente(cid) {
-  const da = kPiu(giorniRev()[0], -1), v = coseVive(pianoPrima(cid), cid).filter(x => natoIl(x.id) >= da).concat(coseVive(pianoOra(cid), cid)).map(x => ({ nome: nomeCosa(x), k: quandoCosa(x), on: cosaFatta(x), cosa: x }));
-  return v.map((x, i) => [x, i]).sort(([a, i], [b, j]) => (a.k || '9') < (b.k || '9') ? -1 : (a.k || '9') > (b.k || '9') ? 1 : i - j).map(x => x[0]);
+/* la scheda di un cliente nella Weekly Review (Simone, 27 dicembre 2026). Ci sono tutte le sue task, anche quelle nate altrove:
+   fatte = dalla review di sette giorni prima a oggi, con piu = in piu', non scritte qui; canc = cancellate negli stessi giorni; fare = quelle con un giorno;
+   prog = non ancora messe in un giorno, sotto il campo; prima = fatte prima, nello stesso periodo del report. Ogni task sta in un posto solo */
+function schedaCl(cid) {
+  const da = revPrima(), gr = id => PV.serie[id] || id, inP = new Map(), S = { fatte: [], canc: [], fare: [], prog: [], prima: [] }, ora = new Set((pianoOra(cid) || { cose: [] }).cose), dato = new Set(), metti = (n, x) => S[n].push(x);
+  for (const p of pianiDi(cid)) for (const x of p.cose) if (x.task) inP.set(gr(x.task), x);
+  for (const t of tstore.tasks) if (!t.evento && t.cliente === cid) {
+    const x = inP.get(gr(t.id)), on = x && x.task === t.id && x.ok != null ? x.ok : fattaT(t), k = fattaMenu(t) ? dayKey(new Date(t.fatta)) : t.giorno || null, r = { id: t.id, nome: t.nome, k: k, on: on, cosa: x, piu: !x }; dato.add(t.id);
+    if (on) { if (k >= da) metti('fatte', r); else if (ora.has(x)) metti('prima', r); } else metti(t.giorno ? 'fare' : 'prog', r);
+  }
+  /* quelle gia' in archivio. Prima della r127 l'archivio non diceva di chi erano: ci pensano le cose del programma, qui sotto */
+  for (const k in archivio) if (k >= da) for (const y of archivio[k]) if (y.cliente === cid && y.id && !dato.has(y.id)) { const x = inP.get(gr(y.id)); dato.add(y.id); metti('fatte', { id: y.id, nome: y.nome, k: k, on: true, cosa: x, piu: !x }); }
+  for (const p of [pianoPrima(cid), pianoOra(cid)]) for (const x of coseVive(p, cid)) if (!x.task || !dato.has(x.task)) {
+    const on = cosaFatta(x), k = quandoCosa(x), r = { id: x.task || x.id, nome: nomeCosa(x), k: k, on: on, cosa: x }; if (on && k >= da) metti('fatte', r); else if (ora.has(x)) metti(on ? 'prima' : 'prog', r);
+  }
+  for (const id in PV.cancl) { const x = PV.cancl[id]; if (x.c === cid && x.q >= da && !dato.has(id) && !findTask(id)) metti('canc', { id: id, nome: x.n, k: x.q, canc: true }); }
+  /* una riga sola per una task messa in piu' sessioni, e per quella rifatta con lo stesso nome */
+  const una = (l, nomi, ultimo) => { const v = []; for (const x of l) { const y = v.find(z => gr(z.id) === gr(x.id) || (nomi && norma(z.nome) === norma(x.nome))); if (!y) { v.push(x); continue; } y.on = y.on && x.on; y.piu = y.piu && x.piu; if (x.k && (!y.k || (ultimo ? x.k > y.k : x.k < y.k))) { y.k = x.k; y.id = x.id; } } return v; };
+  const perK = (a, b) => ((a.k || '9') < (b.k || '9') ? -1 : (a.k || '9') > (b.k || '9') ? 1 : 0);
+  for (const n in S) S[n] = una(S[n], ['fatte', 'canc', 'prima'].includes(n), n === 'fatte').sort(n === 'fatte' ? (a, b) => !!a.piu - !!b.piu || perK(a, b) : perK);
+  const resta = S.fatte.concat(S.fare, S.prog); S.canc = S.canc.filter(x => !resta.some(y => norma(y.nome) === norma(x.nome)));
+  S.tot = S.fatte.length + S.fare.length + S.prog.length; return S;
+}
+/* il cliente nominato in una cosa nata dal rapporto di una sessione: nel nome, o nel pezzo di frase che ne parla */
+function clNel(nome, testo) {
+  const cerca = q => CLIENTI.filter(c => clienteVisto(c) && (' ' + norma(q) + ' ').includes(' ' + norma(c.nome) + ' ')), a = cerca(nome); if (a.length === 1) return a[0].id; if (a.length || !testo) return null;
+  const v = new Set(testo.split(/[.;\n]+/).filter(x => norma(x).includes(norma(nome))).flatMap(cerca).map(c => c.id)); return v.size === 1 ? [...v][0] : null;
 }
 function testoReport(cl) {
   const p = pianoPrima(cl.id), o = pianoOra(cl.id) || { cose: [] }, r = [cl.nome], punti = l => l.map(x => '- ' + nomeCosa(x)), aPar = q => x => !q.probK || x.task !== q.probK;      /* il problema aperto si dice in fondo, non due volte */
@@ -1864,7 +1944,7 @@ function testoReport(cl) {
   const v = coseVive(o, cl.id).filter(x => !probOn(o) || aPar(o)(x)); if (o.ob || v.length) r.push('', 'Prossime due settimane' + (o.ob ? ': ' + o.ob : ''), ...punti(v));
   /* il giorno del report si apre un periodo nuovo: finche' non riscrivo visibilita' o problema valgono quelli del periodo appena chiuso */
   const V = o.vis || o.visT || !p ? o : p, B = probOn(o) ? o : probOn(p) ? p : null;
-  r.push('', 'Check visibilità: ' + (V.vis || V.visT ? 'fatto' : 'da fare')); if (V.visT) r.push(V.visT.trim()); if (B) r.push('Problema' + (B.probT ? ': ' + B.probT : ''));
+  if (CHECK_VIS) { r.push('', 'Check visibilità: ' + (V.vis || V.visT ? 'fatto' : 'da fare')); if (V.visT) r.push(V.visT.trim()); } else if (B) r.push(''); if (B) r.push('Problema' + (B.probT ? ': ' + B.probT : ''));
   return r.join('\n');
 }
 function copia(t) {
@@ -1874,7 +1954,7 @@ function copia(t) {
 /* le task di un cliente che sto scrivendo e non ho ancora mandato: restano su questo apparecchio */
 const BOZZEK = window.PROVA ? 'prova-bozze-cl' : 'gwgab-bozze-cl-v1', bozzeCl = readStore(BOZZEK);
 const mettiBz = (id, t) => { if (t.trim()) bozzeCl[id] = t; else delete bozzeCl[id]; writeStore(BOZZEK, bozzeCl); };
-let revCli = null, visAp = null; const tclAp = {};
+let revCli = null, visAp = null; const tclAp = {}, scAp = {};
 const campoTask = () => document.querySelector('.rc.ap .cmr textarea');
 /* una riga, una task: passa dal campo in basso, cosi' il giorno e la sessione si capiscono come nel resto dell'app */
 function mandaCl(cl, q) {
@@ -1882,57 +1962,65 @@ function mandaCl(cl, q) {
   cm.coda.push({ t: t, c: { tipo: 'piano', id: cl.id, nome: cl.nome, solo: true } }); salvaB(); gira();
   if (topo.matches && !dlgV.open && campoTask()) campoTask().focus();
 }
-function elencoCl(d, cl, v) {
-  const gr = (t, l) => {
-    if (!l.length) return; const h = el('p', 'tclh', t), u = el('ul', 'tcl'), id = cl.id + t, quante = l.length > 10 && !tclAp[id] ? 8 : l.length; h.appendChild(el('b', null, ' ' + l.length)); d.appendChild(h);
-    for (const x of l.slice(0, quante)) {
-      const li = el('li', x.on ? 'si' : ''), tk = taskDi(x.cosa), r = tk ? bt('tclr', '', () => openEditor(tk.id), null, 'Cambia: ' + x.nome) : el('div', 'tclr'); r.appendChild(el('i', null, x.on ? '✓' : '○')); r.appendChild(el('span', null, x.nome)); li.appendChild(r);   /* un tocco apre la stessa finestra della pagina Task */
-      /* scritta prima che ogni cosa da fare diventasse una task: si mette nella pool con un tocco */
-      if (!x.cosa.task && !x.on) li.appendChild(bt('pb', '+ task', () => { const f = foto(); x.cosa.task = newId(); tstore.tasks.push({ id: x.cosa.task, nome: x.nome, desc: '', rank: 'A', cliente: cl.id, giorno: null, gws: null, creata: new Date().toISOString() }); touch(); saveLocal(); salvaPV(); tutto(); annullabile('Task nella pool', f); }, null, 'Metti nella pool: ' + x.nome));
-      else if (x.k || !x.on) r.appendChild(el('b', null, x.k ? corto(x.k) : 'pool'));
-      /* A, B e C sempre li' accanto: si tocca quella giusta */
-      if (tk && !x.on) { const g = el('span', 'abc'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Importanza di ' + x.nome); for (const q of RANKS) { const su = tk.rank === q, b = bt(su ? 'on' : '', '', () => { if (tk.rank === q) return; tk.rank = q; touch(); saveLocal(); tutto(); }, null, 'Importanza ' + q); b.setAttribute('aria-pressed', su); b.appendChild(su ? rango(q) : el('i', null, q)); g.appendChild(b); } li.appendChild(g); }
-      u.appendChild(li);
-    }
-    d.appendChild(u); if (quante < l.length) d.appendChild(bt('pb tclp', 'Altre ' + (l.length - quante), () => { tclAp[id] = true; tutto(); }));
-  };
-  gr('Fatte', v.filter(x => x.on)); gr('Da fare', v.filter(x => !x.on));
+/* un gruppo della scheda: titolo piccolo e una riga bassa a testa. Il nome apre la finestra della task; quelle da fare non hanno
+   casella, si spuntano nella loro sessione (28 dicembre 2026) */
+function elencoCl(d, cl, t, l) {
+  if (!l.length) return; const u = el('ul', 'tcl'), id = cl.id + t, quante = l.length > 10 && !tclAp[id] ? 8 : l.length; if (t) d.appendChild(el('p', 'tclh', t));
+  for (const x of l.slice(0, quante)) {
+    const li = el('li', x.canc ? 'canc' : x.on ? 'si' : ''), tk = !x.canc && findTask(x.id), r = tk ? bt('tclr', '', () => openEditor(tk.id), null, 'Cambia: ' + x.nome) : el('div', 'tclr'), i = el('i', null, x.canc ? '×' : '✓'), n = el('span', null, x.nome); n.title = x.nome;
+    if (x.canc) { i.setAttribute('role', 'img'); i.setAttribute('aria-label', 'Cancellata'); } if (x.on || x.canc) li.appendChild(i);
+    if (x.piu && x.on) { const p = el('b', 'piu', '+ '); p.title = 'In più'; n.prepend(p); }
+    r.appendChild(n); li.appendChild(r);
+    /* scritta prima che ogni cosa da fare diventasse una task: si mette nella pool con un tocco */
+    if (!x.canc && !x.on && !tk) li.appendChild(bt('pb', '+ task', () => { const f = foto(); x.cosa.task = newId(); tstore.tasks.push({ id: x.cosa.task, nome: x.nome, desc: '', rank: 'A', cliente: cl.id, giorno: null, gws: null, creata: new Date().toISOString() }); touch(); saveLocal(); salvaPV(); tutto(); annullabile('Task nella pool', f); }, null, 'Metti nella pool: ' + x.nome));
+    else if (x.k || !x.on) r.appendChild(el('b', null, x.k ? corto(x.k).split(' ').slice(0, 2).join(' ') : 'pool'));
+    /* A, B e C sempre li' accanto: si tocca quella giusta (Simone, 27 dicembre 2026) */
+    if (tk && !x.on) { const g = el('span', 'abc'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Importanza di ' + x.nome); for (const q of RANKS) { const su = tk.rank === q, b = bt(su ? 'on' : '', '', () => { if (tk.rank === q) return; tk.rank = q; touch(); saveLocal(); tutto(); }, null, 'Importanza ' + q); b.setAttribute('aria-pressed', su); b.appendChild(su ? rango(q) : el('i', null, q)); g.appendChild(b); } li.appendChild(g); }
+    u.appendChild(li);
+  }
+  d.appendChild(u); if (quante < l.length) d.appendChild(bt('pb tclp', 'Altre ' + (l.length - quante), () => { tclAp[id] = true; tutto(); }));
 }
 function revClienti(c) {
   const tc = CLIENTI.filter(x => !x.mia && (PV.spenti[x.id] || !PV.fermi[x.id])), sc = bt('pb scegli', 'Scegli i clienti', scegliAttivi); sc.appendChild(el('b', null, tc.filter(attivo).length + '/' + tc.length));
   const v = CLIENTI.filter(attivo); if (!v.length) c.appendChild(el('p', 'nt', 'Nessun cliente attivo'));
   for (const cl of v) {
-    const ap = revCli === cl.id, p = pianoPrima(cl.id), o = pianoOra(cl.id), T = taskCliente(cl.id), su = T.length ? T.filter(x => x.on).length + ' su ' + T.length : '', box = el('div', 'rc' + (ap ? ' ap' : '')), h = bt('rcl', '', () => { revCli = ap ? null : cl.id; visAp = null; tutto(); }); box.dataset.cl = cl.id;
+    const ap = revCli === cl.id, p = pianoPrima(cl.id), o = pianoOra(cl.id), T = schedaCl(cl.id), su = T.tot ? T.fatte.length + ' su ' + T.tot : '', box = el('div', 'rc' + (ap ? ' ap' : '')), h = bt('rcl', '', () => { revCli = ap ? null : cl.id; visAp = null; tutto(); }); box.dataset.cl = cl.id;
     h.setAttribute('aria-expanded', ap); h.appendChild(el('span', 'pnome', cl.nome));
     if (probOn(o) || probOn(p)) h.appendChild(el('span', 'rcp', 'problema'));
-    if (o && o.vis) h.appendChild(el('span', 'rcv', 'visibilità ✓'));
+    if (CHECK_VIS && o && o.vis) h.appendChild(el('span', 'rcv', 'visibilità ✓'));
     if (su) h.appendChild(el('span', 'rcn', su)); h.appendChild(el('em', null, ap ? '▴' : '▾')); box.appendChild(h); c.appendChild(box);
     if (!ap) continue;
-    const d = el('div', 'rcd'), tit = (t, q) => { const x = el('p', 'rct'); x.appendChild(el('b', null, t)); if (q) x.appendChild(el('span', null, q)); d.appendChild(x); return x; }, salva = () => salvaPV(), q = o || { ob: '', cose: [], dal: oggiK() };
-    /* il campo unico: le task fino al prossimo report */
-    tit('Task fino a ' + lungo(finePiano(q.dal))); const z = quadro('Scrivi le task', 'Le task di ' + cl.nome, () => mandaCl(cl, z)); z.metti(bozzeCl[cl.id] || ''); z.q.dataset.scrive = 'bozza' + cl.id; z.q.leggi = () => bozzeCl[cl.id] || ''; z.q.addEventListener('input', () => mettiBz(cl.id, z.q.value)); d.appendChild(z.z);
-    /* l'obiettivo scritto prima che si togliesse il suo campo: si legge, e si puo' togliere */
-    if (q.ob) { const r = el('div', 'rcob'); r.appendChild(el('span', null, 'Obiettivo: ' + q.ob)); r.appendChild(bt('tk', '×', () => { const f = foto(); q.ob = ''; salva(); tutto(); annullabile('Obiettivo tolto', f); }, null, 'Togli l\'obiettivo')); d.appendChild(r); }
-    if (T.length) elencoCl(d, cl, T);
-    const due = el('div', 'rcs'), sp = (t, k, cls, dopo) => { const su = k === 'prob' ? probOn(q) : !!q[k], b = bt('chk ' + cls + (su ? ' si' : ''), '', () => { const f = foto(), y = apriPiano(cl.id); if (k === 'prob') { const c = (y.probT || '').trim(); if (su) { chiudiProb(y); if (c) { salva(); tutto(); return annullabile('Problema risolto', f); } } else mettiProb(cl.id); salva(); tutto(); const n = document.querySelector('.rc.ap input.rcob'); if (n) n.focus(); return; } y[k] = !y[k]; if (dopo) dopo(y); salva(); tutto(); if (dopo && y[k]) fuocoVis(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', su); b.appendChild(el('i', null, k === 'prob' ? '!' : '✓')); b.appendChild(el('span', null, t)); due.appendChild(b); };
+    const d = el('div', 'rcd'), salva = () => salvaPV(), q = o || { ob: '', cose: [], dal: oggiK() };
+    /* prima guardo, poi programmo: un campo solo, le task fino al prossimo report */
+    elencoCl(d, cl, 'Fatte', T.fatte.concat(T.canc)); elencoCl(d, cl, 'Da fare', T.fare);
+    d.appendChild(el('p', 'tclh', 'Prossime due settimane, fino a ' + lungo(finePiano(q.dal)))); const z = quadro('Scrivi le task', 'Le task di ' + cl.nome, () => mandaCl(cl, z)); z.metti(bozzeCl[cl.id] || ''); z.q.dataset.scrive = 'bozza' + cl.id; z.q.leggi = () => bozzeCl[cl.id] || ''; z.q.addEventListener('input', () => mettiBz(cl.id, z.q.value)); d.appendChild(z.z);
+    elencoCl(d, cl, '', T.prog);
+    let due = el('div', 'rcs'); const sp = (t, k, cls, dopo) => { const su = k === 'prob' ? probOn(q) : !!q[k], b = bt('chk ' + cls + (su ? ' si' : ''), '', () => { const f = foto(), y = apriPiano(cl.id); if (k === 'prob') { const c = (y.probT || '').trim(); if (su) { chiudiProb(y); if (c) { salva(); tutto(); return annullabile('Problema risolto', f); } } else mettiProb(cl.id); salva(); tutto(); const n = document.querySelector('.rc.ap input.rcob'); if (n) n.focus(); return; } y[k] = !y[k]; if (dopo) dopo(y); salva(); tutto(); if (dopo && y[k]) fuocoVis(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', su); b.appendChild(el('i', null, k === 'prob' ? '!' : '✓')); b.appendChild(el('span', null, t)); due.appendChild(b); };
     /* Check visibilita': si tocca e si scrive la situazione. Finito di scrivere e' testo della pagina, cosi' Claude lo legge aprendo l'app */
     const fuocoVis = () => { const x = document.querySelector('.rc.ap .visx'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } };
-    sp('Check visibilità', 'vis', '', y => { visAp = y.vis ? cl.id : null; }); sp('C\'è un problema', 'prob', 'ros'); d.appendChild(due);
-    if (visAp === cl.id || (q.vis && !q.visT)) {
+    if (CHECK_VIS) sp('Check visibilità', 'vis', '', y => { visAp = y.vis ? cl.id : null; }); d.appendChild(due); due = el('div', 'rcs'); sp('C\'è un problema', 'prob', 'ros');
+    if (!CHECK_VIS) { /* spento: niente campo e niente testo */ } else if (visAp === cl.id || (q.vis && !q.visT)) {
       const x = campoLibero('parx visx', 'La situazione della visibilità di ' + cl.nome, 'Com\'è la visibilità', 'visT' + cl.id, () => (pianoOra(cl.id) || {}).visT || '', v => { const y = apriPiano(cl.id); tieniVis(y); if (v) { y.visT = v; y.visQ = oggiK(); } else { delete y.visT; delete y.visQ; } }), s = el('p', 'solol', q.visT || '');
       x.addEventListener('input', () => { s.textContent = x.value; }); x.addEventListener('blur', () => { if (document.hasFocus()) { visAp = null; fermo = true; } }); d.appendChild(x); d.appendChild(s);
     } else if (q.visT) { const w = bt('vist', '', () => { visAp = cl.id; tutto(); fuocoVis(); }); w.appendChild(el('small', null, 'Visibilità' + (q.visQ ? ' · ' + lungo(q.visQ) : ''))); w.appendChild(el('p', null, q.visT)); d.appendChild(w); }
+    d.appendChild(due);      /* il problema sta in fondo, da solo */
     if (probOn(q)) { const i = el('input', 'rcob'); i.value = q.probT || ''; i.placeholder = 'Quale problema'; i.maxLength = 160; i.setAttribute('aria-label', 'Quale problema'); i.dataset.scrive = 'probT' + cl.id; i.leggi = () => (pianoOra(cl.id) || {}).probT || ''; i.addEventListener('input', () => { const v = i.value; apriPiano(cl.id).probT = v; mano.set('probT' + cl.id, { n: ++manoN, fai: () => { apriPiano(cl.id).probT = v; } }); salva(); }); i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); });
       /* finito di scrivere entra fra le task; si ridisegna un attimo dopo, per non spostare quello che si sta toccando */
-      i.addEventListener('change', () => { if (taskProb(cl.id)) { salva(); setTimeout(tutto, 260); } }); d.appendChild(i);
-      if ((q.probT || '').trim() && !(q.probK && taskDi(probTask(q)))) d.appendChild(bt('pb rcpt', 'Metti fra le task', () => { taskProb(cl.id); salva(); tutto(); })); }
-    /* il periodo gia' chiuso: serve per il report da copiare */
-    if (p) {
-      tit('Scorse due settimane', dCorta(p.dal) + ' – ' + dCorta(finePiano(p.dal))); if (p.ob) d.appendChild(el('p', 'rco', p.ob));
-      const u = el('ul', 'rvoci piani'); for (const x of p.cose.filter(y => !T.some(z => z.cosa === y))) { const li = el('li', cosaFatta(x) ? 'si' : ''), b = bt('rv', '', () => { x.ok = !cosaFatta(x); salva(); tutto(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', cosaFatta(x)); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, nomeCosa(x))); if (cosaFatta(x) && quandoCosa(x)) b.appendChild(el('em', null, corto(quandoCosa(x)))); li.appendChild(b); u.appendChild(li); } d.appendChild(u); if (p.visT) d.appendChild(el('p', 'rco', 'Visibilità: ' + p.visT));
-      if (probOn(p)) { const r = el('div', 'rcob'); r.appendChild(el('span', null, 'Problema' + (p.probT ? ': ' + p.probT : ''))); r.appendChild(bt('tk', '×', () => { const f = foto(); chiudiProb(p); salva(); tutto(); annullabile('Problema risolto', f); }, null, 'Togli il problema')); d.appendChild(r); }      /* risolto: non va piu' nel report */
+      i.addEventListener('change', () => { if (taskProb(cl.id)) { salva(); setTimeout(tutto, 260); } }); const w = el('div', 'rcpr'); w.appendChild(i); d.appendChild(w);
+      if (!(q.probK && taskDi(probTask(q)))) w.appendChild(bt('pb rcpt', 'Metti fra le task', () => { if (!i.value.trim()) return i.focus(); taskProb(cl.id); salva(); tutto(); })); }
+    if (probOn(p)) { const r = el('div', 'rcob'); r.appendChild(el('span', null, 'Problema' + (p.probT ? ': ' + p.probT : ''))); r.appendChild(bt('tk', '×', () => { const f = foto(); chiudiProb(p); salva(); tutto(); annullabile('Problema risolto', f); }, null, 'Togli il problema')); d.appendChild(r); }      /* scritto nel periodo gia' chiuso e ancora aperto. Risolto: non va piu' nel report */
+    /* in fondo: il report da copiare, e chiuso il periodo di prima */
+    if (p || q.ob || q.cose.length || q.prob || (CHECK_VIS && q.vis)) {
+      const z = el('div', 'rcfo'), su = !!scAp[cl.id]; z.appendChild(bt('pb rcc', 'Copia il report', e => { copia(testoReport(cl)); e.currentTarget.textContent = 'Copiato ✓'; })); d.appendChild(z);
+      if (p || q.ob || T.prima.length) { const x = bt('rcf', (p ? 'Scorse due settimane ' : T.prima.length ? 'Fatte prima ' : 'Obiettivo ') + (su ? '▴' : '▾'), () => { scAp[cl.id] = !su; tutto(); }); x.setAttribute('aria-expanded', su); z.appendChild(x);
+      if (su) {
+        const usati = new Set(T.fatte.concat(T.fare, T.prog).map(y => y.id)), l = coseVive(p, cl.id).filter(y => !usati.has(y.task || y.id)).concat(T.prima.map(y => y.cosa).filter(Boolean)), u = el('ul', 'rvoci piani');
+        if (q.ob) { const r = el('div', 'rcob'); r.appendChild(el('span', null, 'Obiettivo: ' + q.ob)); r.appendChild(bt('tk', '×', () => { const f = foto(); q.ob = ''; salva(); tutto(); annullabile('Obiettivo tolto', f); }, null, 'Togli l\'obiettivo')); d.appendChild(r); }
+        if (p) d.appendChild(el('p', 'tclh', dCorta(p.dal) + ' – ' + dCorta(finePiano(p.dal)))); if (p && p.ob) d.appendChild(el('p', 'rco', p.ob));
+        for (const x of l) { const li = el('li', cosaFatta(x) ? 'si' : ''), b = bt('rv', '', () => { x.ok = !cosaFatta(x); salva(); tutto(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', cosaFatta(x)); b.appendChild(el('i', null, '✓')); b.appendChild(el('span', null, nomeCosa(x))); if (cosaFatta(x) && quandoCosa(x)) b.appendChild(el('em', null, corto(quandoCosa(x)))); li.appendChild(b); u.appendChild(li); } if (l.length) d.appendChild(u);
+        if (CHECK_VIS && p && p.visT) d.appendChild(el('p', 'rco', 'Visibilità: ' + p.visT));
+      } }
     }
-    if (p || q.ob || q.cose.length || q.vis || q.prob) d.appendChild(bt('pb rcc', 'Copia il report', e => { copia(testoReport(cl)); e.currentTarget.textContent = 'Copiato ✓'; }));
     box.appendChild(d);
   }
   c.appendChild(sc);   /* in basso a destra, sotto l'ultimo cliente */
@@ -2017,7 +2105,7 @@ function leggiFile(f, come, fn) { const r = new FileReader(); r.onload = () => f
 /* ---- una storia si collega a un giorno, dalla Weekly Review: s.gg = { giorno: 1 }. Si legge anche nello
    Storico di quel giorno. Aperta da li', «indietro» torna dov'ero ---- */
 let stRit = null;
-const storieDi = k => PV.storie.filter(s => s.gg && s.gg[k]), nomeSt = s => s.titolo || (s.testo || '').trim().split('\n')[0].slice(0, 60) || 'Senza titolo';
+const storieDi = k => PV.storie.filter(s => s.gg && s.gg[k]), nomeSt = s => s.titolo || titoloDa(s.testo) || 'Senza titolo';
 function apriStoriaDa(id) { const q = document.querySelector('#pag .pagc'); stRit = { id: id, n: pagina.n, y: q ? q.scrollTop : 0 }; vai('storia', id); }
 function tornaDaStoria() { const r = stRit; stRit = null; if (!r) return vai('storie'); vai(r.n); setTimeout(() => { const q = document.querySelector('#pag .pagc'); if (q) q.scrollTop = r.y; }); }
 function storieGiorno(k, cambia) {
@@ -2036,16 +2124,92 @@ function storieGiorno(k, cambia) {
   }, null, 'Collega una storia a ' + lungo(k)));
   return z;
 }
+/* ---- leggere e scrivere una storia (27 dicembre 2026). stMod = quella che sto scrivendo; `letta`: ci sono arrivato con
+   «Modifica», e «indietro» torna a leggerla. Le parole non si toccano mai: qui si decide solo come si vedono ---- */
+let stMod = null;
+function scriviStoria(id) { const q = document.querySelector('#pag .pagc'), y = q ? q.scrollTop / Math.max(1, q.scrollHeight - q.clientHeight) : 0; stMod = { id: id, letta: true }; vai('storia', id); const x = $('pag').querySelector('.commento'); x.scrollTop = y * (x.scrollHeight - x.clientHeight); }
+function leggiStoria() { const id = stMod && stMod.id; if (!id) return; finitaStoria(id); vai('storia', id); $('pag').querySelector('.pagc').scrollTop = 0; controllaStoria(id); }
+/* smesso di scrivere: se non ha un titolo lo prende dalle prime parole */
+function finitaStoria(id) { stMod = null; const s = PV.storie.find(x => x.id === id); if (s && s.testo.trim() && !s.titolo.trim()) { s.titolo = titoloDa(s.testo); s.proposto = true; salvaPV(); } }
+/* la storia prende tutto lo schermo; mentre scrivo spariscono anche il campo in basso e le schede */
+function vestiSt() { const on = !!pagina && pagina.n === 'storia', p = $('pag'), b = document.body.classList; b.toggle('stsc', on && !!stMod); if (on) b.add('edi'); if (p && !p.dataset.ed) p.classList.toggle('edi', on); }
+{ const _pn = paintNav; paintNav = () => { _pn(); vestiSt(); if (stMod && stMod.vista && !(pagina && pagina.n === 'storia' && pagina.a === stMod.id)) { const id = stMod.id; finitaStoria(id); controllaStoria(id); } }; }
+/* una riga di un elenco: «- », «• », «* », «– »; «1. », «1) », «1 - », «a) ». Un orario, «15 - 20» e «— Ciao — disse» non lo sono */
+const PUNTO_ST = /^([ \t]*)(?:[-–•*·▪◦‣][ \t]+|—[ \t]+(?!.*[ \t]—)|[-•–](?=\p{L}))(\S.*)$/u, NUM_ST = /^([ \t]*)(\d{1,3}|[a-zA-Z](?=\)))(?:[ \t]?([.)])(?:[ \t]+|(?=\p{L}))|[ \t]?[-–:][ \t]+(?!\d))(\S.*)$/u;
+function rigaEl(r) {
+  const n = NUM_ST.exec(r); if (n) return { in: n[1], n: n[2] + (n[3] || '.'), t: n[4] };
+  const p = PUNTO_ST.exec(r); return p && !/^\s*([-*])(?:[ \t]*\1){2,}\s*$/.test(r) ? { in: p[1], n: '', t: p[2] } : null;
+}
+/* il testo in pezzi: titoli, elenchi, paragrafi. `v` = quante righe vuote c'erano prima, e tante se ne vedono */
+function blocchiSt(testo) {
+  const R = String(testo || '').replace(/\r\n?/g, '\n').replace(/^\s*\n|\s+$/g, '').split('\n'), voci = R.map(rigaEl), out = []; let v = 0, gradini = [], sotto = false;
+  /* «1 pane», «2 latte»: senza punto e' un elenco solo se i numeri vanno in fila da 1 */
+  const nudo = R.map(r => /^([ \t]*)(\d{1,2})[ \t]+(\p{L}.*)$/u.exec(r));
+  for (let i = 0; i < R.length; i++) { let n = 0; while (nudo[i + n] && +nudo[i + n][2] === n + 1) n++; if (n > 1) { for (let j = i; j < i + n; j++) voci[j] = { in: nudo[j][1], n: nudo[j][2] + '.', t: nudo[j][3] }; i += n - 1; } }
+  const titolo = i => {
+    const r = R[i].trim(), m = /^#{1,6}[ \t]+(\S.*)$/.exec(r) || /^\*\*([^*]+)\*\*:?$/.exec(r); if (m) return { k: 'tit', t: m[1] };
+    let j = i + 1; while (j < R.length && !R[j].trim()) j++; if (r.length > 60 || voci[i]) return null;
+    if (r.endsWith(':')) return j < R.length && j - i < 3 && voci[j] ? { k: 'tit', t: r } : null;
+    if ((i && R[i - 1].trim()) || j >= R.length || r.split(/\s+/).length > 8 || !/^["«]?[\p{Lu}\d]/u.test(r) || /[.,;!?…:]["»]?$/.test(r)) return null;
+    return voci[j] || R[j].trim().length > 80 || (/\p{L}{3}/u.test(r) && r === r.toUpperCase()) ? { k: 'tit', t: r } : null;
+  };
+  for (let i = 0; i < R.length; i++) {
+    const r = R[i], u = out[out.length - 1], e = voci[i]; if (!r.trim()) { v++; continue; }
+    if (e) {
+      const w = e.in.replace(/\t/g, '    ').length, el = u && u.k === 'el' && (!v || !u.voci[u.voci.length - 1].n === !e.n) ? u : null; if (!el) { gradini = [w]; sotto = false; }
+      while (gradini.length > 1 && w < gradini[gradini.length - 1]) gradini.pop(); if (w > gradini[gradini.length - 1]) { gradini.push(w); sotto = false; }
+      /* trattini attaccati sotto un numero: sono suoi */
+      const pr = el && el.voci[el.voci.length - 1]; if (e.n) sotto = false; else if (pr && pr.n && !v && pr.g === gradini.length) sotto = true;
+      const x = { n: e.n, t: e.t, v: el ? v : 0, g: gradini.length, l: Math.min(4, gradini.length - 1 + (sotto ? 1 : 0)) }; if (el) el.voci.push(x); else out.push({ k: 'el', v: v, voci: [x] });
+    } else {
+      const t = titolo(i), c = /^\s*>[ \t]?(\S.*)$/.exec(r);
+      if (/^\s*([-*_])(?:[ \t]*\1){2,}\s*$/.test(r)) out.push({ k: 'riga', v: v }); else if (t) out.push(Object.assign(t, { v: v }));
+      else if (!v && u && u.k === 'el' && /^[ \t]{2,}/.test(r)) u.voci[u.voci.length - 1].t += '\n' + r.trim();
+      else { const k = c ? 'cit' : 'p', q = c ? c[1] : r; if (!v && u && u.k === k) u.t += '\n' + q; else out.push({ k: k, v: v, t: q }); }
+    }
+    v = 0;
+  }
+  return out;
+}
+/* **grassetto**, *corsivo* e _corsivo_ dentro una riga */
+function scrittaSt(n, t) {
+  for (const p of t.split(/(\*\*(?=\S)[^*\n]*[^*\s]\*\*|(?<![\p{L}\d*])\*(?=\S)[^*\n]*[^*\s]\*(?![\p{L}\d*])|(?<![\p{L}\d_])_(?=\S)[^_\n]*[^_\s]_(?![\p{L}\d_]))/u)) if (p) n.appendChild(/^\*\*.+\*\*$/s.test(p) ? el('b', null, p.slice(2, -2)) : p.length > 2 && /^([*_])[^*_\s].*\1$/s.test(p) ? el('i', null, p.slice(1, -1)) : document.createTextNode(p));
+  return n;
+}
+function disegnaSt(box, testo, tit) {
+  const B = blocchiSt(testo); if (B[0] && B[0].k === 'tit' && norma(B[0].t) === norma(tit)) B.shift();      /* il titolo c'e' gia' in cima */
+  B.forEach((b, i) => {
+    let n; const su = (x, v) => x.style.setProperty('--v', Math.min(v, 6));
+    if (b.k === 'el') {
+      n = el(b.voci[0].n ? 'ol' : 'ul', 'st-el');
+      for (const x of b.voci) { const li = scrittaSt(el('li', x.n ? 'num' : ''), x.t); if (x.n) { li.dataset.n = x.n; if (n.tagName === 'OL' && parseInt(x.n)) li.value = parseInt(x.n); } if (x.l) li.style.setProperty('--l', x.l); su(li, x.v); n.appendChild(li); }
+    } else n = b.k === 'riga' ? el('hr') : scrittaSt(el({ tit: 'h2', cit: 'blockquote' }[b.k] || 'p'), b.t);
+    if (i) su(n, b.v); box.appendChild(n);
+  });
+}
+/* A capo dentro un elenco: il trattino o il numero dopo ci sono gia'. A capo su una voce vuota: l'elenco finisce e resta la riga vuota */
+function continuaEl(x, e) {
+  if (e.isComposing || !(e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph' || (e.inputType === 'insertText' && e.data === '\n'))) return;
+  const a = x.selectionStart, v = x.value; if (v[a - 1] !== '\n') return; const da = v.lastIndexOf('\n', a - 2) + 1, r = v.slice(da, a - 1), S = /^([ \t]*)(?:([-–•*·])|(\d{1,3})([ \t]?[.)]|[ \t]?[-–:](?![ \t]+\d)))([ \t]+)/, m = S.exec(r); if (!m) return;
+  if (r.length === m[0].length) { x.setRangeText('', da, a - 1, 'end'); return x.setSelectionRange(da + 1, da + 1); }
+  const segno = n => m[1] + (m[2] || n + m[4]) + m[5]; let n = +m[3] + 1, z = v.indexOf('\n', a), dopo = '', fine = a; if (m[2]) return x.setRangeText(segno(), a, a, 'end');
+  const su = segno(n); if (z < 0) z = v.length; const testa = v.slice(a, z); fine = z;      /* le voci sotto scalano di uno */
+  while (fine < v.length) { let q = v.indexOf('\n', fine + 1); if (q < 0) q = v.length; const w = v.slice(fine + 1, q), k = S.exec(w); if (!k || k[1] !== m[1] || k[4] !== m[4] || +k[3] !== n) break; dopo += '\n' + k[1] + ++n + k[4] + k[5] + w.slice(k[0].length); fine = q; }
+  x.setRangeText(su + testa + dopo, a, fine, 'end'); x.setSelectionRange(a + su.length, a + su.length);
+}
+/* l'inizio della storia su una riga, per la lista: senza trattini e numeri, e senza ripetere il titolo */
+const inizioSt = s => { const l = blocchiSt((s.testo || '').slice(0, 600)).flatMap(b => (b.voci ? b.voci.map(x => x.t) : b.t ? [b.t] : [])); if (l.length > 1 && norma(l[0]) === norma(nomeSt(s))) l.shift(); return l.join(' · ').replace(/\*\*/g, '').replace(/\n/g, ' ') || (s.img ? 'Foto' : 'Vuota'); };
 function nuovaStoria(testo, da, img, k) {
   const s = { id: newId(), titolo: titoloDa(testo), testo: testo, da: da, q: oggiK(), proposto: !!testo }; if (img) s.img = img; if (k) s.gg = { [k]: 1 };
-  PV.storie.unshift(s); salvaPV(); if (k) apriStoriaDa(s.id); else vai('storia', s.id); if (k) $('pag').querySelector('.commento').focus(); if (testo) controllaStoria(s.id);
+  PV.storie.unshift(s); salvaPV(); if (!testo) stMod = { id: s.id }; if (k) apriStoriaDa(s.id); else vai('storia', s.id); if (da === 'scritta') $('pag').querySelector('.commento').focus(); if (testo) controllaStoria(s.id);
 }
 /* Claude guarda solo parole, punteggiatura e senso, e propone il titolo se non l'hai scritto tu. Senza chiave non succede niente */
 const storieIn = new Set();
 async function controllaStoria(id) {
   const di = () => PV.storie.find(x => x.id === id), s = di(), V = window.VoceIA, qui = () => pagina && pagina.n === 'storia' && pagina.a === id; if (!s || storieIn.has(id) || !(V && V.pronta && V.pronta()) || s.testo.trim().length < 40 || s.testo.length > 40000 || s.visto === s.testo) return;
   const t0 = s.testo; storieIn.add(id); if (qui() && !occupato()) tutto(); const r = await V.storia(t0).catch(() => ({ ko: 'la risposta non è valida' }));
-  while (occupato()) await new Promise(ok => setTimeout(ok, 300)); storieIn.delete(id); const z = di(); if (!z) return; if (z.testo !== t0) return controllaStoria(id);
+  while (occupato() || (stMod && stMod.id === id)) await new Promise(ok => setTimeout(ok, 300)); storieIn.delete(id); const z = di(); if (!z) return; if (z.testo !== t0) return controllaStoria(id);
+  const voci = t => blocchiSt(t).reduce((n, b) => n + (b.voci ? b.voci.length : 0), 0); if (!r.ko && voci(r.testo) < voci(t0)) r.ko = 'la correzione toglieva gli elenchi';
   if (r.ko) { if (qui()) { tutto(); dire('Storia salvata, ma non controllata: ' + r.ko, { male: true, nome: 'Riprova', fa: () => { dire(''); controllaStoria(id); } }); } return; }
   z.visto = r.testo; if (r.testo !== t0) { z.orig = t0; z.testo = r.testo; delete z.com; } if (r.titolo && (z.proposto || !z.titolo)) { z.titolo = r.titolo; z.proposto = false; } salvaPV();   /* un titolo solo: se poi aggiungi qualcosa resta quello */ if (qui()) tutto();
 }
@@ -2059,7 +2223,7 @@ function spuntiTitolo(t) {
   const nomi = [...new Set((t.match(/[a-zà-ú,]\s+([A-ZÀ-Ú][a-zà-ú]{2,})/g) || []).map(x => x.replace(/^.\s+/, '')))].slice(0, 2); if (nomi.length) out.push(nomi.join(' e '));
   return [...new Set(out)].filter(x => x.length > 3).slice(0, 5);
 }
-const titoloDa = t => maiu((t || '').trim().split(/[.\n!?]/)[0].split(/\s+/).slice(0, 6).join(' ').replace(/(?:[\s,]+(?:e|di|a|da|in|con|su|per|il|lo|la|i|gli|le|un|una|che|del|della|al|alla|ma|non))+$/i, ''));
+const titoloDa = t => maiu((t || '').trim().replace(/^(?:#{1,6}\s+|\*\*|[-–—•*·]\s*|\d{1,3}\s?[.)]\s*(?=\p{L}))/u, '').split(/[.\n!?]/)[0].split(/\s+/).slice(0, 6).join(' ').replace(/(?:[\s,]+(?:e|di|a|da|in|con|su|per|il|lo|la|i|gli|le|un|una|che|del|della|al|alla|ma|non))+$/i, ''));
 
 /* ------------------------------------------------------ capire una frase --- */
 const norma = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').replace(/[^a-z0-9:]+/g, ' ').trim();
@@ -2385,7 +2549,7 @@ function capisci_(frase, ctx) {
       }
       const l = P.filter(p => puntoDi(k, p.id));
       if (l.length) { for (const p of l) { tolti.push(p.id); out.push(azCambio('Tolgo il punto ' + nomeP(k, p.id), k, detto, cosa, f => togliPunto(k, p.id, f))); } continue; }
-      const t = trovaTask(m[1]); if (t) { out.push({ txt: 'Elimino la task: ' + t.nome, fai: () => { const x = findTask(t.id); if (x) togliSpunte(x); tstore.tasks = tstore.tasks.filter(y => y.id !== t.id); } }); continue; }
+      const t = trovaTask(m[1]); if (t) { out.push({ txt: 'Elimino la task: ' + t.nome, fai: () => { const x = findTask(t.id); segnaCanc(x); if (x) togliSpunte(x); tstore.tasks = tstore.tasks.filter(y => y.id !== t.id); } }); continue; }
       out.push(P.length ? nonCe(k, P[0]) : ko('Non trovo cosa togliere: «' + m[1] + '»')); continue;
     }
     /* spostare: una task in un punto, o un punto a un'altra ora */
@@ -2588,8 +2752,8 @@ function apriRapporto(k, t, detto) {
   const ascolta = () => { giro++; chiede = null; clearTimeout(timer); timer = null; st.textContent = ''; if (x.value.trim() && x.value.trim() !== salvato.trim() && claudeSi()) timer = setTimeout(chiedi, 900); };
   const scrivi = () => { for (const r of righe()) {
     if (r.ferma) continue;
-    if (r.nuova) { let y = r.pool && findTask(r.pool); if (!y) { y = { id: newId(), nome: r.nome, desc: '', rank: 'A', cliente: null, creata: new Date().toISOString() }; tstore.tasks.push(y); } y.giorno = k; y.gws = [t.gws]; delete y.fatta; prCache = {}; if (r.on) setCheck(k, chiaveTask(y, t.gws), true); continue; }
-    if (r.togli) { const e = childrenOf(k)[i].find(y => y.task && norma(y.task.nome) === r.c), y = e && e.task; if (y) { setCheck(k, e.id, false); const g = gwsDi(y.gws).filter(w => w !== t.gws); if (g.length) y.gws = g; else { tstore.tasks = tstore.tasks.filter(w => w !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; delete PV.serie[y.id]; } prCache = {}; continue; } }
+    if (r.nuova) { let y = r.pool && findTask(r.pool); if (!y) { y = { id: newId(), nome: r.nome, desc: '', rank: 'A', cliente: clNel(r.nome, x.value), creata: new Date().toISOString() }; tstore.tasks.push(y); } y.giorno = k; y.gws = [t.gws]; delete y.fatta; prCache = {}; if (r.on) setCheck(k, chiaveTask(y, t.gws), true); continue; }
+    if (r.togli) { const e = childrenOf(k)[i].find(y => y.task && norma(y.task.nome) === r.c), y = e && e.task; if (y) { const g = gwsDi(y.gws).filter(w => w !== t.gws); if (!g.length) segnaCanc(y); setCheck(k, e.id, false); if (g.length) y.gws = g; else { tstore.tasks = tstore.tasks.filter(w => w !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; delete PV.serie[y.id]; } prCache = {}; continue; } }
     const era = previste(k, i).find(y => norma(y.nome) === r.c); if (era && !!era.on === !!r.on) continue; r.scrivi(r); prCache = {};
   } };
   const ok = bt('btn btn-ok', 'Salva', async () => {
@@ -2613,7 +2777,7 @@ function leggiRap(testo, ctx, det) {
   /* «al posto di X», «invece di X»: X non l'ho fatta, e' stata sostituita */
   const s = det ? '' : testo.replace(/\b(?:al posto|invece)\s+(?:d(?:i|el|ello|ella|ei|egli|elle)\s+|dell')/gi, '; sostituendo ').replace(/\b(?:tranne|eccetto|a parte|salvo)\b/gi, '; niente ');
   const nuovaFatta = (n, sc) => ({ nome: n, on: true, nuova: true, scambio: sc, scrivi: a => {
-    if (a.via || !a.on) return; const x = { id: newId(), nome: n, desc: '', rank: 'A', cliente: null, giorno: k, gws: [t.gws], creata: new Date().toISOString() };
+    if (a.via || !a.on) return; const x = { id: newId(), nome: n, desc: '', rank: 'A', cliente: clNel(n, testo), giorno: k, gws: [t.gws], creata: new Date().toISOString() };
     tstore.tasks.push(x); setCheck(k, chiaveTask(x, t.gws), true);
   } });
   const pezzi = [], letti = conNo(s); let no = false, ma = false, segue = false, tutte = false, prec = '', dubbio = letti.dubbio;
@@ -2876,7 +3040,7 @@ const DENTRO = new RegExp('(?:' + RIP.source + ')[\\s,:]+(?:metti|aggiungi|inser
 const eOrdine = t => ORDINE.test(t) || DENTRO.test(t) || CHIARO.test(t) || (t.length < 160 && !!oreIn(t) && /\b(?:incontro|appuntamento|chiamata|call|riunione|visita|cena|pranzo|workout|sessione)\b/i.test(t) && !/\b(?:ho|abbiamo|ero|era|eravamo|erano|sono|siamo|mi)\b/i.test(t));
 const eStorie = c => c.tipo === 'storie' || c.tipo === 'storia', eRacconto = (c, t) => eStorie(c) && !eOrdine(t);
 const LROSSE = 'red\\s*-?\\s*lines?|line[ae] ross[ae]', TINTE = [['Oro', '#ecc978'], ['Verde', '#6fae8e'], ['Smeraldo', '#35c98a'], ['Acqua', '#45c1c9'], ['Azzurro', '#7fb2e6'], ['Blu', '#5b8def'], ['Viola', '#a78bfa'], ['Rosa', '#f08fb8'],
-  ['Rosso', '#f0716a'], ['Arancio', '#f0954a'], ['Giallo', '#e6c04a'], ['Lime', '#a9c75a'], ['Sabbia', '#cdb08a'], ['Grigio', '#98a1ae']];
+  ['Rosso', '#f0716a'], ['Arancio', '#f0954a'], ['Giallo', '#e6c04a'], ['Lime', '#a9c75a'], ['Sabbia', '#cdb08a'], ['Grigio', '#98a1ae']].concat(PREGIATI);
 const migliore = (l, nome, q, m) => { const b = l.map(x => [norma(nome(x)) === norma(q) ? 2 : Math.max(simile(nome(x), q), simile(q, nome(x)) * .99), x]).sort((x, y) => y[0] - x[0])[0]; return b && b[0] >= (m || .6) ? b[1] : null; };
 const trovaCl = q => CLIENTI.filter(c => (' ' + norma(q) + ' ').includes(' ' + norma(c.nome) + ' ')).sort((a, b) => b.nome.length - a.nome.length)[0] || migliore(CLIENTI, c => c.nome, q);
 const trovaSt = q => migliore(PV.storie, s => s.titolo || '', q);
@@ -2957,7 +3121,7 @@ function azApp(s, ctx) {
   if ((m = /^(?:assegna|collega|metti)\s+(.+?)\s+(?:al|a|per il|sul)\s+cliente\s+(.+)/i.exec(c)) && (x = trovaTask(m[1]))) { const q = trovaCl(m[2]); return q ? az('«' + x.nome + '» → ' + q.nome, () => { const y = findTask(x.id); if (y) y.cliente = q.id; }) : ko('Non trovo il cliente «' + m[2] + '»'); }
   /* aspetto */
   if ((m = /^(?:(?:metti|cambia|passa|imposta|attiva|voglio)\s+)?(?:(?:il|al|in|la)\s+)*(?:tema|modalità)\s+(?:in\s+|a\s+)?(chiar[oa]|scur[oa]|light|dark)$/i.exec(c))) { const si = /^(?:chiar|light)/i.test(m[1]); return az('Tema ' + (si ? 'chiaro' : 'scuro'), () => FAI.tema(si)); }
-  if (/^(?:(?:metti|cambia|imposta|voglio)\s+)?(?:il\s+|un\s+)?colore\b/i.test(c) && (x = TINTE.find(y => new RegExp('\\b' + y[0] + (y[0] === 'Arancio' ? '(?:ne)?' : '') + '\\b', 'i').test(c)))) return az('Colore dei dettagli: ' + x[0].toLowerCase(), () => FAI.tinta(x[1]));
+  if (/^(?:(?:metti|cambia|imposta|voglio)\s+)?(?:il\s+|un\s+)?colore\b/i.test(c) && (x = TINTE.slice().sort((a, b) => b[0].length - a[0].length).find(y => new RegExp('\\b' + y[0] + (y[0] === 'Arancio' ? '(?:ne)?' : '') + '\\b', 'i').test(c)))) return az('Colore dei dettagli: ' + x[0].toLowerCase(), () => FAI.tinta(x[1]));
   return null;
 }
 /* «programma per X: l'obiettivo e'..., devo fare...»: da qualunque pagina */
@@ -3007,7 +3171,7 @@ function fraseIntera(t) {
     const e = l[1], ti = new Set(norma(e.title).split(' ').concat(['di', 'oggi', 'ieri', 'delle', 'con', 'il', 'la'])), w = m[1].split(/\s+/); while (w.length && ti.has(norma(w[0]))) { const f = /[:.,]$/.test(w[0]); w.shift(); if (f) break; }
     const v = maiu(w.join(' ')), az = [{ txt: e.title }]; if (!v) return [ko('L\'esito è vuoto')]; az.esi = { ctx: { tipo: 'esito', ev: e.id, k: e.k, nome: e.title }, t: v }; return az;
   }
-  if ((m = /^(?:(?:scrivi|segna|aggiungi|salva|racconto|ti racconto|crea)\s+)?(?:una |la |nuova )*storia\s*[:,.]?\s+(.+)/is.exec(s))) { const v = frasi(m[1]); return [{ txt: 'Nuova storia «' + titoloDa(v) + '»', fai: () => { PV.storie.unshift({ id: newId(), titolo: titoloDa(v), testo: v, da: 'scritta', q: oggiK(), proposto: true }); } }]; }
+  if ((m = /^(?:(?:scrivi|segna|aggiungi|salva|racconto|ti racconto|crea)\s+)?(?:una |la |nuova )*storia\s*[:,.]?\s+(.+)/is.exec(s))) { const v = frasiSt(m[1]); return [{ txt: 'Nuova storia «' + titoloDa(v) + '»', fai: () => { PV.storie.unshift({ id: newId(), titolo: titoloDa(v), testo: v, da: 'scritta', q: oggiK(), proposto: true }); } }]; }
   if (/^(?:nella )?dieta\b/i.test(s) || (/^(?:a|per)\s+(?:colazione|pranzo|cena|merenda|spuntino)\b/i.test(s) && !oreIn(s) && !/\b(?:sono|vado|task)\b/i.test(s))) return azDieta(s);
   if ((m = /^(?:aggiungi|crea|nuovo|inserisci)\s+(?:il |un )?(?:nuovo )?cliente\s+(.+)/i.exec(s))) { const n = pul(m[1]); return [{ txt: 'Nuovo cliente: ' + n, fai: () => nuovoCliente(n) }]; }
   if ((m = /^(?:togli|elimina|rimuovi)\s+(?:il )?cliente\s+(.+)/i.exec(s))) { const x = trovaCl(m[1]); return [x ? { txt: 'Tolgo il cliente ' + x.nome + ' (le sue task restano)', fai: () => togliCliente(x.id) } : ko('Non trovo il cliente «' + m[1] + '»')]; }
@@ -3127,9 +3291,11 @@ function azRacconto(t, ctx, centro) {
   const v = centro(); if (v.some(a => !a.ko)) return v; const c = iniziati(k).slice(-5).reverse(); if (!c.length) return v;
   const a = { txt: 'Di cosa è il resoconto?', sel: null, frase: t, scelte: c.map(q => [nomeTappa(q), q.id]), rapporto: x => ({ t: t, c: { tipo: 'rapporto', k: k, id: x }, crea: () => azRapporto(t, { k: k, id: x }) }), fai: () => { for (const r of azRapporto(t, { k: k, id: a.sel })) if (r.fai) r.fai(); } }; return [a];
 }
+/* scritta su piu' righe, una storia resta tale e quale: elenchi, a capo e righe vuote */
+const frasiSt = t => (/\n/.test(t.trim()) ? t.trim() : frasi(t));
 /* un racconto: dalle Storie nasce una storia, da una storia aperta va in fondo a quella. Le parole restano le sue */
 function azStoria(ctx, t) {
-  const v = frasi(t), s = ctx.tipo === 'storia' && PV.storie.find(x => x.id === ctx.id), id = s ? s.id : newId();
+  const v = frasiSt(t), s = ctx.tipo === 'storia' && PV.storie.find(x => x.id === ctx.id), id = s ? s.id : newId();
   const az = [s ? { txt: 'Aggiungo alla storia', fai: () => { const x = PV.storie.find(y => y.id === id); x.testo = [x.testo.trim(), v].filter(Boolean).join('\n\n'); if (!x.titolo) { x.titolo = titoloDa(x.testo); x.proposto = true; } } }
     : { txt: 'Storia', fai: () => { PV.storie.unshift({ id: id, titolo: titoloDa(v), testo: v, da: 'scritta', q: oggiK(), proposto: true }); } }];
   az.dopo = () => { if (!s) vai('storia', id); controllaStoria(id); }; return az;
@@ -3609,7 +3775,7 @@ render(); paintDrawer(); vaiAdesso();
   let ordine = [], viaggio = 0, tra = 0; const prof = () => (history.state && history.state.gw) || 0, SOPRA = { storia: 'storie', widget: 'impostazioni' };
   const strati = () => {
     const v = []; if (fissa) v.push(() => modoFissa(false)); if (modL && !fissa) v.push(matita);
-    if (pagina) { const n = pagina.n; v.push(chiudiTutto); if (n === 'storia') v.push(tornaDaStoria); else if (SOPRA[n]) v.push(() => vai(SOPRA[n])); } else if ($('wdrawer').classList.contains('open') || (!suPC.matches && $('drawer').classList.contains('open'))) v.push(chiudiTutto);
+    if (pagina) { const n = pagina.n; v.push(chiudiTutto); if (n === 'storia') { v.push(tornaDaStoria); if (stMod && stMod.letta) v.push(leggiStoria); } else if (SOPRA[n]) v.push(() => vai(SOPRA[n])); } else if ($('wdrawer').classList.contains('open') || (!suPC.matches && $('drawer').classList.contains('open'))) v.push(chiudiTutto);
     if (stb) v.push(chiudiSotto); if ($('pmenu')) v.push(() => $('pmenu').remove());
     const d = [...document.querySelectorAll('dialog[open]')]; ordine = ordine.filter(x => d.includes(x)); ordine.push(...d.filter(x => !ordine.includes(x)));
     for (const x of ordine) v.push(() => { if (x.dispatchEvent(new Event('cancel', { cancelable: true })) && x.open) x.close(); }); return v;

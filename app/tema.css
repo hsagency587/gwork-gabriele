@@ -23,8 +23,9 @@
   --labbro:#111520; --labbro-tondo:#3c434d; --filo:rgba(255,255,255,.10); --luce:brightness(1.09);
 
   /* ---- il colore dei dettagli. --accent si legge (scritte, icone, linee); --pieno riempie (tasti, spunte), con
-     --su-pieno sopra e --pieno-labbro sotto. Se Gabriele sceglie un altro colore li riscrive il codice, tutti e quattro ---- */
-  --accent:#ecc978; --pieno:#ecc978; --pieno-labbro:#ab8d4d; --su-pieno:#1d1a10;
+     --su-pieno sopra e --pieno-labbro sotto. Se Gabriele sceglie un altro colore li riscrive il codice, tutti e quattro.
+     --sf e' il fondo dei pieni: la tinta unita, o la sfumatura se il colore scelto e' uno di quelli sfumati (PREGIATI in giornata.js) ---- */
+  --accent:#ecc978; --pieno:#ecc978; --pieno-labbro:#ab8d4d; --su-pieno:#1d1a10; --sf:var(--pieno);
 
   /* ---- gli altri colori: --X riempie (scritta bianca), --X-labbro sotto, --X-testo si legge ---- */
   --verde:#59cb01; --verde-labbro:#3a8800; --verde-testo:#7fe02e;
