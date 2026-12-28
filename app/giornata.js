@@ -1283,6 +1283,15 @@ document.addEventListener('click', ev => {
 }, true);
 /* un appuntamento scritto qui, non quelli di Google */
 function togliImpegno(id) { const e = PV.eventi.find(y => y.id === id); if (!e) return; const f = foto(); PV.eventi = PV.eventi.filter(y => y.id !== id); caricaEventi(); salvaTutto(); annullabile(e.title + ': tolto', f); }
+/* la × in Programma toglie la task solo da quella sessione, non la cancella (Simone, 28 dicembre 2026). Se sta anche in un'altra sessione, o
+   in un altro giorno da oggi in poi, resta li'; se no torna nella pool com'era, da fare */
+function viaDaSess(id, l, i) {
+  const y = findTask(id); if (!y || !y.giorno) return false; const g = gwsDi(y.gws).filter(w => w !== l[i].gws); setCheck(y.giorno, chiaveTask(y, l[i].gws), false);
+  if (g.length) { if (oraDi(y, l, i)) delete PV.orari[id]; y.gws = g; return true; }
+  const z = serieDi(id).find(x => x !== y && (x.giorno ? x.giorno >= oggiK() : !x.fatta)); delete PV.orari[id]; delete PV.ordine[id]; delete y.fatta; y.giorno = y.gws = null; if (!z) return true;
+  /* c'e' un'altra copia: questa se ne va, e il programma del cliente segue quella che resta */
+  for (const p of Object.values(PV.piani).flat()) { for (const c of p.cose) if (c.task === id) c.task = z.id; if (p.probK === id) p.probK = z.id; } tstore.tasks = tstore.tasks.filter(x => x !== y); delete PV.serie[id]; return true;
+}
 /* le sessioni di un giorno, con lo stile della checklist */
 function sessGiorno(k) {
   const l = routineFor(k), ch = childrenOf(k), box = el('div', 'sess');
@@ -1301,7 +1310,7 @@ function sessGiorno(k) {
       if (o) li.appendChild(el('b', 'ptime', oraT(o)));
       if (e.task) {
         li.addEventListener('click', () => openEditor(e.task.id));      /* la task si apre subito nel suo editor */
-        const x = bt('tk canc', '×', ev => { ev.stopPropagation(); const f = foto(), y = findTask(e.task.id); if (!y) return; segnaCanc(y); togliSpunte(y); tstore.tasks = tstore.tasks.filter(z => z !== y); delete PV.orari[y.id]; delete PV.ordine[y.id]; salvaTutto(); annullabile('Eliminata: ' + y.nome, f); }, null, 'Elimina la task: ' + e.task.nome); li.appendChild(x);
+        const x = bt('tk canc', '×', ev => { ev.stopPropagation(); const f = foto(); if (!viaDaSess(e.task.id, l, i)) return; salvaTutto(); annullabile('Tolta dalla sessione', f); }, null, 'Togli dalla sessione: ' + e.task.nome); li.appendChild(x);
       }
       const mio = !e.task && !e.mancata && PV.eventi.find(y => y.id === e.evId); if (mio) li.appendChild(bt('tk canc', '×', ev => { ev.stopPropagation(); togliImpegno(mio.id); }, null, 'Togli ' + mio.title));
       u.appendChild(li);
