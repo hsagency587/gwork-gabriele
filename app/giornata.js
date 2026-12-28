@@ -681,7 +681,7 @@ if (PV.mod.col) { PV.mod.tinta = PV.mod.col === 'blu' ? '#7fb2e6' : '#98a1ae'; d
 /* ------------------------------------------------------ la pool e i clienti --- */
 for (const r of RADICI) r.nome = r.mie ? 'Le mie attività' : 'Clienti';
 /* Di base la pool mostra solo le task senza cliente. Le due bolle in basso, «Clienti» e «Attività», aprono li' sopra l'elenco: si sceglie
-   uno e si vedono solo le sue task, anche quelle gia' su un giorno. Le tendine in alto non ci sono piu' */
+   uno e le sue task vanno in cima, anche quelle gia' su un giorno; quelle senza cliente restano sotto. Le tendine in alto non ci sono piu' */
 let soloCl = '';      /* '' le mie, 'cli' tutti i clienti, 'mie' tutte le attivita', o l'id di uno */
 vedeSchedulate = false; const viveT = x => (fattaMenu(x) ? fattaDaPoco(x) : !x.giorno || !schedFatta(x)), taskDiCl = (id, pick) => tstore.tasks.filter(x => x.cliente === id && (pick ? !x.evento && !x.giorno && !fattaMenu(x) : viveT(x))).sort(byMenu);
 const scegliSolo = v => { soloCl = v; paintDrawer(); $('drawerList').scrollTop = 0; }, bolleT = [], bolleP = [];
@@ -711,13 +711,14 @@ function vistaPool(box, solo, scegli, bolle, disegna, pick) {
   const cl = CLIENTI.find(x => x.id === solo); if (solo.length > 3 && !(cl && (cl.mia || attivo(cl)))) solo = '';
   const era = rootAperte; rootAperte = new Set(); try { disegna(); } finally { rootAperte = era; } for (const r of box.querySelectorAll('.radici')) r.remove();
   for (const [b, tipo, nome] of bolle) { const x = CLIENTI.find(y => y.id === solo), on = solo === tipo || !!(x && !!x.mia === (tipo === 'mie')); b.textContent = on && x ? x.nome.replace(/\s*[(—].*$/, '') : nome; b.classList.toggle('on', on); b.setAttribute('aria-label', nome + (on ? ': ' + (x ? x.nome : 'tutti') : '')); }
+  let scelte = null;      /* le task del filtro: vanno in cima, e quelle senza cliente restano sotto, col titolo scritto come «Già in altre sessioni» (28 dicembre 2026) */
   if (solo) {
-    const uno = CLIENTI.find(x => x.id === solo), l = uno ? [uno] : CLIENTI.filter(x => !!x.mia === (solo === 'mie')).filter(x => taskDiCl(x.id, pick).length), z = el('div', 'percli'); box.textContent = '';
+    const uno = CLIENTI.find(x => x.id === solo), l = uno ? [uno] : CLIENTI.filter(x => !!x.mia === (solo === 'mie')).filter(x => taskDiCl(x.id, pick).length), z = el('div', 'percli');
     for (const x of l) {
       const t = taskDiCl(x.id, pick), h = el('div', 'clin'); h.appendChild(el('b', null, x.nome)); if (uno) h.appendChild(bt('tk', '×', () => scegli(''), null, 'Torna alle mie task')); z.appendChild(h);
       if (!t.length) { z.appendChild(el('p', 'vuoto', 'Nessuna task')); continue; } const u = el('ul', 'trows'); for (const y of t) u.appendChild(trowNode(y, pick)); z.appendChild(u);
     }
-    if (!l.length) z.appendChild(el('p', 'vuoto', 'Nessuna task')); box.appendChild(z); return solo;
+    if (!l.length) z.appendChild(el('p', 'vuoto', 'Nessuna task')); scelte = z;
   }
   for (const h of [...box.querySelectorAll('.grpsub')]) {
     const u = h.nextElementSibling;
@@ -727,7 +728,8 @@ function vistaPool(box, solo, scegli, bolle, disegna, pick) {
   /* le linee rimaste senza niente sotto, e quella in cima */
   for (const g of [...box.querySelectorAll('.rankgap')]) if (!g.nextElementSibling || g.nextElementSibling.classList.contains('rankgap')) g.remove();
   if (box.firstElementChild && box.firstElementChild.classList.contains('rankgap')) box.firstElementChild.remove();
-  if (!box.childNodes.length) box.appendChild(el('p', 'vuoto', 'Nessuna task tua nella pool')); return solo;
+  if (scelte) { if (box.querySelector('.trow')) { const h = el('div', 'clin giam'); h.appendChild(el('b', null, 'Senza cliente')); box.prepend(scelte, h); } else box.replaceChildren(scelte); }
+  else if (!box.childNodes.length) box.appendChild(el('p', 'vuoto', 'Nessuna task tua nella pool')); return solo;
 }
 paintDrawer = () => { soloCl = vistaPool($('drawerList'), soloCl, scegliSolo, bolleT, _pool, false); };
 paintPesca = () => { const b = $('pescaList'); soloP = vistaPool(b, soloP, scegliP, bolleP, () => pescaIn(b), true); };
@@ -771,11 +773,11 @@ function scegliSessioni(id, prima) {
 }
 /* le task gia' messe in altre sessioni e non ancora spuntate: si possono mettere anche in questa */
 /* all'inizio solo le mie generali; quelle dei clienti, col report ai clienti, stanno sotto «Clients», quelle delle attivita' sotto «My bus.» */
-const dove_ = (x, solo) => { const c = CLIENTI.find(y => y.id === x.cliente), rep = /^report-\d{4}/.test(x.id); return solo === 'cli' ? rep || !!(c && !c.mia) : solo === 'mie' ? !!(c && c.mia) : solo ? x.cliente === solo : !c && !rep; };
+const dove_ = (x, solo) => { const c = CLIENTI.find(y => y.id === x.cliente), rep = /^report-\d{4}/.test(x.id); return (!c && !rep) || (solo === 'cli' ? rep || !!(c && !c.mia) : solo === 'mie' ? !!(c && c.mia) : !!solo && x.cliente === solo); };      /* col filtro, le sue e quelle senza cliente */
 function giaMesse(k, g, solo) {
   const viste = new Set(), o = oggiK();
   return tstore.tasks.filter(x => !x.evento && x.giorno && x.giorno >= o && !taskFatta(x, dayChecks(x.giorno)) && dove_(x, solo) && !serieDi(x.id).some(y => y.giorno === k && gwsDi(y.gws).includes(g)))
-    .sort((a, b) => (a.giorno < b.giorno ? -1 : a.giorno > b.giorno ? 1 : a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)).filter(x => { const q = PV.serie[x.id] || x.id; return !viste.has(q) && viste.add(q); });
+    .sort((a, b) => (solo ? dove_(a, '') - dove_(b, '') : 0) || (a.giorno < b.giorno ? -1 : a.giorno > b.giorno ? 1 : a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0)).filter(x => { const q = PV.serie[x.id] || x.id; return !viste.has(q) && viste.add(q); });
 }
 const doveSta = x => serieDi(x.id).filter(y => y.giorno && y.giorno >= oggiK()).sort((a, b) => (a.giorno < b.giorno ? -1 : 1)).map(y => (y.giorno === oggiK() ? 'oggi' : y.giorno === kPiu(oggiK(), 1) ? 'domani' : corto(y.giorno).split(' ').slice(0, 2).join(' ')) + ' ' + gwsDi(y.gws).map(g => { const t = routineFor(y.giorno).find(q => q.gws === g); return t ? corteS(nomeTappa(t)) : ''; }).filter(Boolean).join(', ')).join(' · ');
 const ancheQui = (id, k, g) => mettiSessioni(id, selDi(id, { k: k, g: g }));
