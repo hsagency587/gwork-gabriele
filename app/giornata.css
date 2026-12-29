@@ -4,7 +4,7 @@ body{--tab:54px;--cmp:47px;--cmh:47px;--nav:calc(var(--tab) + var(--cmp))}body.t
 .bar,.stats,.siren,.foot,.salva,#sviluppo,.drawer-foot,#streak{display:none!important}
 .top{padding-bottom:0}
 .top.has-siren .bar{padding:0}
-.daybar{grid-template-columns:44px 1fr auto auto 44px 44px;gap:0}@media(max-width:999px){.daybar>#prev,.daybar>#next,.daybar>.menu{width:100%;height:44px;display:grid;place-items:center}.daybar>.date{min-height:44px;display:flex;align-items:center}.daybar>#prev,.daybar>#next{padding-bottom:5px}}
+.daybar{grid-template-columns:44px 1fr auto auto 44px;gap:0}@media(max-width:999px){.daybar>#prev,.daybar>#next{width:100%;height:44px;display:grid;place-items:center}.daybar>.date{min-height:44px;display:flex;align-items:center}.daybar>#prev,.daybar>#next{padding-bottom:5px}}
 #vgio{display:flex;align-items:center;min-width:0}
 .vgb{height:26px;padding:0 9px;border:1px solid var(--line);border-radius:7px;font-size:12px;font-weight:600;color:var(--text-2);white-space:nowrap;max-width:112px;overflow:hidden;text-overflow:ellipsis;position:relative}
 .vgb.on{background:var(--sf);border-color:var(--pieno);color:var(--su-pieno)}
@@ -143,7 +143,7 @@ body:has(#stbv) .cmp{z-index:51}
 .rvoci .via .rv{opacity:.6}.rvoci .via .rv i{border-style:dashed}.rvoci .tk{width:42px;height:44px;font-size:20px;color:var(--muted)}
 /* menu */
 .pmenu{position:fixed;right:6px;top:44px;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:230px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
-.pmenu .ultimo{border-bottom:4px solid var(--line);margin-bottom:4px;padding-bottom:4px}.pmenu .vsub{padding-left:26px;min-height:36px;font-size:13.5px;color:var(--text-2)}.pmenu em{float:right;font-style:normal;color:var(--accent)}
+.pmenu .vsub{padding-left:26px;min-height:36px;font-size:13.5px;color:var(--text-2)}.pmenu em{float:right;font-style:normal;color:var(--accent)}
 .pmenu button{display:block;width:100%;text-align:left;min-height:40px;padding:0 12px;font-size:14.5px}
 /* widget */
 .tel{max-width:360px;margin:0 auto;padding:14px;border-radius:22px;background:linear-gradient(160deg,#4a5058,#23272d)}
@@ -188,7 +188,7 @@ body[data-ora=sotto] .pn{flex-direction:column;align-items:flex-start}body[data-
 .bul li.ev b.ptime{font-size:12px}
 .bul li.tt{cursor:pointer;min-height:30px}.bul li.tt::before,.bul li.tt .rank+*::before{content:none}
 .fissa .pconta{visibility:hidden}
-/* vista settimana: resta la barra in alto, col titolo e i tre puntini, se no non si torna indietro */
+/* vista settimana: resta la barra in alto, col titolo */
 body.settimana .daybar{display:grid}body.settimana .daybar .nav{visibility:hidden}
 body.settimana #dateBtn{pointer-events:none}body.settimana #dateBtn>*{display:none}body.settimana #dateBtn::before{content:"Settimana";font-size:16px;font-weight:700}
 .settframe{background:var(--bg)}
@@ -381,7 +381,7 @@ body{--tab:0px;--nav:0px;--barl:88px;--tot:min(1400px,calc(100vw - var(--barl) -
 body{padding:0 0 calc(var(--cmh) + 20px)}body.menu-open{overflow:auto}.velo{display:none}
 .top{border-bottom:0;padding:10px 0 0}.top>*,main{width:var(--gio);max-width:none;margin-left:var(--lato);margin-right:0}
 .daybar{display:flex;align-items:center;gap:2px;height:44px;padding:0;border-bottom:1px solid var(--line)}
-.daybar .date{flex:0 0 auto;width:auto;padding:0 4px}.daybar #next{order:1}.daybar .vpc{order:2;margin:0 auto}.daybar #vgio{order:3}.daybar .pconta{order:3}.daybar .menu{order:4}
+.daybar .date{flex:0 0 auto;width:auto;padding:0 4px}.daybar #next{order:1}.daybar .vpc{order:2;margin:0 auto}.daybar #vgio{order:3}.daybar .pconta{order:3}
 .vpc{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .vpc button{height:30px;padding:0 10px;font-size:12.5px;font-weight:600;color:var(--text-2);cursor:pointer}.vpc button+button{border-left:1px solid var(--line)}.vpc button[aria-pressed=true]{background:var(--surface-2);color:var(--text)}
 .pnav{left:var(--px);right:var(--dx);top:10px;bottom:auto;height:44px;padding:0;display:flex;gap:4px;background:none;border-top:0;border-bottom:1px solid var(--line)}
@@ -488,25 +488,25 @@ body:not(.fissa) #list{--su:0;--giu:0;display:grid;grid-template-columns:minmax(
 .redlines.mod .red-list li{min-height:46px}.redlines.mod .red-list .en{font-size:var(--t-b)}
 .fondo{gap:10px;margin:0 16px 16px}
 .apritutto{display:block;margin:10px 16px 12px auto;color:var(--text-primary)}.apritutto[hidden],.fissa .apritutto{display:none}
-.fondo .apritutto,.mat{height:var(--tocco)}
-.mat{position:relative;flex:0 0 auto;width:var(--tocco);display:grid;place-items:center;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);color:var(--text-primary)}
-.mat[hidden]{display:none}.mat svg{width:18px;height:18px}
-.mat.si{width:auto;padding:0 28px;background:var(--sf);box-shadow:var(--rilievo-pieno);color:var(--su-pieno);font-size:var(--t-m);font-weight:800}
-/* mentre si modifica «Fatto» resta li' anche scorrendo; con la tastiera aperta lascia il posto */
-.fondo.si{position:sticky;bottom:calc(var(--tab) + var(--cmh) + env(safe-area-inset-bottom));z-index:15;margin:12px 0 0;padding:14px 16px 11px;background:linear-gradient(0deg,var(--bg-app) 62%,transparent);box-shadow:0 14px 0 var(--bg-app);pointer-events:none}.fondo.si>*{pointer-events:auto}
-body.tasti .fondo.si{position:static;box-shadow:none}
+.fondo .apritutto{height:var(--tocco)}
 
-/* ---------- 3. la checklist in modifica, e «Modifica» nella bolla ---------- */
+/* ---------- 3. un punto della checklist aperto sul posto, e «Modifica» nella bolla ---------- */
 /* per quali giorni vale: il selettore a pillola */
 .vale{display:flex;gap:2px;margin:0;padding:4px;border-radius:var(--r-pill);background:var(--seg)}
 .vale button{flex:1 1 auto;min-height:38px;padding:0 8px;border:0;border-radius:var(--r-pill);font-size:var(--t-s);font-weight:700;color:var(--text-secondary);white-space:nowrap}
 .vale .on{background:var(--sf);box-shadow:0 2px 0 var(--pieno-labbro);color:var(--su-pieno);font-weight:800}
 .volte{display:flex;align-items:center;gap:6px;margin:8px 4px 0;font-size:.875rem;font-weight:600}.volte span{margin-left:auto;color:var(--text-secondary)}
 .volte .tk,.esdur .tk{width:40px;height:40px;border:0;border-radius:50%;background:var(--tondo);box-shadow:var(--rilievo-tondo);color:var(--text-primary)}
-.edl .edv{position:sticky;top:var(--sopra,44px);z-index:11;padding:4px 0 6px;border:0;background:var(--bg-app)}
-.edl .edp{padding:6px 8px 8px 18px;border:0;border-radius:var(--r-riga);background:var(--fondo-riga);box-shadow:var(--rilievo)}
-.edl .edp.nuovo{background:none;box-shadow:inset 0 0 0 2px var(--border-strong)}
-.edl .edn{margin:-4px 0 6px;font-size:var(--t-s);font-weight:600;color:var(--text-muted)}
+#list .edp{padding:10px 8px 8px 18px;border:0;border-radius:var(--r-riga);background:var(--fondo-riga);box-shadow:var(--rilievo),0 0 0 2px var(--border-strong)}.edp .vale,.edp .volte{margin-right:10px;margin-left:0}.edp .vale{margin-bottom:4px}
+/* in fondo alla giornata: «Nuovo punto», e i punti tolti da rimettere */
+.nuovob{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--tocco);padding:0 18px;border-radius:var(--r-riga);font-size:var(--t-m);font-weight:700;color:var(--text-secondary);text-align:left}.nuovob svg{width:20px;height:20px;color:var(--accent)}.nuovop .nuovob{box-shadow:inset 0 0 0 2px var(--border-strong)}
+.edp .nuovob{margin-bottom:6px;padding:0 10px 0 0;color:var(--text-primary);font-size:var(--t-b);font-weight:800}.nuovob i{margin-left:auto;width:38px;font-style:normal;font-size:18px;text-align:center;color:var(--text-muted)}
+/* togliere un punto: in fondo alla sua scheda, scritto */
+.viap{display:flex;align-items:center;gap:8px;min-height:var(--tocco);margin-top:4px;padding:0 10px 0 0;font-size:var(--t-s);font-weight:700;color:var(--rosso-testo)}.viap svg{width:18px;height:18px}
+/* l'orario nella checklist si tocca e apre il punto: l'area del dito e' alta quanto la riga e prende anche il vuoto a destra */
+#list button.ptime{min-height:0;padding:0;text-decoration:underline dotted 1.5px color-mix(in srgb,currentColor 55%,transparent);text-underline-offset:4px}#list button.ptime::after{inset:calc(-14px + 14px*var(--giu,0)) -4px calc(-14px + 14px*var(--giu,0)) -20px}#list .pr:has(>.tks:empty) button.ptime::after{right:-42px}
+body[data-ora=sotto] #list .pn:not(.accanto *) button.ptime::after{inset:-3px -30px calc(-12px + 12px*var(--giu,0)) -8px}
+.edp .edn{margin:-4px 0 6px;font-size:var(--t-s);font-weight:600;color:var(--text-muted)}
 .eb{position:relative}
 .eh{display:flex;align-items:center;gap:6px;min-height:48px}
 .er{position:relative;display:flex;align-items:center;gap:4px;min-height:44px}
@@ -526,7 +526,7 @@ span.en{line-height:42px;color:var(--text-muted)}.en:focus{outline:none;border-b
 /* una task col cliente: il nome sopra, intero, e il cliente sotto */
 .er:has(>.sm+.rk){display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;padding:4px 0 6px}.er:has(>.sm+.rk)>:is(.man,.rk,.tk){grid-row:1/span 2}.er:has(>.sm+.rk)>.en{grid-column:2;height:32px}.er:has(>.sm+.rk)>.sm{grid-column:2;grid-row:2;max-width:100%;padding:0}
 .corti .elis{display:none}.pagc:has(.edg){padding-bottom:70px}
-.edl .dsc,.edl .srb{margin-right:8px}
+.edp .dsc,.edp .srb{margin-right:8px}
 
 /* ---------- 4. la bolla della sessione: sul telefono un foglio dal basso, sul PC una finestra in mezzo ---------- */
 #stbv{position:fixed;inset:0;z-index:50;background:var(--velo)}
@@ -564,7 +564,10 @@ textarea.rap::placeholder,textarea.estx::placeholder{color:var(--text-muted);opa
 .srd .tk{width:40px;height:40px;font-size:17px;color:var(--text-secondary)}.srd .tk:disabled{opacity:.3}.srd .pb{min-height:40px}
 .srb textarea.estx{margin:0;font-size:var(--t-m)}
 .stb .vale{margin-bottom:10px}.stb .eb{padding:4px 6px 6px 16px;border-radius:var(--r-riga);background:var(--fondo-riga);box-shadow:var(--rilievo)}
-/* la descrizione della sessione, dietro un tasto */
+/* in fondo alla finestra: le note, e la fila con «Rapporto» e «Segna come fatta» */
+.snote{margin-top:14px}.snotel{margin:0 4px 6px;font-size:var(--t-s);font-weight:700;color:var(--text-muted)}.snote textarea.estx{margin:0}.snote .dsct{margin:0}
+.stfin{display:flex;gap:10px;margin-top:14px;padding-bottom:3px}.stfin>*{flex:1 1 0;min-width:0;width:auto;margin:0!important;min-height:46px;padding:0 10px;white-space:nowrap}.stfatta{flex-grow:1.25!important}body:has(.stfin) .undo{margin-bottom:62px}.stfatta.si{background:var(--fondo-tasto);box-shadow:var(--rilievo);color:var(--accent)}
+/* le note della sessione, dietro un tasto */
 .dscb{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 4px;font-size:.875rem;font-weight:700;color:var(--text-secondary);text-align:left}
 .dscb::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}.dscb[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
 .dsct{margin:0 0 12px;padding:12px 16px;border-radius:var(--r-campo);background:var(--campo);font-size:var(--t-m);line-height:1.5;color:var(--text-secondary);white-space:pre-line;overflow-wrap:break-word}.dsc .estx{margin-bottom:10px}
@@ -651,8 +654,8 @@ body.fissa #list.cal{margin:14px 16px 0 6px}
   .eh{flex-wrap:wrap;gap:0 6px;padding-bottom:6px}.eh .en{flex:1 1 calc(100% - 44px)}.eh .eo{order:1}
 }
 @media(max-width:359px){
-  body:not(.fissa) #list{padding:0 10px!important}.redlines,.fondo{margin-left:10px;margin-right:10px}.fondo.si{margin:12px 0 0}.pt .cas{flex-basis:42px}.pt .cas i{width:clamp(14px,35px - 24px*var(--giu,0),27px);height:clamp(14px,35px - 24px*var(--giu,0),27px)}.pt .bul{padding-left:44px}
-  .red-list{grid-template-columns:minmax(0,1fr)}.edl .edp{padding-left:14px}.eo{flex-basis:48px}.vale button{font-size:var(--t-xs);padding:0 4px}
+  body:not(.fissa) #list{padding:0 10px!important}.redlines,.fondo{margin-left:10px;margin-right:10px}.pt .cas{flex-basis:42px}.pt .cas i{width:clamp(14px,35px - 24px*var(--giu,0),27px);height:clamp(14px,35px - 24px*var(--giu,0),27px)}.pt .bul{padding-left:44px}
+  .red-list{grid-template-columns:minmax(0,1fr)}#list .edp{padding-left:14px}.eo{flex-basis:48px}.vale button{font-size:var(--t-xs);padding:0 4px}
   /* l'orario di una task: la scritta sopra, le due caselle si dividono la riga; la settimana dello storico ci sta tutta */
   #tOrari:not([hidden]){flex-wrap:wrap;gap:0;padding-bottom:8px}#tOrari .commento-lab,.oraz{flex:1 0 100%}#tOrari .oraz .campo{flex:1 1 0}
   .anello{flex-basis:62px;height:62px}.anello b{font-size:18px}.settg{gap:2px}.settg i{width:26px;height:26px;font-size:12px}
@@ -661,10 +664,10 @@ body.fissa #list.cal{margin:14px 16px 0 6px}
   .sth .pb{padding:0 11px}.sth{padding-left:14px;gap:6px}.sth .tks{gap:6px}.srd{grid-template-columns:52px minmax(0,1fr) minmax(0,1fr)}.srd input{flex-basis:88px}
 }
 @media(min-width:1000px){
-  body:not(.fissa) #list{padding:0!important}.redlines,.fondo{margin-left:0;margin-right:0}.fondo.si{padding-left:0;padding-right:0}body.fissa #list.cal{margin-left:-4px;margin-right:0}
+  body:not(.fissa) #list{padding:0!important}.redlines,.fondo{margin-left:0;margin-right:0}body.fissa #list.cal{margin-left:-4px;margin-right:0}
   #stbv{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
   .stb{max-width:520px}.stb::before{content:none}.sth{min-height:72px;padding:14px 16px 10px 22px}.stc{padding:2px 20px 20px}
-  .pt>.pr:hover{background:none;filter:none}.pt:has(>.pr:hover),.sr:not(.nuova):hover,.gr:not(.gt):hover .gq,.camb:hover,.mat:hover,.apritutto:hover,.gap>.apri:hover{filter:var(--luce)}
+  .pt>.pr:hover{background:none;filter:none}.pt:has(>.pr:hover),.sr:not(.nuova):hover,.gr:not(.gt):hover .gq,.camb:hover,.apritutto:hover,.gap>.apri:hover{filter:var(--luce)}
   .pr:hover{background:none}
   .gri{padding:0;background:none;box-shadow:none}
 }
@@ -767,7 +770,7 @@ body.fissa #list.cal{margin:14px 16px 0 6px}
 .rinw{display:flex;align-items:center;gap:8px;width:100%}.rinw .rinomina{flex:1;min-width:0;width:auto}.ripn{flex:none;min-height:34px;padding:0 13px;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:var(--t-xs);font-weight:700;line-height:1;color:var(--accent)}
 /* ---------- 21. «Ripristina» nell'editor a mano di un giorno ---------- */
 .ripb{display:flex;align-items:center;gap:10px;min-height:38px;margin:2px 0 8px;padding:0 15px;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:var(--t-s);font-weight:700;color:var(--accent)}.ripb small{font-size:var(--t-xs);font-weight:600;color:var(--text-muted)}
-.er .ripn{min-height:32px;margin:0 4px}.edl .edp.tolto{display:flex;align-items:center;gap:10px;min-height:54px;padding:6px 10px 6px 18px}.tolto .en{flex:1;min-width:0;height:auto;line-height:1.3;color:var(--text-muted);text-decoration:line-through}.tolto .sm{flex:none;font-size:var(--t-s);color:var(--text-muted)}
+.er .ripn{min-height:32px;margin:0 4px}.edp .tolto{display:flex;align-items:center;gap:10px;min-height:48px;padding-right:10px;border-top:1px solid var(--border-subtle)}.tolto .en{flex:1;min-width:0;height:auto;line-height:1.3;color:var(--text-muted);text-decoration:line-through}.tolto .sm{flex:none;font-size:var(--t-s);color:var(--text-muted)}
 /* le task dentro un impegno: il numero nel riquadro blu */
 .gq.gimp .gc{color:var(--text-secondary)}
 /* scheda del cliente nella Weekly Review: una riga bassa per task, le cancellate barrate; il resto chiuso in fondo */

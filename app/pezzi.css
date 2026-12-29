@@ -31,7 +31,7 @@ svg.ic{stroke-width:2}
 .btn:disabled,.pb:disabled{opacity:.4}
 
 /* tondo in rilievo: testata, indietro, chiudi */
-.nav,.menu,.ind,.chiudi,.daybar>#prev,.daybar>#next,.daybar>.menu{
+.nav,.menu,.ind,.chiudi,.daybar>#prev,.daybar>#next{
   width:var(--tocco);height:var(--tocco);flex:0 0 var(--tocco);padding:0;display:grid;place-items:center;border-radius:50%;
   background:var(--tondo);box-shadow:var(--rilievo-tondo);color:var(--text-primary);font-size:22px;line-height:1;transition:transform .08s,filter .12s;
 }
@@ -108,7 +108,7 @@ svg.ic{stroke-width:2}
 .daybar .rel:empty,body.settimana #dateBtn>*{display:none}
 body.settimana #dateBtn::before{font-size:var(--t-l);font-weight:800}
 body.contovia:not(.fissa) .rel::after{content:" · " attr(data-n)}
-.daybar>#prev,.daybar>#next,.daybar>.menu{padding:0}
+.daybar>#prev,.daybar>#next{padding:0}
 #vgio:empty{display:none}
 .vgb{height:36px;max-width:112px;padding:0 13px;border:0;border-radius:var(--r-pill);background:var(--fondo-tasto);box-shadow:var(--rilievo);font-size:var(--t-s);font-weight:700;color:var(--text-primary)}
 .vgb.on{background:var(--sf);box-shadow:var(--rilievo-pieno);color:var(--su-pieno)}
@@ -143,12 +143,10 @@ body::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:14;height:
 .pmenu .foglio::before,#editor .chiusura-box::before{content:"";display:block;width:40px;height:4px;margin:0 auto 8px;border-radius:2px;background:var(--border-strong)}
 .pmenu button,.pmenu .vsub{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 10px;border:0;border-radius:16px;font-size:var(--t-b);font-weight:700;color:var(--text-primary);text-align:left}
 .pmenu svg{flex:0 0 36px;width:36px;height:36px;padding:8px;border-radius:var(--r-icona);background:var(--bg-hover)}
-.pmenu button[aria-pressed=true]{background:var(--bg-hover)}
-.pmenu button[aria-pressed=true] svg{background:var(--bg-surface);color:var(--accent)}
+.pmenu button[aria-current]{background:var(--bg-hover)}
+.pmenu button[aria-current] svg{background:var(--bg-surface);color:var(--accent)}
 .pmenu em{float:none;margin-left:auto;padding-right:4px;color:var(--accent);font-weight:800}
 .pmenu .vsub{padding-left:34px;min-height:46px}
-.pmenu .ultimo{margin-bottom:17px;padding-bottom:0;border:0;position:relative}
-.pmenu .ultimo::after{content:"";position:absolute;left:8px;right:8px;bottom:-9px;height:1px;background:var(--border-strong)}
 body:has(#pmenu) .cmp{visibility:hidden}
 @keyframes appare{from{opacity:0}}
 @keyframes sale{from{transform:translateY(26px);opacity:.4}}
@@ -443,10 +441,9 @@ body:has(#drawer.open) .undo,body:has(#drawer.open) .avvisa{margin-bottom:58px}b
   .pnav button{flex:0 0 60px;flex-direction:column;gap:5px;padding:0;border-radius:16px;font-size:.6875rem;line-height:1.15;white-space:normal;color:var(--text-secondary)}
   .pnav svg{width:22px;height:22px}
   .pnav button.on{background:var(--fondo-tasto);box-shadow:var(--rilievo);color:var(--accent)}
-  .pnav .solopc{display:flex}.pnav [data-v=oggi]{display:none}
+  .pnav .solopc{display:flex}.pnav :is([data-v=oggi],[data-v=menu]){display:none}
   .pnav hr{display:block;flex:0 0 1px;width:56px;margin:8px auto;border:0;background:var(--border-strong)}
   .pnav [data-v=impostazioni]{margin-top:auto}
-  .daybar>.menu{display:none}
   /* la giornata: titolo grande, viste, card */
   .top{padding:16px 0 8px;background:linear-gradient(180deg,var(--bg-app) 90%,transparent)}
   .daybar,body.settimana .daybar{display:flex;flex-wrap:wrap;height:auto;gap:10px;border:0}
